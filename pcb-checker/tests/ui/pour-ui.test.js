@@ -60,16 +60,16 @@ test('三栏 EDA 壳层完整、悬浮 Tips 正常、静态标题/标签无括�
   w.EdaTooltip.hide();
 });
 
-test('五类检查说明迁移到独立页签，不再混杂于规则界面', () => {
+test('五类检查操作手册迁移到独立页签，不再混杂于规则界面', () => {
   const rules = $('tabRules');
   const guide = $('tabGuide');
-  if (!guide || rules.querySelector('.module-guide-page')) throw new Error('检查说明仍位于原规则界面');
-  const schemes = [...guide.querySelectorAll('.module-guide-scheme')];
-  if (schemes.length !== 5) throw new Error('独立说明页应包含五类检查方案，实际 ' + schemes.length);
-  if (schemes.some(item => item.open)) throw new Error('五类检查方案默认应收起');
-  ['孔经过层铺铜覆盖', '特定异型铜皮模板', '走线参考层投影与邻近铜', '孤立小铜皮面积', '铜皮最小圆弧半径'].forEach(keyword => {
+  if (!guide || rules.querySelector('.manual-guide-page')) throw new Error('检查说明仍位于原规则界面');
+  const stages = [...guide.querySelectorAll('.manual-guide-stage')];
+  if (stages.length !== 5) throw new Error('独立说明页应按五个页面工序编排，实际 ' + stages.length);
+  ['孔层铺铜', '异型铜皮', '参考层投影与邻近铜', '孤立小铜皮', '最小圆弧半径'].forEach(keyword => {
     if (!guide.textContent.includes(keyword)) throw new Error('独立说明页缺少：' + keyword);
   });
+  if (guide.querySelector('.module-guide-scheme')) throw new Error('说明页仍在使用旧版算法卡片');
   d.querySelector('nav#tabs button[data-tab="tabGuide"]').click();
   if (!guide.classList.contains('active')) throw new Error('检查说明导航无法进入独立界面');
   w.switchTab('tabRules');
