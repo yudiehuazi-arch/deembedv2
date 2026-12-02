@@ -247,6 +247,58 @@ t('走线检查结果每一条不满足项均提供「定位」按钮，点击�
   rowChk.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
 });
 
+t('适应全屏与聚焦不满足区域支持 Micron 等大坐标范围，并正确切换按钮状态', () => {
+  const records = w.S.records;
+  const savedSegs = records.map(record => record.segs);
+  const scaleFields = ['x1', 'y1', 'x2', 'y2', 'cx', 'cy', 'radius', 'width', 'len'];
+  records.forEach(record => {
+    record.segs = (record.segs || []).map(seg => {
+      const scaled = Object.assign({}, seg);
+      scaleFields.forEach(key => { if (Number.isFinite(scaled[key])) scaled[key] *= 1000; });
+      return scaled;
+    });
+  });
+
+  try {
+    w.S.canvas.locatedIdx = null;
+    w.TraceApp.initCanvasData();
+    clickTab('canvas');
+    const vp = w.S.canvas.viewport;
+    const canvas = d.getElementById('traceCanvas');
+    const assertFits = (padX, padY, label) => {
+      const spanW = (vp.maxX - vp.minX) * vp.zoom;
+      const spanH = (vp.maxY - vp.minY) * vp.zoom;
+      if (spanW > canvas.width - padX * 2 + 0.01 || spanH > canvas.height - padY * 2 + 0.01) {
+        throw new Error(label + ' 未完整纳入视口：' + spanW.toFixed(2) + '×' + spanH.toFixed(2));
+      }
+    };
+
+    vp.zoom = 2;
+    vp.panX = 999;
+    vp.panY = -777;
+    click('btnTraceFitView');
+    assertFits(80, 64, '适应全屏');
+    if (vp.zoom >= 0.05) throw new Error('测试未覆盖大坐标低缩放场景，zoom=' + vp.zoom);
+    if (!d.getElementById('btnTraceFitView').classList.contains('active') || d.getElementById('btnTraceZoomDefects').classList.contains('active')) {
+      throw new Error('适应全屏按钮状态未同步');
+    }
+
+    vp.zoom = 2;
+    vp.panX = -999;
+    vp.panY = 777;
+    click('btnTraceZoomDefects');
+    assertFits(72, 56, '聚焦不满足区域');
+    if (!d.getElementById('btnTraceZoomDefects').classList.contains('active') || d.getElementById('btnTraceFitView').classList.contains('active')) {
+      throw new Error('聚焦不满足区域按钮状态未同步');
+    }
+  } finally {
+    records.forEach((record, index) => { record.segs = savedSegs[index]; });
+    w.S.canvas.locatedIdx = null;
+    w.TraceApp.initCanvasData();
+    clickTab('result');
+  }
+});
+
 t('规则行带线宽组合/总线长/指定线宽线长/弧半径各自的检查输入与勾选', () => {
   if (!r1.querySelector('.rCW') || !r1.querySelector('.rCL') || !r1.querySelector('.rCWL') || !r1.querySelector('.rCR')) throw new Error('缺检查勾选');
   if (!r1.querySelector('.rW') || !r1.querySelector('.rWL')) throw new Error('缺输入框');

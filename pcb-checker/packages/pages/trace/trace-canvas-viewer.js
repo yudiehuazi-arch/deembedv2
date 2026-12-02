@@ -8,6 +8,7 @@
   var App = root.TraceApp, TE = root.TraceEngine;
   var S = App.S, $ = App.$, esc = TE.esc, fmt = TE.fmt;
   var PALETTE = ['#22c55e', '#10b981', '#a855f7', '#ec4899', '#f59e0b', '#14b8a6', '#6366f1', '#84cc16'];
+  var MIN_ZOOM = 1e-12, MAX_ZOOM = 5000;
   var canvas = $('traceCanvas');
   var ctx = (canvas && canvas.getContext) ? canvas.getContext('2d') : null;
 
@@ -18,6 +19,17 @@
       canvas.width = cw;
       canvas.height = ch;
     }
+  }
+
+  function clampZoom(value) {
+    var zoom = Number(value);
+    if (!isFinite(zoom) || zoom <= 0) return 1;
+    return Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom));
+  }
+
+  function setViewportMode(mode) {
+    if ($('btnTraceFitView')) $('btnTraceFitView').classList.toggle('active', mode === 'fit');
+    if ($('btnTraceZoomDefects')) $('btnTraceZoomDefects').classList.toggle('active', mode === 'defects');
   }
 
   function netColor(net) {
@@ -119,7 +131,7 @@
     var dataW = Math.max(spanX, refSpan * 0.08), dataH = Math.max(spanY, refSpan * 0.08);
     var availW = Math.max(160, w - mx * 2), availH = Math.max(160, h - my * 2);
     vp.minX = box.minX; vp.maxX = box.maxX; vp.minY = box.minY; vp.maxY = box.maxY;
-    vp.zoom = Math.max(0.05, Math.min(5000, Math.min(availW / dataW, availH / dataH)));
+    vp.zoom = clampZoom(Math.min(availW / dataW, availH / dataH));
     var midX = (box.minX + box.maxX) / 2, midY = (box.minY + box.maxY) / 2;
     vp.panX = w / 2 - midX * vp.zoom;
     vp.panY = h / 2 - midY * vp.zoom;
@@ -127,6 +139,7 @@
 
   function zoomRecordToFullViewport(r) {
     if (!r) return;
+    setViewportMode(null);
     var box = recordBounds(r);
     var halfW = (box.maxW || 5) / 2;
     applyBoxToViewport({
@@ -146,6 +159,7 @@
       sel.value = layers.indexOf(cur) >= 0 ? cur : '';
     }
     applyBoxToViewport(computeRecordsBounds(S.records), 80, 64);
+    setViewportMode('fit');
     if ($('traceSpatialReviewCard')) $('traceSpatialReviewCard').style.display = 'none';
     if ($('traceMeasureCard')) $('traceMeasureCard').style.display = 'none';
     renderTraceCanvas();
@@ -156,6 +170,7 @@
     if ($('traceSpatialReviewCard')) $('traceSpatialReviewCard').style.display = 'none';
     var recs = visibleRecords();
     applyBoxToViewport(computeRecordsBounds(recs.length ? recs : S.records), 80, 64);
+    setViewportMode('fit');
     renderTraceCanvas();
   }
 
@@ -165,6 +180,7 @@
     var recs = visibleRecords().filter(function (r) { return App.recStatus(r).st === 'fail'; });
     if (!recs.length) return fitTraceCanvasView();
     applyBoxToViewport(computeRecordsBounds(recs), 72, 56);
+    setViewportMode('defects');
     renderTraceCanvas();
   }
 
@@ -176,7 +192,7 @@
   }
 
   function findNearestTraceSeg(wx, wy) {
-    var best = null, minD = Infinity, thresh = 14 / Math.max(0.1, S.canvas.viewport.zoom);
+    var best = null, minD = Infinity, thresh = 14 / Math.max(MIN_ZOOM, S.canvas.viewport.zoom);
     visibleRecords().forEach(function (r) {
       getRecordSegments(r).forEach(function (seg, sIdx) {
         var pts = seg.type === 'arc' ? sampleArcSeg(seg, 24) : [[seg.x1, seg.y1], [seg.x2, seg.y2]];
@@ -321,7 +337,7 @@
       showGrid: $('ckTraceShowGrid') ? $('ckTraceShowGrid').checked : true
     };
     if (opts.showGrid) {
-      var vp = S.canvas.viewport, step = Math.pow(10, Math.floor(Math.log10(100 / Math.max(0.05, vp.zoom))));
+      var vp = S.canvas.viewport, step = Math.pow(10, Math.floor(Math.log10(100 / Math.max(MIN_ZOOM, vp.zoom))));
       var sW = screenToWorld(0, h), eW = screenToWorld(w, 0);
       ctx.strokeStyle = '#111827'; ctx.lineWidth = 1; ctx.beginPath();
       for (var gx = Math.floor(sW[0] / step) * step; gx <= eW[0]; gx += step) { var sx = worldToScreen(gx, 0)[0]; ctx.moveTo(sx, 0); ctx.lineTo(sx, h); }
@@ -484,7 +500,8 @@
       e.preventDefault();
       var rect = canvas.getBoundingClientRect(), mx = e.clientX - rect.left, my = e.clientY - rect.top;
       var vp = S.canvas.viewport, wBefore = screenToWorld(mx, my);
-      vp.zoom = Math.max(0.05, Math.min(5000, vp.zoom * (e.deltaY < 0 ? 1.18 : 0.85)));
+      vp.zoom = clampZoom(vp.zoom * (e.deltaY < 0 ? 1.18 : 0.85));
+      setViewportMode(null);
       vp.panX = mx - wBefore[0] * vp.zoom;
       vp.panY = (canvas.height - my) - wBefore[1] * vp.zoom;
       renderTraceCanvas();
@@ -499,6 +516,7 @@
         renderTraceCanvas();
         return;
       }
+      setViewportMode(null);
       S.canvas.viewport.isDragging = true;
       S.canvas.viewport.dragStartX = e.clientX;
       S.canvas.viewport.dragStartY = e.clientY;
@@ -552,8 +570,16 @@
     root.addEventListener('mouseup', function () { S.canvas.viewport.isDragging = false; });
     if ($('btnTraceFitView')) $('btnTraceFitView').addEventListener('click', fitTraceCanvasView);
     if ($('btnTraceZoomDefects')) $('btnTraceZoomDefects').addEventListener('click', zoomTraceToDefects);
-    if ($('btnTraceZoomIn')) $('btnTraceZoomIn').addEventListener('click', function () { S.canvas.viewport.zoom *= 1.25; renderTraceCanvas(); });
-    if ($('btnTraceZoomOut')) $('btnTraceZoomOut').addEventListener('click', function () { S.canvas.viewport.zoom *= 0.8; renderTraceCanvas(); });
+    if ($('btnTraceZoomIn')) $('btnTraceZoomIn').addEventListener('click', function () {
+      S.canvas.viewport.zoom = clampZoom(S.canvas.viewport.zoom * 1.25);
+      setViewportMode(null);
+      renderTraceCanvas();
+    });
+    if ($('btnTraceZoomOut')) $('btnTraceZoomOut').addEventListener('click', function () {
+      S.canvas.viewport.zoom = clampZoom(S.canvas.viewport.zoom * 0.8);
+      setViewportMode(null);
+      renderTraceCanvas();
+    });
     if ($('btnTraceResetView')) {
       $('btnTraceResetView').addEventListener('click', function () {
         if (S.canvas.locatedIdx != null) {
