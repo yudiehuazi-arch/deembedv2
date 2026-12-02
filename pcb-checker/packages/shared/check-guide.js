@@ -20,7 +20,7 @@
       stages: [
         { title: '数据导入', mode: '需要操作', summary: '把 EDA 走线报告转换为“网络 × 物理层”的检查记录，是后续所有统计、规则和几何定位的共同数据源。',
           actions: ['拖入或选择 .txt、.csv、.log、.rep 文件，也可以展开文本区直接粘贴报告。', '确认系统识别为 Item 块报告或分隔表格；分隔表格需检查分隔符、首行表头以及网络、层、线宽、线长四列映射。', '查看原始预览和解析提示，确认记录数、网络数与源报告大致一致后再进入概览。'],
-          facts: [['支持格式', 'Item 块报告支持 UTF-8、GBK/GB18030；分隔表格可使用 Tab、逗号、分号或空格。'], ['关键字段', 'Subset/Layer 决定走线所在层，Net 决定网络，Length 或 Seg Length 提供长度，Seg 提供端点和 Width，Arc seg 还提供圆心、方向与 Radius。'], ['分析对象', '只解析 Trace、Trace Seg、Arc Seg 等走线对象；Via、Shape、Text、Keepout 等非走线 Item 会被排除，避免污染网络数和总长。'], ['长度补算', '优先采用 Length；单段报告采用 Seg Length；都缺失时按直线端点或圆弧几何补算。'], ['表格限制', '表格模式只有网络、层、线宽、线长四类列，通常无法恢复圆弧半径、段顺序和完整空间几何。']],
+          facts: [['支持格式', 'Item 块报告支持 UTF-8、GBK/GB18030；分隔表格可使用 Tab、逗号、分号或空格。'], ['数据单位', '可选择 Mil、Inch、Micron、Millimeter 或 Centimeter。这里声明导入文件原始数值的单位，只更新页面、规则与导出中的单位标注，不自动换算数值。'], ['关键字段', 'Subset/Layer 决定走线所在层，Net 决定网络，Length 或 Seg Length 提供长度，Seg 提供端点和 Width，Arc seg 还提供圆心、方向与 Radius。'], ['分析对象', '只解析 Trace、Trace Seg、Arc Seg 等走线对象；Via、Shape、Text、Keepout 等非走线 Item 会被排除，避免污染网络数和总长。'], ['长度补算', '优先采用 Length；单段报告采用 Seg Length；都缺失时按直线端点或圆弧几何补算。'], ['表格限制', '表格模式只有网络、层、线宽、线长四类列，通常无法恢复圆弧半径、段顺序和完整空间几何。']],
           caution: '不要把“数据单位”当成换算按钮。若文件数值是 mm，却选择 mil，系统不会自动乘以 39.37，规则和结果会全部失去意义。',
           example: 'Item 1 < Trace >\nSubset: 02IS01\nNet: 105_P\nLength: 2000.068\nSeg: xy [0,0] xy [100,0] Width (5.6)' },
         { title: '数据概览', mode: '自动生成', summary: '快速确认导入是否完整。该阶段不修改数据，也不需要设置规则。',

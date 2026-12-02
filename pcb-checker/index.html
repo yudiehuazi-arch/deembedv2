@@ -83,8 +83,14 @@
         <input type="file" id="fileInput" accept=".txt,.csv,.log,.rep" style="display:none">
         <div class="row" style="margin-top:12px">
           <button type="button" class="btn ghost" id="btnSample">加载示例数据</button>
-          <label class="fld" data-tip="用于界面标注与公差提示，实测数值保持文件原值不缩放">数据单位
-            <select id="selUnit"><option value="mil">mil</option><option value="mm">mm</option></select>
+          <label class="fld" data-tip="选择导入文件中数值使用的原始单位；仅更新界面标注，不自动换算文件数值">数据单位
+            <select id="selUnit" style="min-width:126px" aria-label="走线数据单位">
+              <option value="mil">Mil</option>
+              <option value="inch">Inch</option>
+              <option value="micron">Micron</option>
+              <option value="mm">Millimeter</option>
+              <option value="cm">Centimeter</option>
+            </select>
           </label>
           <span class="hint" id="fileNameLabel"></span>
           <span class="hint" id="fmtLabel" style="font-weight:600;color:var(--pri)"></span>

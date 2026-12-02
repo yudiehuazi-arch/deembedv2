@@ -64,6 +64,7 @@ test('走线手册完整说明六阶段、规则语法、联合筛选、视口�
     const text = normalizedText(ctx.d.querySelector('[data-check-guide-module="trace"]'));
     [
       '.txt、.csv、.log、.rep', 'UTF-8、GBK/GB18030', '直接粘贴报告', '网络、层、线宽、线长四列映射',
+      'Mil、Inch、Micron、Millimeter 或 Centimeter', '不自动换算数值',
       '四类分层规则', '线宽组合、总线长、指定线宽累计长度和圆弧半径', '6.9-6-3.94', '6.9=10/20',
       '6.9:=10/20', '6.9:8~12', '6.9<=10', '英文/中文逗号', '短线在“线宽组合”中表示线宽变化顺序',
       '02IS01、02G01P、L2、02 都表示 L2', '数值比对容差', '默认层规则',

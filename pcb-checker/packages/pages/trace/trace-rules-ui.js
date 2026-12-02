@@ -292,7 +292,11 @@
     $('chkLen').checked = d.checkLen !== false;
     if ($('chkWidthLen')) $('chkWidthLen').checked = d.checkWidthLen !== false;
     $('chkRad').checked = d.checkRad !== false;
-    if (d.unit) $('selUnit').value = d.unit;
+    if (d.unit && $('selUnit')) {
+      $('selUnit').value = d.unit;
+      if (!$('selUnit').value) $('selUnit').value = 'mil';
+      $('selUnit').dispatchEvent(new Event('change'));
+    }
     syncMasterSwitches();
   }
 

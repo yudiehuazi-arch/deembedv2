@@ -43,6 +43,16 @@ t('三栏 EDA 壳层结构完整（左导轨 + 中视口渐进工序条 + 右遥
   w.EdaTooltip.hide();
 });
 
+t('数据导入支持 Mil、Inch、Micron、Millimeter、Centimeter 五种原始单位', () => {
+  const unit = d.getElementById('selUnit');
+  if (!unit) throw new Error('缺少数据单位选择框');
+  const labels = [...unit.options].map(option => option.textContent.trim());
+  const values = [...unit.options].map(option => option.value);
+  if (labels.join(',') !== 'Mil,Inch,Micron,Millimeter,Centimeter') throw new Error('单位名称或顺序错误：' + labels.join(','));
+  if (values.join(',') !== 'mil,inch,micron,mm,cm') throw new Error('单位值错误：' + values.join(','));
+  if (unit.value !== 'mil') throw new Error('默认单位应保持 Mil');
+});
+
 click('btnSample');
 t('导入/加载数据后直接自动应用并统计，直接切换到概览页', () => {
   if (activeTab() !== 'tab-overview') throw new Error('当前页=' + activeTab());
@@ -56,6 +66,18 @@ t('概览卡含 TXT 声明 Item 总数=10 与记录数10', () => {
 t('标题栏 hdrMeta 显示声明/解析/网络数', () => {
   const s = d.getElementById('hdrMeta').textContent;
   if (!/声明 10 个 Item \/ 解析 10 条记录 \/ 8 个网络/.test(s)) throw new Error(s);
+});
+t('导入后切换数据单位会立即刷新现有统计标注，但不换算原始数值', () => {
+  const unit = d.getElementById('selUnit');
+  const totalBefore = d.querySelector('#ovCards .stat:nth-child(5) .v').textContent;
+  unit.value = 'micron';
+  unit.dispatchEvent(new dom.window.Event('change'));
+  if (w.S.unit !== 'micron') throw new Error('状态单位未更新：' + w.S.unit);
+  if (!d.getElementById('ovCards').textContent.includes('总线长 · micron')) throw new Error('概览单位未刷新');
+  const totalAfter = d.querySelector('#ovCards .stat:nth-child(5) .v').textContent;
+  if (totalAfter !== totalBefore) throw new Error('切换单位不应换算原始数值：' + totalBefore + ' -> ' + totalAfter);
+  unit.value = 'mil';
+  unit.dispatchEvent(new dom.window.Event('change'));
 });
 
 click('btnRunCheck');
