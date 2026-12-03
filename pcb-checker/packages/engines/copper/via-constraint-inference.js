@@ -138,14 +138,14 @@
   }
 
   function pitchMetric(a, b) {
-    var aHdi = a.vias.filter(function (via) { return /HDI/i.test(via.padstack || ''); });
-    var bHdi = b.vias.filter(function (via) { return /HDI/i.test(via.padstack || ''); });
-    var useHdi = aHdi.length > 0 && bHdi.length > 0;
-    var aVias = useHdi ? aHdi : a.vias, bVias = useHdi ? bHdi : b.vias;
+    var aLaser = a.vias.filter(function (via) { return /(?:HDI|SLP)/i.test(via.padstack || ''); });
+    var bLaser = b.vias.filter(function (via) { return /(?:HDI|SLP)/i.test(via.padstack || ''); });
+    var useLaser = aLaser.length > 0 && bLaser.length > 0;
+    var aVias = useLaser ? aLaser : a.vias, bVias = useLaser ? bLaser : b.vias;
     var aCenter = meanCenter(aVias, a.center), bCenter = meanCenter(bVias, b.center);
     return {
       distanceMil: distMil(aCenter, bCenter),
-      mode: useHdi ? 'HDI' : 'group',
+      mode: useLaser ? 'HDI' : 'group',
       ownIds: aVias.map(function (via) { return via.id; }),
       mateIds: bVias.map(function (via) { return via.id; })
     };

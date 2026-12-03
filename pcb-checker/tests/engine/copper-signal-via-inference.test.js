@@ -106,7 +106,23 @@ t('按 _P/_N 配对后只用 HDI 激光孔中心计算 0.600mm，排除偏移 PT
   near(pGroup.pitchMm, 0.6, 1e-9, 'P/N HDI 中心距');
   assert(pGroup.pitchMode === 'HDI', '孔距模式=' + pGroup.pitchMode);
   assert(pGroup.pitchViaIds.join('/') === '1/3' && pGroup.matePitchViaIds.join('/') === '4/6', JSON.stringify(pGroup.pitchViaIds));
-  assert(pGroup.note.includes('HDI 激光孔中心距 0.600 mm') && pGroup.note.includes('Via 1、3 ↔ Via 4、6'), pGroup.note);
+  assert(pGroup.note.includes('HDI/SLP 激光孔中心距 0.600 mm') && pGroup.note.includes('Via 1、3 ↔ Via 4、6'), pGroup.note);
+});
+
+t('SLP 激光孔与 HDI 使用相同孔距口径，并排除偏移 PTH', () => {
+  const slpItems = [
+    { id: 101, type: 'via', origin: [0, 0], net: 'SLP_DP_P', padstack: 'BGA-SLP-SIG_L2_L5', traceLayers: [] },
+    { id: 102, type: 'via', origin: [mil(0.075), 0], net: 'SLP_DP_P', padstack: 'PTH-SIG_L5_L12', traceLayers: [] },
+    { id: 103, type: 'via', origin: [mil(0.600), 0], net: 'SLP_DP_N', padstack: 'BGA-SLP-SIG_L2_L5', traceLayers: [] },
+    { id: 104, type: 'via', origin: [mil(0.525), 0], net: 'SLP_DP_N', padstack: 'PTH-SIG_L5_L12', traceLayers: [] }
+  ];
+  const out = C.runCopperCheck(slpItems, sets, { layerCount: 14 });
+  const group = out.groups.find(g => g.via.net === 'SLP_DP_P');
+  near(group.pitchMm, 0.6, 1e-9, 'P/N SLP 中心距');
+  assert(group.pitchMode === 'HDI', 'SLP 未进入激光孔距模式');
+  assert(group.pitchViaIds.join('/') === '101' && group.matePitchViaIds.join('/') === '103', JSON.stringify(group.pitchViaIds));
+  assert(group.rule && group.rule.title === 'BGA-L2-L12-0.6mm', group.rule && group.rule.title);
+  assert(group.note.includes('HDI/SLP 激光孔中心距 0.600 mm'), group.note);
 });
 
 t('同封装与完整层跨下选择中心距最近的 BGA-L2-L12-0.6mm 约束', () => {

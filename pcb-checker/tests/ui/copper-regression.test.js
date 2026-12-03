@@ -584,12 +584,12 @@ setTimeout(() => {
     if (h.indexOf('SIG / SMA /') < 0 || h.indexOf('无差分孔距') < 0) throw new Error('提取列没写全');
     if (h.indexOf('Bot-SMA-L19-D2M6mil') < 0) throw new Error('推算的约束没显示');
   });
-  t('底部规律写明完整孔分组及仅用 HDI 激光孔计算差分中心距', () => {
+  t('底部规律写明完整孔分组及仅用 HDI/SLP 激光孔计算差分中心距', () => {
     w.eval('renderLegend(true)');
     const h = $('legendOut').textContent;
     if (!h.includes('0.025') || !h.includes('完整层跨') || !h.includes('SIG')) throw new Error('规律未写完整孔推算规则');
-    if (!h.includes('Padstack 名含 HDI') || !h.includes('PTH 孔段不参与') || !h.includes('√(ΔX² + ΔY²)')) {
-      throw new Error('规律未详细说明 HDI 激光孔中心距');
+    if (!h.includes('Padstack 名含 HDI 或 SLP') || !h.includes('PTH 孔段不参与') || !h.includes('√(ΔX² + ΔY²)')) {
+      throw new Error('规律未详细说明 HDI/SLP 激光孔中心距');
     }
   });
 
