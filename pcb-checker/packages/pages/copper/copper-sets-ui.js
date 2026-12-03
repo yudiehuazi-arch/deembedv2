@@ -106,7 +106,9 @@
   function cellHtml(si, ci, key, c) {
     var v = (c.values && c.values[key] != null) ? String(c.values[key]).trim() : '';
     var src = (c.sources && c.sources[key]) || '';
-    var attrs = ' class="cCell" data-no-persist data-si="' + si + '" data-ci="' + ci + '" data-key="' + esc(key) + '"';
+    var conditional = /(?:SLP|HDI|PTH)/i.test(v) && /[（(]/.test(v);
+    var attrs = ' class="cCell' + (conditional ? ' conditional' : '') + '" data-no-persist data-si="' + si + '" data-ci="' + ci + '" data-key="' + esc(key) + '"';
+    if (conditional) return '<td><textarea' + attrs + ' rows="2">' + esc(v) + '</textarea><div class="srcnote">来源：' + esc(src || '手工填写') + '</div></td>';
     if (/反焊盘形状/.test((c.cat || '') + ' ' + (c.name || ''))) {
       if (v && ['无', '圆形', '长圆形'].indexOf(v) < 0) return '<td><input' + attrs + ' value="' + esc(v) + '"><div class="srcnote">来源：' + esc(src || '手工填写') + '</div></td>';
       return '<td><select' + attrs + '><option value="无"' + (!v || v === '无' ? ' selected' : '') + '>无</option><option value="圆形"' + (v === '圆形' ? ' selected' : '') + '>圆形</option><option value="长圆形"' + (v === '长圆形' ? ' selected' : '') + '>长圆形</option></select>' +

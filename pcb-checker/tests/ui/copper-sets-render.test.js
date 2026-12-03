@@ -80,6 +80,16 @@ setTimeout(() => {
     eq(cs.display + '|' + cs.flexWrap, 'flex|wrap');
   });
 
+  t('四列表格固定铺满容器且不再产生底部横向滚动条', () => {
+    const { css } = readPageCss('copper.html');
+    const wrap = (css.match(/\.layerwrap\s*\{[^}]*\}/) || [''])[0];
+    const table = (css.match(/table\.layertable\s*\{[^}]*\}/) || [''])[0];
+    const conditional = (css.match(/table\.layertable textarea\.cCell\.conditional\s*\{[^}]*\}/) || [''])[0];
+    if (!/overflow-x:\s*hidden/.test(wrap)) throw new Error('仍允许横向滚动：' + wrap);
+    if (!/width:\s*100%/.test(table) || !/table-layout:\s*fixed/.test(table) || !/min-width:\s*0/.test(table)) throw new Error('表格未自适应铺满：' + table);
+    if (!/width:\s*100%/.test(conditional) || !/overflow-wrap:\s*anywhere/.test(conditional)) throw new Error('条件值不能自动换行：' + conditional);
+  });
+
   t('约束指引的 chip 都指向对应约束卡且不重复', () => {
     const links = [].map.call(d.querySelectorAll('#jumpNav a'), a => a.getAttribute('href'));
     eq(links.length, 22);
@@ -146,14 +156,15 @@ setTimeout(() => {
     eq(w.eval('S.sets[0].constraints[1].values.L4'), '长圆形', '手动修改立即写入规则');
   });
 
-  t('交界层条件形状以文本框保留，收集页面值后不被下拉框改成无', () => {
+  t('交界层条件半径与形状以两行文本框完整显示，收集后不丢失', () => {
     w.eval('(function(txt){S.scheme="product";S.queue=[{id:5,name:"交界层约束.txt",text:txt,status:""}];rebuild();})')(conditionalJunctionText);
     const cells = [0, 1, 2].map(ci => d.querySelector(`.cCell[data-si="0"][data-ci="${ci}"][data-key="L5"]`));
     eq(cells.map(cell => [cell.tagName, cell.value]), [
-      ['INPUT', '160（孔命名带SLP或HDI）；203（孔命名带PTH）'],
-      ['INPUT', '圆形（孔命名带SLP）；长圆形（孔命名带PTH）'],
-      ['INPUT', '8（孔命名带SLP或HDI）；10（孔命名带PTH）']
+      ['TEXTAREA', '160（孔命名带SLP或HDI）；203（孔命名带PTH）'],
+      ['TEXTAREA', '圆形（孔命名带SLP）；长圆形（孔命名带PTH）'],
+      ['TEXTAREA', '8（孔命名带SLP或HDI）；10（孔命名带PTH）']
     ]);
+    if (!cells.every(cell => cell.classList.contains('conditional') && cell.rows === 2)) throw new Error('条件值未启用两行自适应显示');
     w.eval('collect()');
     eq(w.eval('S.sets[0].constraints.map(function(c){return c.values.L5;})'), cells.map(cell => cell.value));
   });

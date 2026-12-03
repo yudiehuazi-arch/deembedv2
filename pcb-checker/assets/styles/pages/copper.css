@@ -488,29 +488,34 @@ tr.reviewed td .ok {
 }
 
 .layerwrap {
-  overflow-x: auto;
+  overflow-x: hidden;
   border: 1px solid var(--line);
   border-radius: 8px;
 }
 
 table.layertable {
-  min-width: 100%;
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
 }
 
 table.layertable th,
 table.layertable td {
+  min-width: 0;
   text-align: center;
   border: 1px solid var(--line);
+  overflow-wrap: anywhere;
 }
 
 table.layertable td.lname,
 table.layertable th.lname {
+  width: 76px;
+  min-width: 0;
   text-align: left;
   position: sticky;
   left: 0;
   background: var(--surface-subtle);
   z-index: 1;
-  min-width: 92px;
   font-weight: 600;
 }
 
@@ -518,13 +523,33 @@ table.layertable th.lname {
   background: #e2e8f0;
 }
 
-table.layertable input.cCell {
+table.layertable input.cCell,
+table.layertable select.cCell {
   width: 72px;
+  max-width: 100%;
+  box-sizing: border-box;
   text-align: center;
+}
+
+table.layertable textarea.cCell.conditional {
+  display: block;
+  width: 100%;
+  min-height: 46px;
+  box-sizing: border-box;
+  resize: vertical;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+  text-align: left;
 }
 
 table.layertable input.cName {
   width: 128px;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+table.layertable .srcnote {
+  overflow-wrap: anywhere;
 }
 
 table.layertable .subh {
