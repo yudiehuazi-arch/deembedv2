@@ -275,32 +275,39 @@
     return String(raw || '').trim();
   }
 
-  function ruleShape(set, layer) {
-    var cons = (set && set.constraints) || [];
-    var hit = cons.find(function (c) { return /反焊盘形状/.test((c.cat || '') + ' ' + (c.name || '')); });
-    var raw = hit && hit.values ? hit.values['L' + layer] : '';
-    return normalizeShapeName(raw || '圆形');
-  }
-
-  function padstackRuleValue(raw, padstacks) {
+  function padstackRuleVariant(raw, padstacks) {
     var text = String(raw == null ? '' : raw).trim();
     var variants = text.split(/[；;]/).map(function (part) {
-      var m = part.trim().match(/^(-?[0-9]+(?:\.[0-9]+)?)\s*(?:mil)?\s*[（(]([^）)]*)[）)]$/i);
+      var m = part.trim().match(/^(.+?)\s*[（(]([^）)]*)[）)]$/);
       if (!m) return null;
       var keywords = m[2].match(/SLP|HDI|PTH/ig) || [];
-      return { value: parseFloat(m[1]), text: part.trim(), condition: m[2], keywords: keywords.map(function (key) { return key.toUpperCase(); }) };
+      return { value: m[1].trim(), text: part.trim(), condition: m[2], keywords: keywords.map(function (key) { return key.toUpperCase(); }) };
     }).filter(Boolean);
     var conditional = variants.length > 0 && variants.some(function (variant) { return variant.keywords.length; });
-    if (!conditional) {
-      var numeric = parseFloat(text);
-      return isNaN(numeric) ? { missing: '规则值不是数字' } : { value: numeric, text: text, conditional: false };
-    }
+    if (!conditional) return { value: text, text: text, conditional: false };
     var names = (padstacks || []).join(' ').toUpperCase();
     var matched = variants.find(function (variant) {
       return variant.keywords.some(function (key) { return names.indexOf(key) >= 0; });
     });
     if (!matched) return { missing: 'Padstack 未匹配条件规则', text: text, conditional: true };
     return { value: matched.value, text: matched.text, condition: matched.condition, conditional: true };
+  }
+
+  function ruleShape(set, layer, padstacks) {
+    var cons = (set && set.constraints) || [];
+    var hit = cons.find(function (c) { return /反焊盘形状/.test((c.cat || '') + ' ' + (c.name || '')); });
+    var raw = hit && hit.values ? hit.values['L' + layer] : '';
+    var selected = padstackRuleVariant(raw || '圆形', padstacks);
+    return normalizeShapeName(selected.missing ? (raw || '圆形') : selected.value);
+  }
+
+  function padstackRuleValue(raw, padstacks) {
+    var selected = padstackRuleVariant(raw, padstacks);
+    if (selected.missing) return selected;
+    var numeric = parseFloat(selected.value);
+    if (isNaN(numeric)) return { missing: '规则值不是数字', text: selected.text, conditional: selected.conditional };
+    selected.value = numeric;
+    return selected;
   }
 
   function evaluate(item, expectedRadius, expectedShape, valTol) {

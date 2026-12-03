@@ -18,6 +18,10 @@ const osfpStyleText = [
   '约束名称：L42-36', '\t反焊盘半径\t反焊盘形状\t焊盘半径',
   'L35\t18mil\t圆\t', 'L36\t\t\t', 'L37\t13mil\t长圆形\t8'
 ].join('\n');
+const conditionalJunctionText = [
+  '约束名称：L2-L10', '层\t反焊盘半径\t反焊盘形状\t焊盘半径',
+  'L5\t160（孔命名带SLP或HDI）；203（孔命名带PTH）\t圆形（孔命名带SLP）；长圆形（孔命名带PTH）\t8（孔命名带SLP或HDI）；10（孔命名带PTH）'
+].join('\n');
 
 let passed = 0, failed = 0;
 function t(name, fn) {
@@ -140,6 +144,18 @@ setTimeout(() => {
     eq(defaultShape.value, '圆形', '未填写层默认圆形');
     defaultShape.value = '长圆形'; defaultShape.dispatchEvent(new w.Event('change', { bubbles: true }));
     eq(w.eval('S.sets[0].constraints[1].values.L4'), '长圆形', '手动修改立即写入规则');
+  });
+
+  t('交界层条件形状以文本框保留，收集页面值后不被下拉框改成无', () => {
+    w.eval('(function(txt){S.scheme="product";S.queue=[{id:5,name:"交界层约束.txt",text:txt,status:""}];rebuild();})')(conditionalJunctionText);
+    const cells = [0, 1, 2].map(ci => d.querySelector(`.cCell[data-si="0"][data-ci="${ci}"][data-key="L5"]`));
+    eq(cells.map(cell => [cell.tagName, cell.value]), [
+      ['INPUT', '160（孔命名带SLP或HDI）；203（孔命名带PTH）'],
+      ['INPUT', '圆形（孔命名带SLP）；长圆形（孔命名带PTH）'],
+      ['INPUT', '8（孔命名带SLP或HDI）；10（孔命名带PTH）']
+    ]);
+    w.eval('collect()');
+    eq(w.eval('S.sets[0].constraints.map(function(c){return c.values.L5;})'), cells.map(cell => cell.value));
   });
 
   t('命名说明不在页头，落在页尾，内容含命名与填法规则', () => {

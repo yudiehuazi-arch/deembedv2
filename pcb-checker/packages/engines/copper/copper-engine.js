@@ -351,7 +351,7 @@
         var ownerPadstacks = shapeOwners.map(function (owner) { return owner.padstack || ''; });
         var on = inspectSignal && enabled[ctype] !== false;
         var status = '未检查', expect = '', constraint = '', reason = '';
-        var expectedShape = ctype === '反焊盘尺寸' && sel.rule && layer ? KS.ruleShape(sel.rule, layer) : '';
+        var expectedShape = ctype === '反焊盘尺寸' && sel.rule && layer ? KS.ruleShape(sel.rule, layer, ownerPadstacks) : '';
         var actualText = (sh.shapeKind || '无法识别') + ' · 圆弧半径 ' + (sh.arcRadii || [sh.radius]).join(' / ') + ' mil';
         if (!inspectSignal || !on) status = '未检查';
         else if (!sel.rule) status = '未选规则';

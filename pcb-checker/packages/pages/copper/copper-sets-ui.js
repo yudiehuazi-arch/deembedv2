@@ -108,6 +108,7 @@
     var src = (c.sources && c.sources[key]) || '';
     var attrs = ' class="cCell" data-no-persist data-si="' + si + '" data-ci="' + ci + '" data-key="' + esc(key) + '"';
     if (/反焊盘形状/.test((c.cat || '') + ' ' + (c.name || ''))) {
+      if (v && ['无', '圆形', '长圆形'].indexOf(v) < 0) return '<td><input' + attrs + ' value="' + esc(v) + '"><div class="srcnote">来源：' + esc(src || '手工填写') + '</div></td>';
       return '<td><select' + attrs + '><option value="无"' + (!v || v === '无' ? ' selected' : '') + '>无</option><option value="圆形"' + (v === '圆形' ? ' selected' : '') + '>圆形</option><option value="长圆形"' + (v === '长圆形' ? ' selected' : '') + '>长圆形</option></select>' +
         (v && v !== '无' && src !== '默认圆形' ? '<div class="srcnote">来源：' + esc(src || '手工填写') + '</div>' : '') + '</td>';
     }

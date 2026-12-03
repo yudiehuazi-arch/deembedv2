@@ -130,28 +130,39 @@ t('同封装与完整层跨下选择中心距最近的 BGA-L2-L12-0.6mm 约束',
   assert(nGroup.rule && nGroup.rule.title === 'BGA-L2-L12-0.6mm', nGroup.rule && nGroup.rule.title);
 });
 
-t('交界层按各自孔中心的 Padstack 条件选择 160 或 203 反焊盘半径', () => {
+t('交界层按各自孔中心的 Padstack 条件选择反焊盘半径、形状与焊盘半径', () => {
   const txt = [
-    'BGA 信号孔连接层 L2-L10',
-    '层\t反焊盘半径\t焊盘半径',
-    'L5\t160（孔命名带SLP或HDI）；203（孔命名带PTH）\t'
+    '约束名称：L2-L10',
+    '层\t反焊盘半径\t反焊盘形状\t焊盘半径',
+    'L5\t160（孔命名带SLP或HDI）；203（孔命名带PTH）\t圆形（孔命名带SLP）；长圆形（孔命名带PTH）\t8（孔命名带SLP或HDI）；10（孔命名带PTH）'
   ].join('\n');
   const conditionalSets = C.expandConstraintSets(C.parseConstraintText(txt, '交界层约束.txt'), 10);
-  const conditionalValue = conditionalSets[0].constraints.find(c => c.name === '反焊盘半径').values.L5;
-  assert(conditionalValue === '160（孔命名带SLP或HDI）；203（孔命名带PTH）', conditionalValue);
+  const conditionalValues = conditionalSets[0].constraints.map(c => c.values.L5);
+  assert(conditionalValues.join('|') === [
+    '160（孔命名带SLP或HDI）；203（孔命名带PTH）',
+    '圆形（孔命名带SLP）；长圆形（孔命名带PTH）',
+    '8（孔命名带SLP或HDI）；10（孔命名带PTH）'
+  ].join('|'), conditionalValues.join('|'));
   const englishPunctuation = KS.padstackRuleValue('160 (孔命名带SLP或HDI); 203 (孔命名带PTH)', ['pth-sig']);
   assert(englishPunctuation.value === 203 && englishPunctuation.conditional, JSON.stringify(englishPunctuation));
+  const pthX = mil(0.075);
   const junctionItems = [
-    { id: 201, type: 'via', origin: [0, 0], net: 'JUNCTION_SIG', padstack: 'BGA-SLP-SIG_L2_L5', traceLayers: [] },
-    { id: 202, type: 'via', origin: [mil(0.075), 0], net: 'JUNCTION_SIG', padstack: 'PTH-SIG_L5_L10', traceLayers: [] },
+    { id: 201, type: 'via', origin: [0, 0], net: 'JUNCTION_SIG', padstack: 'BGA-SLP-SIG_L2_L5', traceConnected: true, traceLayers: ['L2', 'L10'] },
+    { id: 202, type: 'via', origin: [pthX, 0], net: 'JUNCTION_SIG', padstack: 'PTH-SIG_L5_L10', traceConnected: true, traceLayers: ['L2', 'L10'] },
     { id: 301, type: 'shape', circle: true, center: [0, 0], radius: 160, set: 'Route Keepout', subset: 'L5', head: 'Route Keepout' },
-    { id: 302, type: 'shape', circle: true, center: [mil(0.075), 0], radius: 203, set: 'Route Keepout', subset: 'L5', head: 'Route Keepout' }
+    { id: 302, type: 'shape', obround: true, center: [pthX, 0], radius: 203, set: 'Route Keepout', subset: 'L5', head: 'Route Keepout' },
+    { id: 303, type: 'shape', circle: true, center: [0, 0], radius: 8, set: 'Shape', subset: 'L5', head: 'Shape' },
+    { id: 304, type: 'shape', circle: true, center: [pthX, 0], radius: 10, set: 'Shape', subset: 'L5', head: 'Shape' }
   ];
   const group = C.runCopperCheck(junctionItems, conditionalSets, { layerCount: 10, posTol: 0.05, valTol: 0.01 }).groups[0];
   const slpRow = group.rows.find(row => row.shapeId === 301);
   const pthRow = group.rows.find(row => row.shapeId === 302);
-  assert(slpRow && slpRow.status === '符合' && slpRow.expect.startsWith('160') && slpRow.sourcePadstack.includes('SLP'), JSON.stringify(slpRow));
-  assert(pthRow && pthRow.status === '符合' && pthRow.expect.startsWith('203') && pthRow.sourcePadstack.includes('PTH'), JSON.stringify(pthRow));
+  const slpPadRow = group.rows.find(row => row.shapeId === 303);
+  const pthPadRow = group.rows.find(row => row.shapeId === 304);
+  assert(slpRow && slpRow.status === '符合' && slpRow.expect.startsWith('160') && slpRow.expectedShape === '圆形' && slpRow.sourcePadstack.includes('SLP'), JSON.stringify(slpRow));
+  assert(pthRow && pthRow.status === '符合' && pthRow.expect.startsWith('203') && pthRow.expectedShape === '长圆形' && pthRow.sourcePadstack.includes('PTH'), JSON.stringify(pthRow));
+  assert(slpPadRow && slpPadRow.status === '符合' && slpPadRow.expect.startsWith('8') && slpPadRow.sourcePadstack.includes('SLP'), JSON.stringify(slpPadRow));
+  assert(pthPadRow && pthPadRow.status === '符合' && pthPadRow.expect.startsWith('10') && pthPadRow.sourcePadstack.includes('PTH'), JSON.stringify(pthPadRow));
 });
 
 t('完整孔读取各孔段同心位置的全部 Route Keepout，不按 Padstack 层跨裁掉 Shape', () => {
