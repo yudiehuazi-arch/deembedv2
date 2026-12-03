@@ -305,6 +305,45 @@ t('规则行带线宽组合/总线长/指定线宽线长/弧半径各自的检�
   if (!r1.querySelector('.rW').getAttribute('placeholder').includes('6.9-6-3.94')) throw new Error('placeholder未更新');
 });
 
+t('总线长新增综合模式，分层与默认规则可经 JSON 保存并实际恢复', () => {
+  const labels = [...r1.querySelector('.rM').options].map(option => option.textContent);
+  const defMode = d.getElementById('defLenMode');
+  const defLengths = d.getElementById('defLengths');
+  const defCheck = d.getElementById('defCheckLen');
+  const defLabels = [...defMode.options].map(option => option.textContent);
+  if (labels.join('/') !== '不检查/列表/范围/综合' || defLabels.join('/') !== labels.join('/')) throw new Error(labels.join('/'));
+  const previousDefault = { mode: defMode.value, text: defLengths.value, check: defCheck.checked };
+  r1.querySelector('.rM').value = 'mixed';
+  r1.querySelector('.rL').value = '13970，25400，5130-5270.5';
+  r1.querySelector('.rCL').checked = true;
+  defMode.value = 'mixed';
+  defLengths.value = '4000,5000-5100.25';
+  defCheck.checked = true;
+  w.TraceApp.collectRules();
+  const mixed = w.TraceApp.S.rules.find(rule => rule.layer === '02G01P');
+  if (!mixed || mixed.lenMode !== 'mixed' || mixed.lengths.join('/') !== '13970/25400') throw new Error(JSON.stringify(mixed));
+  if (mixed.lenRanges.length !== 1 || mixed.lenRanges[0].min !== 5130 || mixed.lenRanges[0].max !== 5270.5) throw new Error(JSON.stringify(mixed.lenRanges));
+  if (w.TraceApp.S.defaultRule.lengths.join('/') !== '4000' || w.TraceApp.S.defaultRule.lenRanges[0].max !== 5100.25) throw new Error(JSON.stringify(w.TraceApp.S.defaultRule));
+  const snapshot = JSON.parse(JSON.stringify(w.TraceApp.ruleSnapshot()));
+  const savedMixed = snapshot.rules.find(rule => rule.layer === '02G01P');
+  if (snapshot.version !== 4 || savedMixed.lenMode !== 'mixed' || savedMixed.lenText !== '13970，25400，5130-5270.5') throw new Error(JSON.stringify(savedMixed));
+  w.TraceApp.applyRulePack(snapshot);
+  const restored = [...d.querySelectorAll('#ruleRows .rulegrid')].find(row => row.querySelector('.rN').value === '02G01P');
+  if (!restored || restored.querySelector('.rM').value !== 'mixed' || restored.querySelector('.rL').value !== savedMixed.lenText) throw new Error('分层规则未恢复');
+  if (defMode.value !== 'mixed' || defLengths.value !== '4000,5000-5100.25') throw new Error('默认规则未恢复');
+  w.TraceApp.collectRules();
+  if (w.TraceApp.S.defaultRule.lengths[0] !== 4000 || w.TraceApp.S.defaultRule.lenRanges[0].min !== 5000) throw new Error('恢复后默认规则未重新解析');
+  const layerRecord = w.S.records.find(record => record.layer === '02G01P');
+  if (w.TraceApp.formatExpectedLength(layerRecord) !== '13970 / 25400 / 5130~5270.5mil') throw new Error('结果未展示完整综合要求');
+  restored.querySelector('.rM').value = 'range';
+  restored.querySelector('.rL').value = '1000,2500';
+  defMode.value = previousDefault.mode;
+  defLengths.value = previousDefault.text;
+  defCheck.checked = previousDefault.check;
+  w.TraceApp.syncMasterSwitches();
+  w.TraceApp.collectRules();
+});
+
 t('检查总开关与分层检查开关联动测试', () => {
   const chkRad = d.getElementById('chkRad');
   const defRad = d.getElementById('defCheckRad');

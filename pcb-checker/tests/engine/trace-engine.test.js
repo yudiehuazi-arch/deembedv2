@@ -196,6 +196,40 @@ t('02G01P 规则配置组合 5.6-6 时，106_P (5.6->6) 通过线宽检查', () 
   ], def, { tol: 0.001, checkWidth: true, checkLen: true });
   assert.strictEqual(rPass.netAgg.get('106_P').fail, false, '106_P 符合 5.6-6 组合与长度范围');
 });
+t('总线长综合模式按容差同时接受离散值与含小数边界的范围', () => {
+  const text = '13970，25400，5130-5270.5';
+  assert.deepStrictEqual(L.parseMixedLengthCriteria(text), {
+    list: [13970, 25400], ranges: [{ min: 5130, max: 5270.5 }]
+  });
+  const mixedRule = { enabled: true, layer: 'L9', checkLen: true, lenMode: 'mixed', lenText: text };
+  const accepted = [13970, 25400, 5130, 5200, 5270.5, 13970.0005, 5270.5005];
+  const samples = accepted.concat(5270.502).map((length, idx) => ({ idx, net: 'MIX_' + idx, layer: 'L9', length }));
+  const checked = L.runChecks(samples, [mixedRule], def, { tol: 0.001, checkWidth: false, checkLen: true, checkWidthLen: false, checkRad: false });
+  samples.slice(0, -1).forEach(record => assert.strictEqual(checked.netAgg.get(record.net).fail, false, record.length + ' 应符合综合规则'));
+  const failed = checked.netAgg.get('MIX_' + accepted.length);
+  assert.strictEqual(failed.fail, true);
+  assert.ok(failed.issues.some(issue => issue.includes('不在综合允许值') && issue.includes('13970 / 25400 / 5130~5270.5')));
+});
+t('默认层规则也可使用总线长综合模式', () => {
+  const mixedDefault = { enabled: true, checkLen: true, lenMode: 'mixed', lenText: '4000,5000-5100.25' };
+  const samples = [
+    { idx: 900, net: 'DEFAULT_OK', layer: 'L18', length: 5050 },
+    { idx: 901, net: 'DEFAULT_FAIL', layer: 'L18', length: 5200 }
+  ];
+  const checked = L.runChecks(samples, [], mixedDefault, { tol: 0.001, checkWidth: false, checkLen: true, checkWidthLen: false, checkRad: false });
+  assert.strictEqual(checked.netAgg.get('DEFAULT_OK').fail, false);
+  assert.strictEqual(checked.netAgg.get('DEFAULT_FAIL').fail, true);
+});
+t('综合模式工程报告完整列出离散值和范围', () => {
+  const mixedRule = { enabled: true, layer: 'L9', checkLen: true, lenMode: 'mixed', lenText: '13970,25400,5130-5270.5' };
+  const records = [{ idx: 902, net: 'REPORT_FAIL', layer: 'L9', length: 6000 }];
+  const opts = { tol: 0.001, checkWidth: false, checkLen: true, checkWidthLen: false, checkRad: false };
+  const checked = L.runChecks(records, [mixedRule], def, opts);
+  const report = L.generateUnifiedReportData(records, checked, [mixedRule], def, opts);
+  assert.strictEqual(report.problemCount, 1);
+  assert.ok(report.rows[0][2].includes('13970 / 25400 / 5130~5270.5'));
+  assert.ok(report.rows[0][3].includes('13970 / 25400 / 5130~5270.5'));
+});
 
 console.log('== 用户场景：08IS03层多种固定线宽组合约束 (6.9-6-3.94, 6.9-5.7-6.9 允许倒序) ==');
 t('测试 08IS03 层固定线宽组合：正序通过、倒序通过、对称通过、错误组合报错', () => {
