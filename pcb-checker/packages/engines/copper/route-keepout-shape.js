@@ -282,6 +282,27 @@
     return normalizeShapeName(raw || '圆形');
   }
 
+  function padstackRuleValue(raw, padstacks) {
+    var text = String(raw == null ? '' : raw).trim();
+    var variants = text.split(/[；;]/).map(function (part) {
+      var m = part.trim().match(/^(-?[0-9]+(?:\.[0-9]+)?)\s*(?:mil)?\s*[（(]([^）)]*)[）)]$/i);
+      if (!m) return null;
+      var keywords = m[2].match(/SLP|HDI|PTH/ig) || [];
+      return { value: parseFloat(m[1]), text: part.trim(), condition: m[2], keywords: keywords.map(function (key) { return key.toUpperCase(); }) };
+    }).filter(Boolean);
+    var conditional = variants.length > 0 && variants.some(function (variant) { return variant.keywords.length; });
+    if (!conditional) {
+      var numeric = parseFloat(text);
+      return isNaN(numeric) ? { missing: '规则值不是数字' } : { value: numeric, text: text, conditional: false };
+    }
+    var names = (padstacks || []).join(' ').toUpperCase();
+    var matched = variants.find(function (variant) {
+      return variant.keywords.some(function (key) { return names.indexOf(key) >= 0; });
+    });
+    if (!matched) return { missing: 'Padstack 未匹配条件规则', text: text, conditional: true };
+    return { value: matched.value, text: matched.text, condition: matched.condition, conditional: true };
+  }
+
   function evaluate(item, expectedRadius, expectedShape, valTol) {
     normalizeItem(item);
     var radii = (item.arcRadii || []).map(Number).filter(isFinite);
@@ -310,6 +331,7 @@
     isNonFunctionalPad: isNonFunctionalPad,
     normalizeShapeName: normalizeShapeName,
     ruleShape: ruleShape,
+    padstackRuleValue: padstackRuleValue,
     evaluate: evaluate
   };
 });

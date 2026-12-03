@@ -130,6 +130,30 @@ t('同封装与完整层跨下选择中心距最近的 BGA-L2-L12-0.6mm 约束',
   assert(nGroup.rule && nGroup.rule.title === 'BGA-L2-L12-0.6mm', nGroup.rule && nGroup.rule.title);
 });
 
+t('交界层按各自孔中心的 Padstack 条件选择 160 或 203 反焊盘半径', () => {
+  const txt = [
+    'BGA 信号孔连接层 L2-L10',
+    '层\t反焊盘半径\t焊盘半径',
+    'L5\t160（孔命名带SLP或HDI）；203（孔命名带PTH）\t'
+  ].join('\n');
+  const conditionalSets = C.expandConstraintSets(C.parseConstraintText(txt, '交界层约束.txt'), 10);
+  const conditionalValue = conditionalSets[0].constraints.find(c => c.name === '反焊盘半径').values.L5;
+  assert(conditionalValue === '160（孔命名带SLP或HDI）；203（孔命名带PTH）', conditionalValue);
+  const englishPunctuation = KS.padstackRuleValue('160 (孔命名带SLP或HDI); 203 (孔命名带PTH)', ['pth-sig']);
+  assert(englishPunctuation.value === 203 && englishPunctuation.conditional, JSON.stringify(englishPunctuation));
+  const junctionItems = [
+    { id: 201, type: 'via', origin: [0, 0], net: 'JUNCTION_SIG', padstack: 'BGA-SLP-SIG_L2_L5', traceLayers: [] },
+    { id: 202, type: 'via', origin: [mil(0.075), 0], net: 'JUNCTION_SIG', padstack: 'PTH-SIG_L5_L10', traceLayers: [] },
+    { id: 301, type: 'shape', circle: true, center: [0, 0], radius: 160, set: 'Route Keepout', subset: 'L5', head: 'Route Keepout' },
+    { id: 302, type: 'shape', circle: true, center: [mil(0.075), 0], radius: 203, set: 'Route Keepout', subset: 'L5', head: 'Route Keepout' }
+  ];
+  const group = C.runCopperCheck(junctionItems, conditionalSets, { layerCount: 10, posTol: 0.05, valTol: 0.01 }).groups[0];
+  const slpRow = group.rows.find(row => row.shapeId === 301);
+  const pthRow = group.rows.find(row => row.shapeId === 302);
+  assert(slpRow && slpRow.status === '符合' && slpRow.expect.startsWith('160') && slpRow.sourcePadstack.includes('SLP'), JSON.stringify(slpRow));
+  assert(pthRow && pthRow.status === '符合' && pthRow.expect.startsWith('203') && pthRow.sourcePadstack.includes('PTH'), JSON.stringify(pthRow));
+});
+
 t('完整孔读取各孔段同心位置的全部 Route Keepout，不按 Padstack 层跨裁掉 Shape', () => {
   const real = pGroup.rows.filter(r => !r.missing && !r.isPadstackCheck);
   assert(real.length === 8, '配对 Route Keepout=' + real.length);

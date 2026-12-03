@@ -225,7 +225,7 @@
     return '';
   }
 
-  function ruleValue(set, checkType, layer) {
+  function ruleValue(set, checkType, layer, padstacks) {
     var cons = (set && set.constraints) || [];
     var hit = cons.find(function (c) {
       var blob = (c.cat || '') + ' ' + (c.name || '');
@@ -237,9 +237,9 @@
     if (!hit) return { missing: '规则里没有这项' };
     var v = hit.values && hit.values['L' + layer];
     if (v == null || v === '' || v === '无') return { missing: '该层无约束', constraint: hit.name };
-    var num = parseFloat(v);
-    if (isNaN(num)) return { missing: '规则值不是数字', constraint: hit.name };
-    return { value: num, text: String(v), unit: hit.unit || 'mil', constraint: hit.name };
+    var selected = KS.padstackRuleValue(v, padstacks);
+    if (selected.missing) return { missing: selected.missing, constraint: hit.name, conditional: selected.conditional };
+    return { value: selected.value, text: selected.text, unit: hit.unit || 'mil', constraint: hit.name, conditional: selected.conditional };
   }
 
   var BUCKET = 5;
@@ -345,6 +345,10 @@
         var sh = bundle.shape, mergedIds = bundle.members.map(function (item) { return item.id; }).sort(function (a, b) { return +a - +b; });
         var ctype = checkTypeOf(sh);
         var layer = subsetToLayer(sh.subset, n);
+        var shapeOwners = [];
+        bundle.members.forEach(function (member) { shapeOwners = shapeOwners.concat(nearOwners[member.id] || []); });
+        shapeOwners = VI.sourceOwnersForShape(shapeOwners.length ? shapeOwners : unit.vias, layer, n);
+        var ownerPadstacks = shapeOwners.map(function (owner) { return owner.padstack || ''; });
         var on = inspectSignal && enabled[ctype] !== false;
         var status = '未检查', expect = '', constraint = '', reason = '';
         var expectedShape = ctype === '反焊盘尺寸' && sel.rule && layer ? KS.ruleShape(sel.rule, layer) : '';
@@ -353,7 +357,7 @@
         else if (!sel.rule) status = '未选规则';
         else if (!layer) status = '层未识别';
         else {
-          var rv = ruleValue(sel.rule, ctype, layer);
+          var rv = ruleValue(sel.rule, ctype, layer, ownerPadstacks);
           constraint = rv.constraint || '';
           if (rv.missing) { status = '无约束'; expect = rv.missing; }
           else {
@@ -363,7 +367,7 @@
         }
         if (mergedIds.length > 1) actualText += '（同层同心合并 ' + mergedIds.length + ' 个 ' + (ctype === '非功能焊盘尺寸' ? 'Set=Shape' : 'Route Keepout') + '，取最大半径）';
         return {
-          shapeId: sh.id, mergedShapeIds: mergedIds, subset: sh.subset, layer: layer, checkType: ctype,
+          shapeId: sh.id, mergedShapeIds: mergedIds, ownerViaIds: shapeOwners.map(function (owner) { return owner.id; }), subset: sh.subset, layer: layer, checkType: ctype,
           actual: sh.radius, actualText: actualText, shapeKind: sh.shapeKind, expectedShape: expectedShape,
           expect: expect, status: status, constraint: constraint, reason: reason, enabled: on
         };
@@ -511,7 +515,7 @@
       }
 
       rows.forEach(function (row) {
-        var owners = nearOwners[row.shapeId] || unit.vias;
+        var owners = row.ownerViaIds ? unit.vias.filter(function (part) { return row.ownerViaIds.map(String).indexOf(String(part.id)) >= 0; }) : (nearOwners[row.shapeId] || unit.vias);
         if (row.namingViaId != null) owners = unit.vias.filter(function (part) { return String(part.id) === String(row.namingViaId); });
         else if (!row.isPadstackCheck) owners = nearOwners[row.shapeId] ? VI.sourceOwnersForShape(owners, row.layer, n) : VI.sourceOwnersForLayer(owners, row.layer, n);
         var sourceSegments = VI.sourceSegments(owners, n);
