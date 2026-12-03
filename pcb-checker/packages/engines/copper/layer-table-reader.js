@@ -49,9 +49,9 @@
   }
 
   function descriptionKeys(text) {
-    var src = String(text || '');
-    var bgaAt = src.toUpperCase().lastIndexOf('BGA');
-    var smaAt = src.toUpperCase().lastIndexOf('SMA');
+    var src = String(text || ''), upper = src.toUpperCase();
+    var bgaAt = Math.max(upper.lastIndexOf('BGA'), upper.lastIndexOf('BAG'));
+    var smaAt = upper.lastIndexOf('SMA');
     var kind = bgaAt < 0 && smaAt < 0 ? '' : (bgaAt > smaAt ? 'BGA' : 'SMA');
     var conn = lastRegexMatch(src, /(Top|Bot|Bottom|表层|顶层|顶面|正面|底层|底面|背面|L\s*\d+)\s*(?:至|到|[-–—~～])\s*(Top|Bot|Bottom|表层|顶层|顶面|正面|底层|底面|背面|L?\s*\d+)/ig);
     var connStart = '', connEnd = '';
@@ -86,7 +86,7 @@
     var s = String(line || '').trim();
     if (/^[一二三四五六七八九十]+\s*[、.．]/.test(s)) return true;
     if (/^第[一二三四五六七八九十0-9]+[章节类、.]/.test(s)) return true;
-    return /(?:BGA|SMA).*(?:封装方案|约束方案|规则方案)/i.test(s) && !/^\d+\s*[.、．]/.test(s);
+    return /(?:BGA|BAG|SMA).*(?:封装方案|约束方案|规则方案)/i.test(s) && !/^\d+\s*[.、．]/.test(s);
   }
 
   function antiNum(v) {

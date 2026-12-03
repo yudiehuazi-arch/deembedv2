@@ -27,6 +27,14 @@ const optionalVariableText = [
   '信号孔连接层 L2-L4',
   '层\t反焊盘半径\t焊盘半径', 'L2\t9\t', 'L3\t9\t10.5', 'L4\t50\t10.5'
 ].join('\n');
+const bagTypoText = [
+  '一、BAG方案', '1. 信号孔连接层L2至L8',
+  '层\t反焊盘尺寸 / 反焊盘半径 (micron)\t反焊盘形状\t焊盘尺寸 / 焊盘半径 (micron)',
+  'L1\t160\t圆形\t无', 'L2\t160\t圆形\t110', 'L3\t160\t圆形\t110', 'L4\t160\t圆形\t110',
+  'L5\t160（孔命名带SLP）；203（孔命名带PTH）\t圆形（孔命名带SLP）；长圆形（孔命名带PTH）\t110',
+  'L6\t160（孔命名带SLP）；203（孔命名带PTH）\t圆形（孔命名带SLP）；长圆形（孔命名带PTH）\t110',
+  'L7\t160\t圆形\t110', 'L8\t160\t圆形\t110', 'L9\t160\t圆形\t无。'
+].join('\n');
 
 let passed = 0, failed = 0;
 function t(name, fn) {
@@ -195,6 +203,13 @@ const sets = parseAndFill(sampleText);
     ['kind', 'face', 'connectionStart', 'connectionEnd'].forEach(key => {
       if (!optionalSets.every(s => s.nameDifferences.includes(key))) throw new Error('未把有值/缺失识别为差异 ' + key);
     });
+  });
+  t('方案标题把常见 BAG 笔误容错为 BGA，并按描述连接层命名', () => {
+    const bag = parseAndFill(bagTypoText)[0];
+    eq([bag.title, bag.kind, bag.group], ['BGA-L2-L8', 'BGA', '一、BAG方案']);
+    eq(bag.nameKeys, { kind: 'BGA', face: '', connectionStart: 'L2', connectionEnd: 'L8', fanLayer: 0, pitch: '', d2m: '' });
+    eq([cellOf(bag, '反焊盘半径', 5), cellOf(bag, '反焊盘形状', 5)],
+      ['160（孔命名带SLP）；203（孔命名带PTH）', '圆形（孔命名带SLP）；长圆形（孔命名带PTH）']);
   });
 
   console.log('== OSFP 空白层表头与简写层跨 ==');
