@@ -12,6 +12,21 @@ const osfpStyleText = [
   '约束名称：42-40', '\t反焊盘半径\t反焊盘形状\t焊盘半径', 'L40\t\t\t', 'L41\t18mil\t圆\t', '',
   '约束名称：L2-5', '\t反焊盘半径\t反焊盘形状\t焊盘半径', 'L2\t16mil\t圆\t', 'L5\t\t\t'
 ].join('\n');
+const comparisonNamedText = [
+  '本文件包含三种约束，变量包括 BGA、SMA、Top-L3、Top-L2',
+  'SMA 信号孔连接层 Top-L2',
+  '层\t反焊盘半径\t焊盘半径', 'L1\t13\t6.5', 'L2\t25\t5.25', '',
+  'BGA 信号孔连接层 Top-L3，信号孔间距为0.5mm',
+  '层\t反焊盘半径\t焊盘半径', 'L1\t9\t', 'L2\t9\t10.5', 'L3\t50\t10.5', '',
+  'SMA 连接层 Top-L3，出线层 L8，D2M为6mil',
+  '层\t反焊盘半径\t焊盘半径', 'L1\t13\t6.5', 'L2\t12\t5.25', 'L3\t25\t5.25'
+].join('\n');
+const optionalVariableText = [
+  'SMA 信号孔连接层 Top-L2',
+  '层\t反焊盘半径\t焊盘半径', 'L1\t13\t6.5', 'L2\t25\t5.25', '',
+  '信号孔连接层 L2-L4',
+  '层\t反焊盘半径\t焊盘半径', 'L2\t9\t', 'L3\t9\t10.5', 'L4\t50\t10.5'
+].join('\n');
 
 let passed = 0, failed = 0;
 function t(name, fn) {
@@ -151,6 +166,34 @@ const sets = parseAndFill(sampleText);
     cases.forEach(([name, start, end, padLayer]) => {
       const s = changeSets.find(x => x.title === name);
       eq([cellOf(s, '反焊盘半径', start), cellOf(s, '反焊盘半径', end), cellOf(s, '焊盘半径', padLayer)], ['无', '无', '8'], name);
+    });
+  });
+
+  console.log('== 无固定标题层级的多约束差异命名 ==');
+  const comparisonSets = parseAndFill(comparisonNamedText);
+  t('每段描述只命名紧随其后的表格，不依赖一级/二级标题', () => {
+    eq(comparisonSets.map(s => s.title), ['SMA-Top-L2', 'BGA-Top-L3-0.5mm', 'SMA-Top-L3-FanL8-D2M6mil']);
+    eq(comparisonSets.map(s => s.rules.filter(r => r.cat === '反焊盘尺寸').length), [2, 3, 3]);
+    if (comparisonSets[1].description.indexOf('SMA 信号孔连接层 Top-L2') >= 0) throw new Error('第二个约束错误继承了第一段描述');
+  });
+  t('从描述提取类型、连接层、面、出线层、信号孔距和 D2M，并记录跨约束差异维度', () => {
+    eq(comparisonSets[0].nameKeys, { kind: 'SMA', face: 'Top', connectionStart: 'Top', connectionEnd: 'L2', fanLayer: 0, pitch: '', d2m: '' });
+    eq(comparisonSets[1].nameKeys, { kind: 'BGA', face: 'Top', connectionStart: 'Top', connectionEnd: 'L3', fanLayer: 0, pitch: '0.5mm', d2m: '' });
+    eq(comparisonSets[2].nameKeys, { kind: 'SMA', face: 'Top', connectionStart: 'Top', connectionEnd: 'L3', fanLayer: 8, pitch: '', d2m: 'D2M6mil' });
+    ['kind', 'connectionEnd', 'fanLayer', 'pitch', 'd2m'].forEach(key => {
+      if (!comparisonSets.every(s => s.nameDifferences.includes(key))) throw new Error('未识别差异维度 ' + key);
+    });
+    eq(CP.fanLayerOf(comparisonSets[2]), 8, '独立出线层应取 FanL8，而不是连接终点 L3');
+    eq(CP.chipMeta(comparisonSets[2].title).side, 'Top', '类型在面之前时仍应识别 Top 面');
+    eq(CP.chipMeta(comparisonSets[2].title).layer, 8, '筛选项层号应显示独立出线层 FanL8');
+    eq(CP.ruleMeta(comparisonSets[2], 18), { kind: 'SMA', startLayer: 1, endLayer: 3, pitchMm: null }, '完整孔匹配仍使用连接层 Top-L3');
+  });
+  t('缺失变量不从上一张表继承，也不在名称中生成占位段', () => {
+    const optionalSets = parseAndFill(optionalVariableText);
+    eq(optionalSets.map(s => s.title), ['SMA-Top-L2', 'L2-L4']);
+    eq(optionalSets[1].nameKeys, { kind: '', face: '', connectionStart: 'L2', connectionEnd: 'L4', fanLayer: 0, pitch: '', d2m: '' });
+    ['kind', 'face', 'connectionStart', 'connectionEnd'].forEach(key => {
+      if (!optionalSets.every(s => s.nameDifferences.includes(key))) throw new Error('未把有值/缺失识别为差异 ' + key);
     });
   });
 

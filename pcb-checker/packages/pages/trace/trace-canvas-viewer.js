@@ -4,14 +4,12 @@
 (function (root) {
   'use strict';
   if (typeof document === 'undefined') return;
-
   var App = root.TraceApp, TE = root.TraceEngine;
   var S = App.S, $ = App.$, esc = TE.esc, fmt = TE.fmt;
   var PALETTE = ['#22c55e', '#10b981', '#a855f7', '#ec4899', '#f59e0b', '#14b8a6', '#6366f1', '#84cc16'];
   var MIN_ZOOM = 1e-12, MAX_ZOOM = 5000;
   var canvas = $('traceCanvas');
   var ctx = (canvas && canvas.getContext) ? canvas.getContext('2d') : null;
-
   function syncCanvasSize() {
     if (!canvas) return;
     var cw = canvas.clientWidth, ch = canvas.clientHeight;
@@ -20,28 +18,23 @@
       canvas.height = ch;
     }
   }
-
   function clampZoom(value) {
     var zoom = Number(value);
     if (!isFinite(zoom) || zoom <= 0) return 1;
     return Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom));
   }
-
   function setViewportMode(mode) {
     if ($('btnTraceFitView')) $('btnTraceFitView').classList.toggle('active', mode === 'fit');
     if ($('btnTraceZoomDefects')) $('btnTraceZoomDefects').classList.toggle('active', mode === 'defects');
   }
-
   function netColor(net) {
     var s = String(net || ''), h = 0;
     for (var i = 0; i < s.length; i++) h = ((h << 5) - h + s.charCodeAt(i)) | 0;
     return PALETTE[Math.abs(h) % PALETTE.length];
   }
-
   function traceKeyOf(r) {
     return (r.item || r.line || '') + '__' + r.net + '__' + r.layer;
   }
-
   function getRecordSegments(r) {
     if (r && r.segs && r.segs.length) return r.segs;
     var baseLen = (r && !isNaN(r.length) && r.length > 0) ? r.length : 600;
@@ -49,7 +42,6 @@
     var y = ((r && r.idx) || 0) * 80;
     return [{ type: 'seg', x1: 0, y1: y, x2: baseLen, y2: y, width: w, radius: NaN, len: baseLen, synthetic: true }];
   }
-
   function sampleArcSeg(seg, steps) {
     var n = steps || 20;
     if (seg.type !== 'arc' || isNaN(seg.cx) || isNaN(seg.cy) || isNaN(seg.radius) || seg.radius <= 0) {
@@ -67,7 +59,6 @@
     }
     return pts;
   }
-
   function recordBounds(r) {
     var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, maxW = 0;
     getRecordSegments(r).forEach(function (s) {
@@ -83,17 +74,14 @@
     if (!isFinite(minX)) return { minX: 0, maxX: 1000, minY: 0, maxY: 1000, maxW: 5 };
     return { minX: minX, maxX: maxX, minY: minY, maxY: maxY, maxW: maxW || 5 };
   }
-
   function worldToScreen(wx, wy) {
     var vp = S.canvas.viewport, ch = canvas ? canvas.height : 620;
     return [wx * vp.zoom + vp.panX, ch - (wy * vp.zoom + vp.panY)];
   }
-
   function screenToWorld(sx, sy) {
     var vp = S.canvas.viewport, ch = canvas ? canvas.height : 620;
     return [(sx - vp.panX) / vp.zoom, (ch - sy - vp.panY) / vp.zoom];
   }
-
   function isSegOffending(seg, v) {
     if (!v || v.st !== 'fail') return false;
     var tol = (S.tol != null ? S.tol : 0.001) + 1e-6;
@@ -102,12 +90,10 @@
     if (seg.type === 'arc' && v.badRadii && v.badRadii.some(function (br) { return Math.abs(br - seg.radius) <= tol; })) return true;
     return !!v.length;
   }
-
   function visibleRecords() {
     var layer = $('selCanvasLayer') ? $('selCanvasLayer').value : '';
     return layer ? S.records.filter(function (r) { return r.layer === layer; }) : S.records;
   }
-
   function computeRecordsBounds(recs) {
     var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     (recs || []).forEach(function (r) {

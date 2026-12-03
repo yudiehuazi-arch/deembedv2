@@ -145,7 +145,9 @@
     if (set && set.fanLayer) return set.fanLayer;
     var title = String(set && set.title || '');
     var head = String(set && (set.txtHead || set.item) || '');
-    var m = title.match(/-L(\d+)(?:-|$)/i);
+    var m = title.match(/FanL\s*(\d+)/i);
+    if (m) return +m[1];
+    m = title.match(/-L(\d+)(?:-|$)/i);
     if (m) return +m[1];
     m = (head + ' ' + title).match(/L\s*(\d+)\s*层?\s*扇出/i);
     if (m) return +m[1];

@@ -3,12 +3,13 @@
  * 统一供 copper.html 与 unified.html 复用，消除跨页复制粘贴
  * ========================================================================== */
 (function (root, factory) {
-  var api = factory();
-  if (typeof module === 'object' && module.exports) {
-    module.exports = api;
-  }
+  var tableParser = typeof module === 'object' && module.exports
+    ? require('./layer-table-reader.js')
+    : root.LayerTableReader;
+  var api = factory(tableParser);
+  if (typeof module === 'object' && module.exports) module.exports = api;
   root.ConstraintParser = api;
-})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (TableParser) {
   'use strict';
 
   function detectKind(filename, text) {
@@ -180,119 +181,6 @@
     return sets;
   }
 
-  function tableKindOf(text) {
-    var s = String(text || '');
-    if (/BGA/i.test(s)) return 'BGA';
-    if (/SMA/i.test(s)) return 'SMA';
-    return '';
-  }
-
-  function sideWordOf(s) {
-    var t = String(s || '').trim();
-    if (/^(top|表层|顶层|正面)$/i.test(t)) return 'Top';
-    if (/^(bot|bottom|底层|背面)$/i.test(t)) return 'Bot';
-    var m = t.match(/^L\s*(\d+)$/i);
-    if (m) return 'L' + m[1];
-    if (/^\d+$/.test(t)) return 'L' + t;
-    return '';
-  }
-
-  function connRangeOf(text) {
-    var m = String(text || '').match(/连接层\s*(L\s*\d+|Top|Bot|表层|顶层|底层)?\s*至\s*L?\s*(\d+)/i);
-    if (m) return { start: sideWordOf(m[1] || ''), end: 'L' + m[2] };
-    var only = String(text || '').match(/连接层\s*(L\s*\d+|Top|Bot)\b/i);
-    if (only) return { start: sideWordOf(only[1]), end: '' };
-    return { start: '', end: '' };
-  }
-
-  function antiNum(v) {
-    var m = String(v == null ? '' : v).match(/-?[0-9]+(?:\.[0-9]+)?/);
-    return m ? parseFloat(m[0]) : null;
-  }
-
-  function canonicalLayerRange(raw) {
-    var m = String(raw || '').trim().match(/^L?\s*(\d+)\s*[-–—]\s*L?\s*(\d+)$/i);
-    if (!m) return '';
-    var a = +m[1], b = +m[2];
-    return 'L' + Math.min(a, b) + '-L' + Math.max(a, b);
-  }
-
-  function tableCell(v, shape) {
-    var s = String(v || '').trim().replace(/^(?:—|–|-|不加)$/i, '无');
-    if (shape && /^(?:圆|圆形|circle)$/i.test(s)) return '圆形';
-    if (shape && /^(?:长圆|长圆形|obround|capsule)$/i.test(s)) return '长圆形';
-    var m = !shape && s.match(/^(-?[0-9]+(?:\.[0-9]+)?)\s*mil$/i);
-    return m ? m[1] : s;
-  }
-
-  function tryLayerTable(raw, filename) {
-    var src = String(raw || '').replace(/^\uFEFF/, '');
-    if (!/反焊盘/.test(src)) return null;
-    var lines = src.split(/\r?\n/);
-    var group = '', item = '', explicitTitle = '', explicitHead = '', padName = '焊盘半径', rows = [], used = {}, out = [], headerSeen = false;
-    var antiCol = 1, shapeCol = -1, padCol = 2;
-
-    function flush() {
-      if (!item || !rows.length) return;
-      var it = item, grp = group;
-      var kind = tableKindOf(grp + ' ' + it) || detectKind(grp || it, grp);
-      var ci = connRangeOf(it), cg = connRangeOf(grp);
-      var start = ci.start || cg.start;
-      var titleEnd = (ci.end || cg.end || '').replace(/^L/i, '');
-      var nums = rows.map(function (r) { return antiNum(r.anti); });
-      var maxAnti = -Infinity, endLayer = 0;
-      nums.forEach(function (v, i) {
-        if (v == null) return;
-        if (v > maxAnti) { maxAnti = v; endLayer = rows[i].layer; }
-        else if (v === maxAnti && rows[i].layer > endLayer) endLayer = rows[i].layer;
-      });
-      if (titleEnd && nums.every(function (v) { return v === maxAnti; })) endLayer = +titleEnd;
-      if (!endLayer) endLayer = +titleEnd || 0;
-      var pitch = (it.match(/间距\s*(?:为|=|：|:)?\s*([0-9]+(?:\.[0-9]+)?)\s*mm/i) || [])[1] || '';
-      var parts = [kind || '约束'];
-      if (start) parts.push(start);
-      if (endLayer) parts.push('L' + endLayer);
-      if (pitch) parts.push(pitch + 'mm');
-      var title = explicitTitle || parts.join('-');
-      if (used[title]) { used[title]++; title += '(' + used[title] + ')'; }
-      else used[title] = 1;
-
-      var rules = [];
-      rows.forEach(function (r) {
-        var anti = tableCell(r.anti, false), pad = tableCell(r.pad, false), shape = tableCell(r.shape, true);
-        if (anti) rules.push({ cat: '反焊盘尺寸', name: '反焊盘半径', scope: 'L' + r.layer, value: anti, unit: 'mil', raw: 'L' + r.layer + ' 反焊盘 ' + anti + 'mil' });
-        if (shape) rules.push({ cat: '反焊盘形状', name: '反焊盘形状', scope: 'L' + r.layer, value: shape, unit: '', raw: 'L' + r.layer + ' 反焊盘形状 ' + shape });
-        if (pad) rules.push({ cat: '焊盘尺寸', name: padName, scope: 'L' + r.layer, value: pad, unit: 'mil', raw: 'L' + r.layer + ' 焊盘 ' + pad });
-      });
-      if (!rules.length) return;
-      out.push({ kind: kind, title: title, group: grp, item: it, txtHead: explicitTitle ? ('约束名称：' + (explicitHead || explicitTitle)) : it, matchMode: canonicalLayerRange(explicitTitle) ? 'connections-trace-layers' : '', source: filename || '导入文本', sourceType: 'text', image: '', rules: rules });
-    }
-
-    lines.forEach(function (line0) {
-      var rawLine = String(line0 || ''), line = rawLine.trim();
-      if (!line) return;
-      var cols = rawLine.indexOf('\t') >= 0 ? rawLine.split('\t').map(function (s) { return s.trim(); }) : [];
-      if (cols.length >= 2 && /^(?:层)?$/.test(cols[0]) && /反焊盘/.test(line)) {
-        antiCol = cols.findIndex(function (c) { return /反焊盘/.test(c) && !/形状/.test(c); });
-        shapeCol = cols.findIndex(function (c) { return /反焊盘形状|形状/.test(c); });
-        padCol = cols.findIndex(function (c) { return /焊盘/.test(c) && !/反焊盘|形状/.test(c); });
-        padName = /直径/.test(cols[padCol] || '') ? '焊盘直径' : '焊盘半径';
-        headerSeen = true;
-        return;
-      }
-      if (headerSeen && cols.length >= 2 && /^L?\s*\d+$/i.test(cols[0])) {
-        rows.push({ layer: +String(cols[0]).replace(/^L/i, ''), anti: cols[antiCol] || '', shape: shapeCol >= 0 ? (cols[shapeCol] || '') : '', pad: padCol >= 0 ? (cols[padCol] || '') : '' });
-        return;
-      }
-      var named = line.match(/^约束名称\s*[:：]\s*(.+)$/);
-      if (named) { flush(); explicitHead = named[1].trim(); explicitTitle = canonicalLayerRange(explicitHead) || explicitHead; item = explicitTitle; group = ''; rows = []; headerSeen = false; return; }
-      if (/^[一二三四五六七八九十]+\s*[、.．]/.test(line) && line.length <= 80) { flush(); explicitTitle = explicitHead = ''; group = line; item = ''; rows = []; return; }
-      if (/^\d+\s*[.、．]\s*\S/.test(line) && line.length <= 80) { flush(); explicitTitle = explicitHead = ''; item = line; rows = []; return; }
-    });
-    flush();
-    return out.length ? out : null;
-  }
-
   function tryMatrix(raw, filename) {
     var rows = String(raw || '').split(/\r?\n/).map(function (s) { return s.replace(/\u0000/g, '').trim(); }).filter(Boolean);
     if (rows.length < 2) return null;
@@ -337,7 +225,7 @@
 
   function parseConstraintText(text, filename) {
     var raw = String(text || '').replace(/\u0000/g, '').replace(/[ \t]+\n/g, '\n');
-    var table = tryLayerTable(raw, filename);
+    var table = TableParser && TableParser.tryLayerTable(raw, filename);
     if (table) return table;
     var matrix = tryMatrix(raw, filename);
     if (matrix) return matrix;
@@ -369,7 +257,9 @@
     var title = String(set && set.title || '');
     var head = String(set && (set.txtHead || set.item) || '');
     if (/^L\s*\d+\s*-\s*L\s*\d+$/i.test(title.trim())) return 0;
-    var m = title.match(/-L(\d+)(?:-|$)/i);
+    var m = title.match(/FanL\s*(\d+)/i);
+    if (m) return +m[1];
+    m = title.match(/-L(\d+)(?:-|$)/i);
     if (m) return +m[1];
     m = (head + ' ' + title).match(/L\s*(\d+)\s*层?\s*扇出/i);
     if (m) return +m[1];
@@ -537,8 +427,8 @@
   function chipMeta(name) {
     var s = String(name || '');
     var kind = /BGA/i.test(s) ? 'BGA' : (/SMA/i.test(s) ? 'SMA' : '其他');
-    var side = /^Bot/i.test(s) ? 'Bot' : (/^Top/i.test(s) ? 'Top' : '');
-    var lm = s.match(/L(\d+)/i);
+    var side = /(?:^|-)Bot(?:tom)?(?:-|$)/i.test(s) ? 'Bot' : (/(?:^|-)Top(?:-|$)/i.test(s) ? 'Top' : '');
+    var lm = s.match(/FanL\s*(\d+)/i) || s.match(/L(\d+)/i);
     var layer = lm ? +lm[1] : 0;
     var dm = s.match(/D2M\s*([0-9.]+)/i);
     var d2m = dm ? parseFloat(dm[1]) : 0;

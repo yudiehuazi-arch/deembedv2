@@ -82,7 +82,7 @@
 
 .manual-guide-eyebrow b {
   color: #7dd3fc;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
 }
 
@@ -99,14 +99,14 @@
 .manual-guide-label {
   margin-bottom: 5px;
   color: #7dd3fc;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
 }
 
 .manual-guide-hero h2 {
   margin-bottom: 8px;
   color: #ffffff;
-  font-size: 24px;
+  font-size: 22px;
   line-height: 1.25;
   letter-spacing: 0.01em;
 }
@@ -132,7 +132,7 @@
 .manual-guide-count b {
   color: #7dd3fc;
   font-family: var(--mono);
-  font-size: 32px;
+  font-size: 22px;
   font-weight: 500;
   line-height: 1;
 }
@@ -165,7 +165,7 @@
 .manual-guide-meta-item b {
   margin-bottom: 2px;
   color: #7dd3fc;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
 }
 
@@ -199,7 +199,7 @@
   border-radius: 3px;
   background: #92400e;
   color: #ffffff;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 700;
   white-space: nowrap;
   writing-mode: vertical-rl;
@@ -248,7 +248,7 @@
   background: #fef3c7;
   color: #92400e;
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
 }
 
@@ -285,7 +285,7 @@
 
 .manual-guide-toc > div > span {
   color: var(--manual-blue);
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 800;
 }
 
@@ -298,7 +298,7 @@
 .manual-guide-toc > div > p {
   margin-bottom: 0;
   color: var(--manual-muted);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .manual-guide-toc > a {
@@ -328,7 +328,7 @@
 .manual-guide-toc > a span {
   color: #94a3b8;
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .manual-guide-toc > a b {
@@ -345,7 +345,7 @@
   padding-top: 8px;
   border-top: 1px dashed #cbd5e1;
   color: var(--manual-muted);
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.5;
 }
 
@@ -377,7 +377,7 @@
 .manual-guide-stage-no {
   color: var(--manual-blue);
   font-family: var(--mono);
-  font-size: 32px;
+  font-size: 22px;
   font-weight: 300;
   line-height: 1;
 }
@@ -396,8 +396,8 @@
   align-items: center;
   gap: 8px;
   margin-bottom: 3px;
-  color: #64748b;
-  font-size: 9px;
+  color: var(--sub);
+  font-size: 11px;
   font-weight: 700;
 }
 
@@ -414,7 +414,7 @@
 .manual-guide-stage h3 {
   margin-bottom: 4px;
   color: var(--manual-ink);
-  font-size: 17px;
+  font-size: 18px;
   line-height: 1.35;
 }
 
@@ -457,7 +457,7 @@
   background: #e0ecff;
   color: #1d4ed8;
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.05em;
 }
@@ -476,7 +476,7 @@
 .manual-guide-panel-title p {
   margin-bottom: 0;
   color: #8a94a3;
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .manual-guide-actions ol {
@@ -516,7 +516,7 @@
   background: #ffffff;
   color: #1d4ed8;
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 700;
 }
 
@@ -592,7 +592,7 @@
 
 .manual-guide-example strong {
   color: #7dd3fc;
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.6;
 }
 
@@ -619,8 +619,8 @@
 }
 
 .manual-guide-finish > span {
-  color: #64748b;
-  font-size: 9px;
+  color: var(--sub);
+  font-size: 11px;
   font-weight: 700;
 }
 
@@ -633,8 +633,8 @@
 
 .manual-guide-finish p {
   margin-bottom: 0;
-  color: #64748b;
-  font-size: 10px;
+  color: var(--sub);
+  font-size: 11px;
 }
 
 @media (max-width: 1200px) {
@@ -707,7 +707,7 @@
   }
 
   .manual-guide-hero h2 {
-    font-size: 20px;
+    font-size: 18px;
   }
 
   .manual-guide-toc {
@@ -720,7 +720,7 @@
   }
 
   .manual-guide-stage-no {
-    font-size: 25px;
+    font-size: 22px;
   }
 
   .manual-guide-panel {
