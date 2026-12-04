@@ -224,7 +224,9 @@
       measureMode: ViewSchemeState.measureMode,
       measureStartIndex: ViewSchemeState.measureStartIndex,
       measuredPairs: ViewSchemeState.measuredPairs,
-      cursorPos: ViewSchemeState.cursorPos
+      cursorPos: ViewSchemeState.cursorPos,
+      formatNumber: function (value) { return root.formatFanoutNumber(value); },
+      formatDimension: function (value) { return root.formatFanoutDimension(value); }
     });
   }
 
@@ -266,11 +268,10 @@
         '<div style="display:flex;justify-content:space-between;align-items:center">' +
           '<span style="font-weight:700;color:#111827">#' + m.v1Label + ' - #' + m.v2Label + ' 孔中心距</span>' +
           '<div style="display:flex;align-items:center;gap:6px">' +
-            '<span style="font-weight:800;font-size:12px;color:var(--pri)">' + m.distMil.toFixed(2) + ' mil</span>' +
-            '<span style="color:var(--sub)">' + m.distMm.toFixed(3) + ' mm</span>' +
+            '<span style="font-weight:800;font-size:12px;color:var(--pri)">' + root.formatFanoutDimension(m.distMil) + '</span>' +
             '<span onclick="removeViewSchemeMeasuredPair(' + idx + ')" style="cursor:pointer;color:var(--bad);font-weight:700;padding:0 3px">×</span>' +
           '</div></div>' +
-        '<div style="color:var(--sub);font-size:11px;margin-top:2px">|ΔX| = ' + m.absDx.toFixed(2) + ' mil · |ΔY| = ' + m.absDy.toFixed(2) + ' mil</div></div>';
+        '<div style="color:var(--sub);font-size:11px;margin-top:2px">|ΔX| = ' + root.formatFanoutDimension(m.absDx) + ' · |ΔY| = ' + root.formatFanoutDimension(m.absDy) + '</div></div>';
     }).join('');
 
     panel.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">' +
@@ -394,11 +395,11 @@
     if (document.getElementById('viewSchemeTitle')) document.getElementById('viewSchemeTitle').textContent = scheme.name;
     if (document.getElementById('viewSchemeCat')) document.getElementById('viewSchemeCat').textContent = scheme.category || '扇出方案';
     if (document.getElementById('viewSchemeIndexBadge')) document.getElementById('viewSchemeIndexBadge').textContent = schemes.length > 0 ? ((idx + 1) + ' / ' + schemes.length) : '';
-    if (document.getElementById('viewSchemeDesc')) document.getElementById('viewSchemeDesc').textContent = scheme.description || '';
+    if (document.getElementById('viewSchemeDesc')) document.getElementById('viewSchemeDesc').textContent = root.formatFanoutDescription(scheme.description || '');
 
     var layout = FC.computeSchemeViewLayout(scheme, 760, 520, { showPadstack: true, librarySchemes: State.library.schemes });
     var summary = layout.summary, vias = layout.vias, padColorList = layout.padstackColors || [];
-    var pitchRange = summary.viaCount >= 2 ? (summary.minDist.toFixed(1) + ' ~ ' + summary.maxDist.toFixed(1) + ' mil') : '单孔';
+    var pitchRange = summary.viaCount >= 2 ? (root.formatFanoutNumber(summary.minDist) + ' ~ ' + root.formatFanoutDimension(summary.maxDist)) : '单孔';
 
     var legendEl = document.getElementById('viewSchemePadLegend');
     if (legendEl) {
@@ -422,7 +423,7 @@
           '<td style="padding:6px 8px;font-family:var(--mono);font-weight:700"><span style="display:inline-flex;align-items:center;gap:5px"><span style="width:9px;height:9px;border-radius:50%;background:' + v.padColor + ';border:1px solid #0f172a;display:inline-block"></span>#' + v.labelNum + '</span></td>' +
           '<td style="padding:6px 8px"><span class="badge-tag">' + (v.isSig ? '信号' : 'GND') + '</span></td>' +
           '<td style="padding:6px 8px"><div style="font-family:var(--mono);font-weight:700;font-size:12px">' + escapeHtml(v.padstack) + '</div>' +
-          '<div style="font-size:11px;color:var(--sub);font-family:var(--mono)">[' + v.x.toFixed(1) + ', ' + v.y.toFixed(1) + '] mil</div></td></tr>';
+          '<div style="font-size:11px;color:var(--sub);font-family:var(--mono)">[' + root.formatFanoutNumber(v.x) + ', ' + root.formatFanoutNumber(v.y) + '] ' + root.getFanoutUnitDefinition().symbol + '</div></td></tr>';
       }).join('');
     }
   }
@@ -508,6 +509,8 @@
   root.onViewSchemeOptionChange = onViewSchemeOptionChange;
   root.exportViewedSchemePng = exportViewedSchemePng;
   root.renderViewedSchemeCanvas = renderViewedSchemeCanvas;
+  root.renderViewSchemeMeasureUI = renderViewSchemeMeasureUI;
+  root.populateViewedSchemeDetails = populateViewedSchemeDetails;
   root.toggleViewSchemeMeasureMode = toggleViewSchemeMeasureMode;
   root.clearViewSchemeMeasurements = clearViewSchemeMeasurements;
   root.removeViewSchemeMeasuredPair = removeViewSchemeMeasuredPair;

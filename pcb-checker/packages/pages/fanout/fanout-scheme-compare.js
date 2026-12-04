@@ -20,17 +20,17 @@
     var list = scheme.pairwiseDistances || [];
     if (!list.length) return { min: null, max: null, text: '-' };
     var min = list[0].dist, max = list[list.length - 1].dist;
-    return { min: fanoutCompareRound(min, 2), max: fanoutCompareRound(max, 2), text: min.toFixed(2) + ' ~ ' + max.toFixed(2) + ' mil' };
+    return { min: min, max: max, text: root.formatFanoutDimension(min) + ' ~ ' + root.formatFanoutDimension(max) };
   }
 
   function fanoutCompareDistanceSpectrum(scheme) {
     var buckets = {};
     (scheme.pairwiseDistances || []).forEach(function (item) {
-      var key = fanoutCompareRound(item.dist, 1).toFixed(1);
+      var key = root.formatFanoutNumber(item.dist);
       buckets[key] = (buckets[key] || 0) + 1;
     });
     var keys = Object.keys(buckets).sort(function (a, b) { return Number(a) - Number(b); });
-    return keys.length ? keys.map(function (key) { return key + ' mil ×' + buckets[key]; }).join(' / ') : '-';
+    return keys.length ? keys.map(function (key) { return key + ' ' + root.getFanoutUnitDefinition().symbol + ' ×' + buckets[key]; }).join(' / ') : '-';
   }
 
   function fanoutComparePadstacks(scheme) {
@@ -85,7 +85,7 @@
       signals: signalCount, grounds: (scheme.viaCount || 0) - signalCount,
       padstacks: fanoutComparePadstacks(scheme), distance: distance,
       spanKey: fanoutCompareRound(width, 1) + 'x' + fanoutCompareRound(height, 1),
-      spanText: width.toFixed(1) + ' × ' + height.toFixed(1) + ' mil',
+      spanText: root.formatFanoutNumber(width) + ' × ' + root.formatFanoutNumber(height) + ' ' + root.getFanoutUnitDefinition().symbol,
       spectrum: fanoutCompareDistanceSpectrum(scheme)
     };
   }
@@ -99,11 +99,11 @@
 
   function fanoutCompareViaTable(scheme, side) {
     return '<div class="scheme-compare-via-card"><h4>方案 ' + side + ' 逐孔明细</h4><div class="scheme-compare-via-scroll"><table>' +
-      '<thead><tr><th>孔号</th><th>类型</th><th>中心相对坐标 mil</th><th>角色 / Padstack</th></tr></thead><tbody>' +
+      '<thead><tr><th>孔号</th><th>类型</th><th>中心相对坐标 ' + root.getFanoutUnitDefinition().symbol + '</th><th>角色 / Padstack</th></tr></thead><tbody>' +
       (scheme.vias || []).map(function (via, index) {
         var point = (scheme.normalizedVias || [])[index] || { nx: 0, ny: 0 };
         return '<tr><td>#' + esc(via.id) + '</td><td>' + (FC.isSignalVia(via) ? '信号孔' : 'GND / 伴随孔') + '</td>' +
-          '<td>[' + point.nx.toFixed(2) + ', ' + point.ny.toFixed(2) + ']</td><td><b>' + esc(via.role || '-') + '</b><br><span>' + esc(via.padstack || '-') + '</span></td></tr>';
+          '<td>[' + root.formatFanoutNumber(point.nx) + ', ' + root.formatFanoutNumber(point.ny) + ']</td><td><b>' + esc(via.role || '-') + '</b><br><span>' + esc(via.padstack || '-') + '</span></td></tr>';
       }).join('') + '</tbody></table></div></div>';
   }
 
@@ -180,8 +180,8 @@
       fanoutCompareMetricRow('信号孔数', a.signals + ' 孔', b.signals + ' 孔', a.signals, b.signals),
       fanoutCompareMetricRow('GND / 伴随孔数', a.grounds + ' 孔', b.grounds + ' 孔', a.grounds, b.grounds),
       fanoutCompareMetricRow('Padstack 构成', a.padstacks.html, b.padstacks.html, a.padstacks.key, b.padstacks.key),
-      fanoutCompareMetricRow('最小孔心距', a.distance.min == null ? '-' : a.distance.min.toFixed(2) + ' mil', b.distance.min == null ? '-' : b.distance.min.toFixed(2) + ' mil', a.distance.min, b.distance.min),
-      fanoutCompareMetricRow('最大孔心距', a.distance.max == null ? '-' : a.distance.max.toFixed(2) + ' mil', b.distance.max == null ? '-' : b.distance.max.toFixed(2) + ' mil', a.distance.max, b.distance.max),
+      fanoutCompareMetricRow('最小孔心距', a.distance.min == null ? '-' : root.formatFanoutDimension(a.distance.min), b.distance.min == null ? '-' : root.formatFanoutDimension(b.distance.min), a.distance.min, b.distance.min),
+      fanoutCompareMetricRow('最大孔心距', a.distance.max == null ? '-' : root.formatFanoutDimension(a.distance.max), b.distance.max == null ? '-' : root.formatFanoutDimension(b.distance.max), a.distance.max, b.distance.max),
       fanoutCompareMetricRow('几何跨度', a.spanText, b.spanText, a.spanKey, b.spanKey),
       fanoutCompareMetricRow('孔心距谱', esc(a.spectrum), esc(b.spectrum), a.spectrum, b.spectrum)
     ];
@@ -210,6 +210,7 @@
     var vias = [];
     try {
       vias = text ? FC.parseViaData(text) : [];
+      FC.scaleFanoutGeometry(vias, [], root.fanoutUnitToMil(1));
     } catch (error) {
       var hasPrevious = !!FanoutSchemeCompareState.manual[side];
       fanoutCompareManualStatus(side, 'TXT 解析失败' + (hasPrevious ? '；仍保留上次成功解析的方案' : '，请检查 Via 字段格式'), 'has-error');
@@ -235,7 +236,7 @@
     var modal = document.createElement('div');
     modal.className = 'modal-mask'; modal.id = 'modalSchemeCompare';
     modal.innerHTML = '<div class="modal-box scheme-compare-modal-box"><div class="modal-header"><div>' +
-      '<h3>扇出方案对比</h3><div class="hint">方案库与手动粘贴 TXT 均使用相同比例预览并逐项比较；手动数据仅在本次页面中使用，不会写入方案库</div></div>' +
+      '<h3>扇出方案对比</h3><div class="hint">方案库与手动粘贴 TXT 均使用相同比例预览并逐项比较；手动 TXT 使用当前统一数据单位，且不会写入方案库</div></div>' +
       '<button type="button" class="btn sec small" onclick="closeFanoutSchemeCompare()">关闭</button></div>' +
       '<div class="scheme-compare-controls"><div class="form-item"><label for="selCompareSchemeA">方案 A</label>' +
       '<select id="selCompareSchemeA" data-no-persist onchange="updateFanoutSchemeComparison(\'a\')"></select></div>' +

@@ -208,8 +208,8 @@
         var pc = FC.getPadstackColorEntry ? FC.getPadstackColorEntry(e[0]) : { fill: '#38bdf8' };
         return '<span style="display:inline-flex;align-items:center;gap:3px;margin-right:6px"><span style="width:8px;height:8px;border-radius:50%;background:' + pc.fill + ';border:1px solid #0f172a;display:inline-block"></span><span>' + escapeHtml(e[0]) + ' ×' + e[1] + '</span></span>';
       }).join('');
-      var minD = s.pairwiseDistances.length > 0 ? s.pairwiseDistances[0].dist.toFixed(1) : '-';
-      var maxD = s.pairwiseDistances.length > 0 ? s.pairwiseDistances[s.pairwiseDistances.length - 1].dist.toFixed(1) : '-';
+      var minD = s.pairwiseDistances.length > 0 ? root.formatFanoutNumber(s.pairwiseDistances[0].dist) : '-';
+      var maxD = s.pairwiseDistances.length > 0 ? root.formatFanoutNumber(s.pairwiseDistances[s.pairwiseDistances.length - 1].dist) : '-';
 
       return '<div class="scheme-card" id="card_' + s.id + '" data-scheme-id="' + escapeHtml(s.id) + '" data-scheme-name="' + escapeHtml(s.name) + '">' +
         '<div class="scheme-header">' +
@@ -218,7 +218,7 @@
               '<div class="scheme-title" onclick="openQuickRenameModal(\'' + s.id + '\')" style="cursor:pointer" data-tip="点击快捷组合改名">' + escapeHtml(s.name) + '</div>' +
               '<span onclick="openQuickRenameModal(\'' + s.id + '\')" style="cursor:pointer;font-size:11px;font-weight:600;color:var(--pri-d);background:#f8fafc;border:1px solid var(--line);border-radius:4px;padding:1px 6px">改名</span>' +
             '</div>' +
-            '<div style="font-size:11px;color:var(--sub);margin-top:2px">' + escapeHtml(s.description || '标准扇出拓扑') + '</div>' +
+            '<div style="font-size:11px;color:var(--sub);margin-top:2px">' + escapeHtml(root.formatFanoutDescription(s.description || '标准扇出拓扑')) + '</div>' +
           '</div>' +
           '<span class="scheme-cat">' + escapeHtml(s.category) + '</span>' +
         '</div>' +
@@ -228,7 +228,7 @@
           '</div>' +
           '<div class="scheme-info">' +
             '<div>过孔总数: <span class="metric">' + s.viaCount + ' 孔</span></div>' +
-            '<div>孔中心距: <span class="metric">' + minD + ' ~ ' + maxD + ' mil</span></div>' +
+            '<div>孔中心距: <span class="metric">' + minD + ' ~ ' + maxD + ' ' + root.getFanoutUnitDefinition().symbol + '</span></div>' +
             '<div style="font-size:11px;color:var(--sub);margin-top:2px" data-tip="' + escapeHtml(pCountsPlain) + '">焊盘: ' + pCountsRich + '</div>' +
           '</div>' +
         '</div>' +
@@ -263,7 +263,19 @@
   function exportLibraryJSON() {
     var schemes = State.library.toJSON();
     if (!schemes || !schemes.length) { alert('方案库当前为空'); return; }
-    root.showExportBox('fanout_schemes_' + Date.now() + '.json', JSON.stringify(schemes, null, 2), '共 ' + schemes.length + ' 套扇出方案模板。', 'application/json');
+    var unit = State.dataUnit;
+    var exported = schemes.map(function (scheme) {
+      var copy = Object.assign({}, scheme, { unit: unit, description: root.formatFanoutDescription(scheme.description || '') });
+      copy.vias = (scheme.vias || []).map(function (via) {
+        return Object.assign({}, via, {
+          x: Number(root.formatFanoutNumber(via.x)),
+          y: Number(root.formatFanoutNumber(via.y)),
+          drill: Number(root.formatFanoutNumber(via.drill || 0))
+        });
+      });
+      return copy;
+    });
+    root.showExportBox('fanout_schemes_' + Date.now() + '.json', JSON.stringify(exported, null, 2), '共 ' + exported.length + ' 套扇出方案模板，坐标单位为 ' + root.getFanoutUnitDefinition().label + '。', 'application/json');
   }
 
   function importLibraryJSON(event) {
@@ -308,9 +320,9 @@
     if (previewTitle) previewTitle.textContent = '方案几何拓扑 · ' + tempScheme.viaCount + ' 孔';
     if (previewMetrics) {
       if (tempScheme.viaCount > 0) {
-        var minD = tempScheme.pairwiseDistances.length > 0 ? tempScheme.pairwiseDistances[0].dist.toFixed(2) : '-';
-        var maxD = tempScheme.pairwiseDistances.length > 0 ? tempScheme.pairwiseDistances[tempScheme.pairwiseDistances.length - 1].dist.toFixed(2) : '-';
-        previewMetrics.innerHTML = '<div>孔中心距: <strong>' + minD + ' ~ ' + maxD + ' mil</strong></div>' +
+        var minD = tempScheme.pairwiseDistances.length > 0 ? root.formatFanoutNumber(tempScheme.pairwiseDistances[0].dist) : '-';
+        var maxD = tempScheme.pairwiseDistances.length > 0 ? root.formatFanoutNumber(tempScheme.pairwiseDistances[tempScheme.pairwiseDistances.length - 1].dist) : '-';
+        previewMetrics.innerHTML = '<div>孔中心距: <strong>' + minD + ' ~ ' + maxD + ' ' + root.getFanoutUnitDefinition().symbol + '</strong></div>' +
           '<div>Padstack: <span style="font-family:var(--mono);color:var(--pri)">' + escapeHtml(Object.keys(tempScheme.padstackCounts).join(', ')) + '</span></div>';
       } else {
         previewMetrics.textContent = '暂无孔位数据';
@@ -324,8 +336,8 @@
     if (!tbody) return;
     tbody.innerHTML = State.modalVias.map(function (v, idx) {
       return '<tr><td style="font-weight:700">#' + (v.id || (idx + 1)) + '</td>' +
-        '<td><input type="number" data-no-persist step="0.1" value="' + v.x + '" style="width:70px;padding:2px 4px;font-size:11px" onchange="updateModalVia(' + idx + ', \'x\', this.value)"></td>' +
-        '<td><input type="number" data-no-persist step="0.1" value="' + v.y + '" style="width:70px;padding:2px 4px;font-size:11px" onchange="updateModalVia(' + idx + ', \'y\', this.value)"></td>' +
+        '<td><input type="number" data-no-persist step="any" value="' + root.formatFanoutNumber(v.x) + '" style="width:86px;padding:2px 4px;font-size:11px" onchange="updateModalVia(' + idx + ', \'x\', this.value)"></td>' +
+        '<td><input type="number" data-no-persist step="any" value="' + root.formatFanoutNumber(v.y) + '" style="width:86px;padding:2px 4px;font-size:11px" onchange="updateModalVia(' + idx + ', \'y\', this.value)"></td>' +
         '<td><input type="text" data-no-persist value="' + escapeHtml(v.padstack) + '" style="width:160px;padding:2px 4px;font-size:11px" onchange="updateModalVia(' + idx + ', \'padstack\', this.value)"></td>' +
         '<td><input type="text" data-no-persist value="' + escapeHtml(v.net || '') + '" style="width:70px;padding:2px 4px;font-size:11px" onchange="updateModalVia(' + idx + ', \'net\', this.value)"></td>' +
         '<td><input type="text" data-no-persist value="' + escapeHtml(v.role || '') + '" style="width:90px;padding:2px 4px;font-size:11px" onchange="updateModalVia(' + idx + ', \'role\', this.value)"></td>' +
@@ -350,7 +362,7 @@
       title.textContent = '编辑扇出方案: ' + schemeToEdit.name;
       document.getElementById('modalInpName').value = schemeToEdit.name;
       document.getElementById('modalSelCategory').value = schemeToEdit.category;
-      document.getElementById('modalInpDesc').value = schemeToEdit.description;
+      document.getElementById('modalInpDesc').value = root.formatFanoutDescription(schemeToEdit.description);
       State.modalVias = schemeToEdit.vias.map(function (v) { return Object.assign({}, v); });
       SchemeNameBuilder.seq.modal = schemeToEdit.name.indexOf('_') >= 0 ? schemeToEdit.name.split('_').filter(Boolean) : [];
     } else {
@@ -387,7 +399,7 @@
   function removeModalVia(idx) { State.modalVias.splice(idx, 1); renderModalTable(); }
 
   function updateModalVia(idx, field, val) {
-    if (field === 'x' || field === 'y') State.modalVias[idx][field] = parseFloat(val) || 0;
+    if (field === 'x' || field === 'y') State.modalVias[idx][field] = root.fanoutUnitToMil(parseFloat(val) || 0);
     else State.modalVias[idx][field] = val.trim();
     updateModalPreview();
   }
@@ -395,6 +407,7 @@
   function previewModalFromSnippet() {
     var txt = document.getElementById('modalTxtSnippet').value;
     var parsed = FC.parseViaData(txt);
+    FC.scaleFanoutGeometry(parsed, [], root.fanoutUnitToMil(1));
     if (parsed.length > 0) {
       State.modalVias = parsed.map(function (p, idx) {
         return { id: idx + 1, x: p.x, y: p.y, padstack: p.padstack, net: p.net, role: p.net === 'GND' ? '伴随地孔' : '信号孔' };
@@ -451,7 +464,7 @@
   function parseBatchFanoutInput() {
     var txt = document.getElementById('txtBatchFanoutInput') ? document.getElementById('txtBatchFanoutInput').value : '';
     var existingCount = State.library && State.library.schemes ? State.library.schemes.length : 0;
-    g_parsedBatchSchemes = FC.parseMultiSchemeTxt(txt, existingCount);
+    g_parsedBatchSchemes = FC.parseMultiSchemeTxt(txt, existingCount, State.dataUnit);
     root.g_parsedBatchSchemes = g_parsedBatchSchemes;
     var container = document.getElementById('pnlBatchFanoutPreview');
     var countEl = document.getElementById('lblBatchFanoutCount');
@@ -506,6 +519,7 @@
   root.openSchemeModal = openSchemeModal;
   root.closeSchemeModal = closeSchemeModal;
   root.switchModalInputMode = switchModalInputMode;
+  root.renderModalTable = renderModalTable;
   root.addModalTableRow = addModalTableRow;
   root.removeModalVia = removeModalVia;
   root.updateModalVia = updateModalVia;

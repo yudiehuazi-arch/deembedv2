@@ -87,6 +87,31 @@ Item 3                < Via >
   console.log('  PASS  EDA TXT 过孔数据解析');
 }
 
+// 五种页面数据单位在导入边界统一规范化为 canonical mil。
+{
+  const cases = [
+    ['mil', 20],
+    ['inch', 0.02],
+    ['micron', 508],
+    ['mm', 0.508],
+    ['cm', 0.0508]
+  ];
+  assert.deepStrictEqual(Object.values(FanoutChecker.FANOUT_DATA_UNITS).map(unit => unit.label),
+    ['Mil', 'Inch', 'Micron', 'Millimeter', 'Centimeter']);
+  cases.forEach(([unit, value]) => {
+    const source = `Item 1 < Via >\nOrigin-xy: [0, ${value}]\nPadstack Name: TEST\nNet: SIG\nCircle Drill: ${value / 4}\n` +
+      `Item 2 < Trace >\nSubset: L2\nNet: SIG\nSeg: xy [0, 0] xy [${value}, 0] Width (${value / 4})`;
+    const parsed = FanoutChecker.parseFanoutInputData(source, FanoutChecker.fanoutUnitToMil(1, unit));
+    assert.ok(Math.abs(parsed.vias[0].y - 20) < 1e-8, `${unit} Via 坐标应规范化为 20 mil`);
+    assert.ok(Math.abs(parsed.vias[0].drill - 5) < 1e-8, `${unit} Via 钻孔应规范化为 5 mil`);
+    assert.ok(Math.abs(parsed.traces[0].length - 20) < 1e-8, `${unit} Trace 长度应规范化为 20 mil`);
+    assert.ok(Math.abs(parsed.traces[0].width - 5) < 1e-8, `${unit} Trace 线宽应规范化为 5 mil`);
+    const scheme = new FanoutScheme({ unit, vias: [{ x: 0, y: value, drill: value / 4 }] });
+    assert.ok(Math.abs(scheme.vias[0].y - 20) < 1e-8, `${unit} 方案坐标应规范化为 20 mil`);
+  });
+  console.log('  PASS  Mil / Inch / Micron / Millimeter / Centimeter 导入与方案坐标统一规范化');
+}
+
 // 2. 空间聚类测试 (2mm / 78.74 mil 阈值)
 {
   const vias = [

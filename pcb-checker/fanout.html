@@ -19,7 +19,7 @@
       <a href="portal.html" class="eda-portal-link" data-tip="返回统一入口启动台">启动台</a>
     </div>
     <h1>PCB 扇出方案检查工具 <span class="tag">FAN</span></h1>
-    <span class="sub">扇出模板库 → 2mm 连通聚类 → 刚体姿态不变匹配 → 星座图复核</span>
+    <span class="sub">统一数据单位 → 扇出模板库 → 连通聚类 → 刚体姿态不变匹配 → 星座图复核</span>
   </header>
 
   <div class="eda-rail-section">
@@ -92,6 +92,20 @@
 
     <!-- ================= ① 扇出方案库 ================= -->
     <section id="tabLibrary" class="tab active">
+      <div class="card fanout-unit-setting" id="cardFanoutDataUnit" style="margin-bottom:14px">
+        <div class="row" style="justify-content:space-between;align-items:center;gap:18px">
+          <div>
+            <h2 style="margin-bottom:4px">设置数据单位 <span class="eda-tip" tabindex="0" data-tip="导入坐标、方案库坐标、规则容差、预览测量、检查结果、画布信息和导出值均统一使用此单位">?</span></h2>
+            <div class="hint">所选单位同时作为 Via / Trace TXT 与批量方案 TXT 的源数据单位；检查引擎内部统一换算后计算。</div>
+          </div>
+          <div class="form-item" style="min-width:220px;margin:0">
+            <label for="selFanoutDataUnit">数据单位</label>
+            <select id="selFanoutDataUnit" onchange="onFanoutDataUnitChange()">
+              <option value="mil" selected>Mil</option><option value="inch">Inch</option><option value="micron">Micron</option><option value="mm">Millimeter</option><option value="cm">Centimeter</option>
+            </select>
+          </div>
+        </div>
+      </div>
       <div class="card">
         <div class="row" style="justify-content:space-between">
           <h2>扇出方案库管理 <span class="eda-tip" tabindex="0" data-tip="每套方案定义信号孔与伴随屏蔽地孔的相对坐标、孔心距谱与逐孔 Padstack；对比两侧可选库方案或手动粘贴 TXT">?</span></h2>
@@ -113,34 +127,21 @@
     <!-- ================= ② 检查数据导入 ================= -->
     <section id="tabImport" class="tab">
       <div class="card">
-        <h2>导入待检过孔与走线数据 <span class="eda-tip" tabindex="0" data-tip="同步解析 Via 与 Trace / Trace Seg 块，执行连通分量分割、刚体旋转/镜像比对并关联出线层走线">?</span></h2>
+        <div class="row" style="justify-content:space-between;align-items:center"><h2>导入待检过孔与走线数据 <span class="eda-tip" tabindex="0" data-tip="同步解析 Via 与 Trace / Trace Seg 块，执行连通分量分割、刚体旋转/镜像比对并关联出线层走线">?</span></h2><span class="badge-tag purple">源数据单位：<b data-fanout-unit-name>Mil</b></span></div>
         <div class="form-grid">
           <div class="form-item">
             <label data-tip="中心距小于等于该阈值的过孔归入同一扇出孔群">孔连通聚类中心距阈值</label>
-            <div style="display:flex;gap:6px">
-              <input type="number" id="inpClusterDist" value="2.0" step="0.1" min="0.1" max="100.0" style="flex:1" onchange="syncClusterDistUnit()">
-              <select id="selClusterUnit" style="width:75px" onchange="toggleClusterUnit()">
-                <option value="mm" selected>mm</option>
-                <option value="mil">mil</option>
-              </select>
+            <div style="display:flex;gap:6px;align-items:center">
+              <input type="number" id="inpClusterDist" value="78.7402" step="0.1" min="0.00001" style="flex:1" onchange="syncClusterDistUnit()">
+              <span class="badge-tag purple" data-fanout-unit-label>mil</span>
             </div>
-            <div class="chip-bar" id="historyClusterChips">
-              <span class="chip" onclick="setClusterThresh(2.0, 'mm')">2.0 mm</span>
-              <span class="chip" onclick="setClusterThresh(1.5, 'mm')">1.5 mm</span>
-              <span class="chip" onclick="setClusterThresh(1.0, 'mm')">1.0 mm</span>
-              <span class="chip" onclick="setClusterThresh(2.5, 'mm')">2.5 mm</span>
-              <span class="chip" onclick="setClusterThresh(78.74, 'mil')">78.74 mil</span>
-            </div>
+            <div class="chip-bar" id="historyClusterChips"></div>
           </div>
 
           <div class="form-item">
-            <label data-tip="实测孔心距与模板标准孔心距允许的最大绝对偏差">几何中心距匹配容差 mil</label>
-            <input type="number" id="inpDistTol" value="2.0" step="0.5" min="0.1" max="20.0">
-            <div class="chip-bar">
-              <span class="chip" onclick="setDistTol(1.0)">±1.0 mil</span>
-              <span class="chip" onclick="setDistTol(2.0)">±2.0 mil</span>
-              <span class="chip" onclick="setDistTol(3.0)">±3.0 mil</span>
-            </div>
+            <label data-tip="实测孔心距与模板标准孔心距允许的最大绝对偏差">几何中心距匹配容差 <span data-fanout-unit-label>mil</span></label>
+            <input type="number" id="inpDistTol" value="2.0" step="0.1" min="0.00001" onchange="syncDistTolerance()">
+            <div class="chip-bar" id="historyDistTolChips"></div>
           </div>
 
           <div class="form-item">
@@ -205,9 +206,9 @@
                 <th>层别</th>
                 <th>网络</th>
                 <th>段数构成</th>
-                <th>线宽 mil</th>
-                <th>长度 mil</th>
-                <th>起点 → 终点坐标</th>
+                <th>线宽 <span data-fanout-unit-label>mil</span></th>
+                <th>长度 <span data-fanout-unit-label>mil</span></th>
+                <th>起点 → 终点坐标 <span data-fanout-unit-label>mil</span></th>
                 <th style="width:80px">操作</th>
               </tr>
             </thead>
@@ -245,6 +246,7 @@
 
           <input type="text" id="inpSearch" placeholder="搜索孔号 / 网络 / Padstack / 方案…" style="margin-left:auto;width:220px" oninput="applyFilters()" data-no-persist>
         </div><div id="fanoutLibraryStaleNotice" class="fanout-library-stale-notice" hidden><span><strong>方案库已更新。</strong>当前结果仍使用上次运行时的方案库，新增方案不会追溯修改旧结果。</span><button type="button" class="btn pri small" onclick="executeFanoutCheck()">用当前方案库重新检查</button></div>
+        <div id="fanoutUnitStaleNotice" class="fanout-library-stale-notice" hidden><span><strong>数据单位已改变。</strong>当前数值已按新单位显示，但导入源数据需要按新单位重新解析后才能更新判定。</span><button type="button" class="btn pri small" onclick="executeFanoutCheck()">按当前数据单位重新检查</button></div>
 
         <div class="table-wrap">
           <table>
@@ -424,7 +426,7 @@
       <button type="button" class="btn sec small" onclick="closeBatchFanoutModal()">关闭</button>
     </div>
     <div class="row" style="justify-content:space-between;margin-bottom:6px">
-      <span class="hint">粘贴多方案 EDA Via TXT 数据</span>
+      <span class="hint">粘贴多方案 EDA Via TXT 数据（源数据单位：<b data-fanout-unit-name>Mil</b>）</span>
       <div class="row" style="gap:6px">
         <button type="button" class="btn sec small" onclick="loadBatchFanoutSample()">加载示例</button>
         <label class="btn sec small">上传 TXT<input type="file" id="fileBatchFanoutTxt" accept=".txt,.rep,.log,.csv" style="display:none" onchange="handleBatchFanoutTxtFile(event)"></label>
@@ -496,6 +498,7 @@
         <button type="button" class="btn small sec" id="btnModeTable" onclick="switchModalInputMode('table')">逐孔表格录入</button>
       </div>
       <div id="modalWrapSnippet">
+        <div class="hint" style="margin-bottom:6px">片段源数据单位：<b data-fanout-unit-name>Mil</b></div>
         <textarea id="modalTxtSnippet" rows="5" style="width:100%;font-family:var(--mono);font-size:11px" oninput="previewModalFromSnippet()" data-no-persist></textarea>
       </div>
       <div id="modalWrapTable" style="display:none">
@@ -504,7 +507,7 @@
         </div>
         <div class="table-wrap" style="max-height:180px;overflow-y:auto">
           <table>
-            <thead><tr><th>孔号</th><th>相对 X</th><th>相对 Y</th><th>Padstack Name</th><th>网络</th><th>角色</th><th>操作</th></tr></thead>
+            <thead><tr><th>孔号</th><th>相对 X (<span data-fanout-unit-label>mil</span>)</th><th>相对 Y (<span data-fanout-unit-label>mil</span>)</th><th>Padstack Name</th><th>网络</th><th>角色</th><th>操作</th></tr></thead>
             <tbody id="modalTblBody"></tbody>
           </table>
         </div>
@@ -603,9 +606,9 @@
     <div class="row" style="justify-content:space-between;background:var(--surface-subtle);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin-bottom:12px">
       <div class="row" style="gap:12px;font-size:12px">
         <label class="fld" style="font-size:12px"><input type="checkbox" id="chkViewPadstack" checked onchange="onViewSchemeOptionChange()"> 标注 Padstack</label>
-        <label class="fld" style="font-size:12px"><input type="checkbox" id="chkViewCoords" onchange="onViewSchemeOptionChange()"> 相对坐标 mil</label>
-        <label class="fld" style="font-size:12px"><input type="checkbox" id="chkViewDistances" onchange="onViewSchemeOptionChange()"> 孔心距 mil</label>
-        <span id="viewSchemeDistanceLegend" style="font-size:11px;color:#374151" data-tip="按 0.1 mil 归组，相同孔心距使用同一虚线色相">同孔心距同色虚线</span>
+        <label class="fld" style="font-size:12px"><input type="checkbox" id="chkViewCoords" onchange="onViewSchemeOptionChange()"> 相对坐标 <span data-fanout-unit-label>mil</span></label>
+        <label class="fld" style="font-size:12px"><input type="checkbox" id="chkViewDistances" onchange="onViewSchemeOptionChange()"> 孔心距 <span data-fanout-unit-label>mil</span></label>
+        <span id="viewSchemeDistanceLegend" style="font-size:11px;color:#374151" data-tip="相同孔心距使用同一虚线色相">同孔心距同色虚线</span>
         <span id="viewSchemePadLegend" class="row" style="gap:8px;font-size:11px"></span>
       </div>
       <div class="row" style="gap:6px">
@@ -646,7 +649,7 @@
 <script src="packages/engines/fanout/fanout-inspector.js?v=95"></script>
 <script src="packages/engines/fanout/fanout-layout.js?v=95"></script>
 <script src="packages/engines/fanout/fanout-canvas.js?v=95"></script>
-<script src="packages/pages/fanout/fanout-state.js?v=95"></script>
+<script src="packages/pages/fanout/fanout-state.js?v=95"></script><script src="packages/pages/fanout/fanout-units-ui.js?v=95"></script>
 <script src="packages/pages/fanout/fanout-library-ui.js?v=95"></script><script src="packages/pages/fanout/fanout-scheme-compare.js?v=95"></script>
 <script src="packages/pages/fanout/fanout-scheme-viewer.js?v=95"></script>
 <script src="packages/pages/fanout/fanout-result-details.js?v=95"></script><script src="packages/pages/fanout/fanout-results-ui.js?v=95"></script>

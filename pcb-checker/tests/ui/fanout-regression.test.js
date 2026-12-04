@@ -57,27 +57,31 @@ test('新建自定义扇出方案模态框与保存', () => {
   assert.strictEqual(window.State.library.schemes.length, 7, '方案库应增加至 7 个方案');
 });
 
-// 3. 聚类距离阈值配置与历史预设 Chip 测试
-test('孔聚类分割中心距阈值与单位切换', () => {
+// 3. 全模块统一数据单位与聚类阈值换算测试
+test('设置数据单位位于方案库前并统一换算聚类阈值', () => {
   const inpCluster = document.getElementById('inpClusterDist');
-  const selUnit = document.getElementById('selClusterUnit');
+  const selUnit = document.getElementById('selFanoutDataUnit');
+  const unitCard = document.getElementById('cardFanoutDataUnit');
+  const libraryHeading = Array.from(document.querySelectorAll('#tabLibrary h2')).find(el => el.textContent.includes('扇出方案库管理'));
 
-  assert.strictEqual(inpCluster.value, '2.0', '默认聚类中心距应为 2.0');
-  assert.strictEqual(selUnit.value, 'mm', '默认单位应为 mm');
+  assert.ok(unitCard.compareDocumentPosition(libraryHeading) & window.Node.DOCUMENT_POSITION_FOLLOWING, '数据单位设置必须位于方案库管理之前');
+  assert.deepStrictEqual(Array.from(selUnit.options, option => option.textContent), ['Mil', 'Inch', 'Micron', 'Millimeter', 'Centimeter']);
+  assert.strictEqual(selUnit.value, 'mil', '默认数据单位应为 Mil');
+  assert.ok(Math.abs(parseFloat(inpCluster.value) - (2 / 0.0254)) < 0.01, '默认聚类中心距应以 Mil 显示等值 2 mm');
 
-  // 点击 1.5mm Chip
-  window.setClusterThresh(1.5, 'mm');
-  assert.strictEqual(inpCluster.value, '1.5');
-  assert.strictEqual(window.State.clusterDist, 1.5);
+  window.setClusterThresh(1.5, 'millimeter');
+  assert.ok(Math.abs(window.State.clusterDistMil - (1.5 / 0.0254)) < 0.001);
+  assert.ok(Math.abs(parseFloat(inpCluster.value) - (1.5 / 0.0254)) < 0.01);
 
-  // 切换单位为 mil
+  selUnit.value = 'mm';
+  window.onFanoutDataUnitChange();
+  assert.strictEqual(window.State.dataUnit, 'mm');
+  assert.ok(Math.abs(parseFloat(inpCluster.value) - 1.5) < 0.001, '切换统一单位后阈值应显示等值 Millimeter 数值');
+  assert.strictEqual(document.querySelector('[data-fanout-unit-label]').textContent, 'mm');
+
   selUnit.value = 'mil';
-  window.toggleClusterUnit();
-  assert.strictEqual(window.State.clusterDistUnit, 'mil');
-  assert.ok(Math.abs(parseFloat(inpCluster.value) - (1.5 / 0.0254)) < 0.1, '单位切换后数值应自动转换');
-
-  // 切回 2.0 mm
-  window.setClusterThresh(2.0, 'mm');
+  window.onFanoutDataUnitChange();
+  window.setClusterThresh(2.0, 'millimeter');
 });
 
 // 4. 载入 26孔测试数据并执行检查测试
@@ -85,13 +89,9 @@ test('26孔测试数据导入、聚类与比对执行', () => {
   const sampleTxt = fs.readFileSync(path.join(__dir, 'sample/via_trace_airgap_sample.txt'), 'utf8');
   document.getElementById('txtViaInput').value = sampleTxt;
 
-  // Run synchronously for test
-  const clusterVal = parseFloat(document.getElementById('inpClusterDist').value) || 2.0;
-  const clusterUnit = document.getElementById('selClusterUnit').value;
-  const clusterDistInMil = clusterUnit === 'mm' ? clusterVal / 0.0254 : clusterVal;
-
+  // Run synchronously for test; page state retains canonical mil for engine boundaries.
   const res = window.FanoutChecker.runFanoutInspection(sampleTxt, window.State.library, {
-    clusterThreshold: clusterDistInMil,
+    clusterThreshold: window.State.clusterDistMil,
     distanceTolerance: 2.0,
     allowRotation: true,
     allowMirror: true
@@ -253,6 +253,9 @@ test('规律分析页 (Tab 5) 渲染测试', () => {
 
 // 10. 导出方案库与导出弹窗测试
 test('导出方案库 (JSON) 与通用导出弹窗', () => {
+  const dataUnit = document.getElementById('selFanoutDataUnit');
+  dataUnit.value = 'mm';
+  window.onFanoutDataUnitChange();
   window.exportLibraryJSON();
   const modal = document.getElementById('modalExport');
   assert.ok(modal.classList.contains('open'), '导出弹窗应已打开');
@@ -261,9 +264,15 @@ test('导出方案库 (JSON) 与通用导出弹窗', () => {
   assert.ok(txtArea.value.length > 20, '导出文本框应包含有效 JSON 内容');
   const parsed = JSON.parse(txtArea.value);
   assert.ok(Array.isArray(parsed) && parsed.length >= 6, '导出 JSON 应包含方案数组');
+  assert.ok(parsed.every(scheme => scheme.unit === 'mm'), '方案导出单位应跟随当前统一数据单位');
+  const preset = parsed.find(scheme => scheme.id === 'preset_sma_bot_l19_5via');
+  assert.ok(preset && Math.abs(preset.vias[1].y - 0.508) < 1e-9, '方案坐标应按 Millimeter 导出');
+  assert.ok(!/\d\s*mil\b/i.test(preset.description), '方案描述中的尺寸也不得保留第二种单位');
 
   window.closeExportBox();
   assert.ok(!modal.classList.contains('open'), '关闭后弹窗应隐藏');
+  dataUnit.value = 'mil';
+  window.onFanoutDataUnitChange();
 });
 
 // 11. 标准预设方案库「查看」按钮与放大效果图 Padstack 标注全量验证
@@ -528,7 +537,7 @@ test('放大查看扇出方案效果图：多 Padstack 不同颜色区分与孔�
   const legendHtml = document.getElementById('viewSchemePadLegend').innerHTML;
   assert.ok(legendHtml.includes('PAD_SIG_L1_L12') && legendHtml.includes('PAD_GND_BLIND_L1_L3') && legendHtml.includes('PAD_GND_THRU_ALL'), '工具栏图例应展示各 Padstack 专属色标');
 
-  // 开启测孔中心距功能，依次点选 #1 (0,0) 与 #2 (30,40)，中心距应精确为 50.00 mil (1.270 mm)
+  // 开启测孔中心距功能，依次点选 #1 (0,0) 与 #2 (30,40)，仅按统一单位显示 50 mil
   window.toggleViewSchemeMeasureMode(true);
   assert.strictEqual(window.ViewSchemeState.measureMode, true, '测孔中心距模式应开启');
 
@@ -541,8 +550,8 @@ test('放大查看扇出方案效果图：多 Padstack 不同颜色区分与孔�
   assert.strictEqual(window.ViewSchemeState.measuredPairs.length, 1, '应生成 1 条孔到孔中心距记录');
 
   const measurePanelText = document.getElementById('viewSchemeMeasurePanel').textContent;
-  assert.ok(measurePanelText.includes('50.00 mil'), '中心距应精确显示 50.00 mil');
-  assert.ok(measurePanelText.includes('1.270 mm'), '中心距应同时换算显示 1.270 mm');
+  assert.ok(measurePanelText.includes('50 mil'), '中心距应按当前统一单位显示 50 mil');
+  assert.ok(!measurePanelText.includes(' mm'), '测量结果不得混入第二种尺寸单位');
 
   window.clearViewSchemeMeasurements();
   assert.strictEqual(window.ViewSchemeState.measuredPairs.length, 0, '清除测量后记录应清空');

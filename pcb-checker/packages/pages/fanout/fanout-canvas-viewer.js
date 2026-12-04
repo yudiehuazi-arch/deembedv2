@@ -5,6 +5,7 @@
   'use strict';
   if (typeof document === 'undefined') return;
 
+  var FC = root.FanoutChecker;
   var State = root.State;
   var escapeHtml = root.escapeHtml;
   var getTraceLayerColor = root.getTraceLayerColor;
@@ -191,16 +192,16 @@
     var col = getTraceLayerColor(trace.layer);
     title.innerHTML = '走线 Item #' + trace.id + ' <span class="badge-tag">' + escapeHtml(trace.layer) + '</span>';
     var segRows = (trace.segments || []).map(function (s, idx) {
-      var kind = s.type === 'arc' ? ('圆弧 ' + (s.dir || 'CCW') + ' R=' + (s.radius || 0).toFixed(2)) : '直线段';
-      return '<tr><td>#' + (idx + 1) + '</td><td>' + escapeHtml(kind) + '</td><td style="font-family:var(--mono)">' + (s.width || 0).toFixed(2) + '</td><td style="font-family:var(--mono)">' + (s.length || 0).toFixed(2) + '</td></tr>';
+      var kind = s.type === 'arc' ? ('圆弧 ' + (s.dir || 'CCW') + ' R=' + root.formatFanoutDimension(s.radius || 0)) : '直线段';
+      return '<tr><td>#' + (idx + 1) + '</td><td>' + escapeHtml(kind) + '</td><td style="font-family:var(--mono)">' + root.formatFanoutNumber(s.width || 0) + '</td><td style="font-family:var(--mono)">' + root.formatFanoutNumber(s.length || 0) + '</td></tr>';
     }).join('');
 
     content.innerHTML = '<div style="font-size:12px;color:#e3e8ef;line-height:1.65;margin-bottom:8px">' +
       '<div>网络: <strong style="color:#38bdf8;font-family:var(--mono)">' + escapeHtml(trace.net) + '</strong></div>' +
       '<div>走线层: <span style="display:inline-flex;align-items:center;gap:4px;font-family:var(--mono);font-weight:700"><span style="width:8px;height:8px;border-radius:50%;background:' + col + ';display:inline-block"></span>' + escapeHtml(trace.layer) + '</span></div>' +
-      '<div>总长: <strong style="font-family:var(--mono)">' + trace.length.toFixed(3) + ' mil</strong></div>' +
+      '<div>总长: <strong style="font-family:var(--mono)">' + root.formatFanoutDimension(trace.length) + '</strong></div>' +
       '</div><div style="max-height:150px;overflow-y:auto;border:1px solid rgba(255,255,255,.15);border-radius:4px">' +
-      '<table><thead><tr><th>段号</th><th>类型</th><th>线宽</th><th>长度</th></tr></thead><tbody>' + segRows + '</tbody></table></div>';
+      '<table><thead><tr><th>段号</th><th>类型</th><th>线宽 (' + root.getFanoutUnitDefinition().symbol + ')</th><th>长度 (' + root.getFanoutUnitDefinition().symbol + ')</th></tr></thead><tbody>' + segRows + '</tbody></table></div>';
     box.classList.add('active');
   }
 
@@ -249,7 +250,7 @@
         '<button type="button" class="btn small" id="btnCanvasToggleReview" onclick="toggleReviewCluster(\'' + cluster.id + '\', ' + (!isReviewed) + ')" style="padding:3px 9px;font-size:11px;background:' + (isReviewed ? '#334155' : '#10b981') + ';color:#fff">' +
           (isReviewed ? '取消复核' : '确认复核') + '</button></div>' +
       '<div style="margin-bottom:8px;display:flex;gap:4px;flex-wrap:wrap">' + statusBadge + '</div>' +
-      '<div style="font-size:11px;color:#cbd5e1;margin-bottom:10px">' + escapeHtml(res.message || '') + '</div>' +
+      '<div style="font-size:11px;color:#cbd5e1;margin-bottom:10px">' + escapeHtml(root.formatFanoutDescription(res.message || '')) + '</div>' +
       '<div style="max-height:150px;overflow-y:auto;border:1px solid rgba(255,255,255,.15);border-radius:4px;margin-bottom:10px">' +
         '<table><thead><tr><th>孔号</th><th>网络</th><th>实测 Padstack</th><th>方案要求</th><th>结果</th></tr></thead>' +
         '<tbody>' + (auditRows || '<tr><td colspan="5" style="text-align:center">无比对记录</td></tr>') + '</tbody></table></div>' +
@@ -326,7 +327,7 @@
     var readout = document.getElementById('canvasRulerReadout');
     if (readout) {
       readout.textContent = '比例: ' + State.canvas.zoom.toFixed(2) + 'x | 视口: [' +
-        (-State.canvas.panX / State.canvas.zoom).toFixed(0) + ', ' + (State.canvas.panY / State.canvas.zoom).toFixed(0) + ']';
+        root.formatFanoutNumber(-State.canvas.panX / State.canvas.zoom) + ', ' + root.formatFanoutNumber(State.canvas.panY / State.canvas.zoom) + '] ' + root.getFanoutUnitDefinition().symbol;
     }
 
     var canvas = document.getElementById('mainCanvas');
@@ -443,6 +444,18 @@
       ctx.moveTo(ptsM[0].x, ptsM[0].y);
       ctx.lineTo(ptsM[1].x, ptsM[1].y);
       ctx.stroke();
+      var measureA = State.canvas.measurePoints[0], measureB = State.canvas.measurePoints[1];
+      var measureDistance = Math.hypot(measureB.x - measureA.x, measureB.y - measureA.y);
+      var measureLabel = root.formatFanoutDimension(measureDistance);
+      var measureX = (ptsM[0].x + ptsM[1].x) / 2, measureY = (ptsM[0].y + ptsM[1].y) / 2;
+      ctx.font = '700 12px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      var measureWidth = ctx.measureText(measureLabel).width + 12;
+      ctx.fillStyle = 'rgba(15,23,42,.9)';
+      ctx.fillRect(measureX - measureWidth / 2, measureY - 23, measureWidth, 19);
+      ctx.fillStyle = '#fbbf24';
+      ctx.fillText(measureLabel, measureX, measureY - 7);
       ctx.restore();
     }
   }
@@ -513,6 +526,9 @@
   function initApp() {
     if (initApp._done) return;
     initApp._done = true;
+    var unitSelect = document.getElementById('selFanoutDataUnit');
+    State.dataUnit = FC.normalizeFanoutDataUnit ? FC.normalizeFanoutDataUnit(unitSelect ? unitSelect.value : 'mil') : 'mil';
+    if (root.refreshFanoutUnitLabels) root.refreshFanoutUnitLabels();
     State.library.loadStandardPresets();
     root.renderSchemeCards();
     initCanvas();

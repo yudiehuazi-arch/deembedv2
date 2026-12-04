@@ -13,11 +13,17 @@
 
   function fmt(value) {
     var number = Number(value);
-    return isFinite(number) ? number.toFixed(2).replace(/\.00$/, '') : '-';
+    if (!isFinite(number)) return '-';
+    return root.formatFanoutNumber ? root.formatFanoutNumber(number) : number.toFixed(2).replace(/\.00$/, '');
+  }
+
+  function dim(value) {
+    return root.formatFanoutDimension ? root.formatFanoutDimension(value) : fmt(value) + ' mil';
   }
 
   function point(x, y) {
-    return '[' + fmt(x) + ', ' + fmt(y) + ']';
+    var unit = root.getFanoutUnitDefinition ? root.getFanoutUnitDefinition().symbol : 'mil';
+    return '[' + fmt(x) + ', ' + fmt(y) + '] ' + unit;
   }
 
   function isSignalVia(via) {
@@ -118,7 +124,7 @@
     (result.positionMismatches || []).forEach(function (item) {
       pushUnique(issues, seen, 'position', '位置不对',
         '孔 #' + item.viaId + '：当前在 ' + point(item.actualX, item.actualY) + '，应移到 ' + point(item.expectedX, item.expectedY) +
-        '，偏差 ' + fmt(item.deviation) + ' mil；目标 Padstack 为「' + (item.expectedPadstack || '-') + '」。');
+        '，偏差 ' + dim(item.deviation) + '；目标 Padstack 为「' + (item.expectedPadstack || '-') + '」。');
     });
     (result.missingVias || []).forEach(function (item) {
       pushUnique(issues, seen, 'missing', '缺少孔',
@@ -178,8 +184,8 @@
         var dx = worst.b.x - worst.a.x, dy = worst.b.y - worst.a.y, length = Math.hypot(dx, dy) || 1;
         var targetX = worst.a.x + dx / length * worst.expectedDist;
         var targetY = worst.a.y + dy / length * worst.expectedDist;
-        pushUnique(issues, seen, 'position', '信号孔位置不对', '孔 #' + worst.a.id + ' 与 #' + worst.b.id + ' 当前中心距 ' + fmt(worst.actualDist) +
-          ' mil，方案要求 ' + fmt(worst.expectedDist) + ' mil，超差 ' + fmt(worst.delta) + ' mil；若固定 #' + worst.a.id + '，则 #' + worst.b.id +
+        pushUnique(issues, seen, 'position', '信号孔位置不对', '孔 #' + worst.a.id + ' 与 #' + worst.b.id + ' 当前中心距 ' + dim(worst.actualDist) +
+          '，方案要求 ' + dim(worst.expectedDist) + '，超差 ' + dim(worst.delta) + '；若固定 #' + worst.a.id + '，则 #' + worst.b.id +
           ' 应移到约 ' + point(targetX, targetY) + '。');
       }
     }
@@ -192,7 +198,7 @@
       : '方案库没有同为 ' + actual.length + ' 个信号对象的方案，使用跨数量兜底比较';
     return {
       schemeName: scheme.name,
-      basis: countBasis + '；Padstack 不符 ' + closest.padMismatchCount + ' 个；孔距谱平均差 ' + fmt(closest.geometryDelta) + ' mil',
+      basis: countBasis + '；Padstack 不符 ' + closest.padMismatchCount + ' 个；孔距谱平均差 ' + dim(closest.geometryDelta),
       advice: '先按上面的孔号修正信号孔 Padstack、数量和中心距，再重新检查伴随地孔。'
     };
   }
@@ -204,6 +210,10 @@
     addSignalNetRecoveryIssues(result, issues, seen);
     var summary = result.message || result.statusText || '-';
     var advice = result.advice || (result.pass ? '无需调整。' : '按列出的问题逐项修改后重新检查。');
+    if (root.formatFanoutDescription) {
+      summary = root.formatFanoutDescription(summary);
+      advice = root.formatFanoutDescription(advice);
+    }
     if (result.status === 'NO_MATCH_TOPOLOGY' || result.status === 'VIA_COUNT_MISMATCH' || (result.status === 'DISTANCE_MISMATCH' && !issues.length)) {
       var unmatched = addUnmatchedSignalIssues(cluster, library, tolerance, issues, seen);
       summary = '未匹配预设方案；最接近【' + unmatched.schemeName + '】。选择依据：' + unmatched.basis + '。';

@@ -198,8 +198,8 @@
         hasPosError: !isReviewed && (posSignalCount > 0 || posGndCount > 0),
         padErrorText: padErrorText,
         posErrorText: posErrorText,
-        advice: isReviewed ? '已复核确认' : (res.advice || res.message || '无需调整'),
-        locationText: '孔群 [' + Number(center.x).toFixed(1) + ', ' + Number(center.y).toFixed(1) + '] · ' + (sigIds || '无信号孔')
+        advice: root.formatFanoutDescription(isReviewed ? '已复核确认' : (res.advice || res.message || '无需调整')),
+        locationText: '孔群 [' + root.formatFanoutNumber(center.x) + ', ' + root.formatFanoutNumber(center.y) + '] ' + root.getFanoutUnitDefinition().symbol + ' · ' + (sigIds || '无信号孔')
       };
     });
   }

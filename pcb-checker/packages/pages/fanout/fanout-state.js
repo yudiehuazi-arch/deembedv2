@@ -45,8 +45,14 @@
     inspectionLibrarySnapshot: null,
     inspectionLibrarySignature: '',
     resultsStale: false,
-    clusterDist: 2.0,
-    clusterDistUnit: 'mm',
+    inspectionDataUnit: '',
+    unitResultsStale: false,
+    dataUnit: 'mil',
+    clusterDistMil: 2.0 * FC.MIL_PER_MM,
+    distToleranceMil: 2.0,
+    // Legacy aliases remain canonical mil for callers outside the page package.
+    clusterDist: 2.0 * FC.MIL_PER_MM,
+    clusterDistUnit: 'mil',
     distTolerance: 2.0,
     allowRotation: true,
     allowMirror: true,
@@ -84,6 +90,81 @@
     },
     modalVias: []
   };
+
+  function getFanoutUnitDefinition(unit) {
+    var normalized = FC.normalizeFanoutDataUnit ? FC.normalizeFanoutDataUnit(unit || State.dataUnit) : (unit || State.dataUnit || 'mil');
+    return (FC.FANOUT_DATA_UNITS && FC.FANOUT_DATA_UNITS[normalized]) || { value: 'mil', label: 'Mil', symbol: 'mil', toMil: 1, decimals: 2 };
+  }
+
+  function fanoutUnitToMil(value, unit) {
+    return FC.fanoutUnitToMil ? FC.fanoutUnitToMil(value, unit || State.dataUnit) : Number(value || 0);
+  }
+
+  function fanoutMilToUnit(value, unit) {
+    return FC.fanoutMilToUnit ? FC.fanoutMilToUnit(value, unit || State.dataUnit) : Number(value || 0);
+  }
+
+  function formatFanoutNumber(milValue, decimals, unit) {
+    var def = getFanoutUnitDefinition(unit);
+    var places = decimals == null ? def.decimals : decimals;
+    var value = fanoutMilToUnit(milValue, def.value);
+    if (!isFinite(value)) return '-';
+    var text = value.toFixed(Math.max(0, places));
+    if (text.indexOf('.') >= 0) text = text.replace(/0+$/, '').replace(/\.$/, '');
+    return text || '0';
+  }
+
+  function formatFanoutDimension(milValue, decimals, unit) {
+    var def = getFanoutUnitDefinition(unit);
+    return formatFanoutNumber(milValue, decimals, def.value) + ' ' + def.symbol;
+  }
+
+  function formatFanoutDescription(text) {
+    return String(text || '')
+      .replace(/(-?\d+(?:\.\d+)?)\s*mil\s*\(\s*-?\d+(?:\.\d+)?\s*mm\s*\)/gi, function (_, number) {
+        return formatFanoutDimension(Number(number));
+      })
+      .replace(/(-?\d+(?:\.\d+)?)\s*(mil|mm|inch|in|µm|um|cm)(?![\w-])/gi, function (_, number, sourceUnit) {
+        return formatFanoutDimension(fanoutUnitToMil(Number(number), sourceUnit));
+      });
+  }
+
+  function refreshFanoutUnitLabels() {
+    var def = getFanoutUnitDefinition();
+    document.querySelectorAll('[data-fanout-unit-label]').forEach(function (el) { el.textContent = def.symbol; });
+    document.querySelectorAll('[data-fanout-unit-name]').forEach(function (el) { el.textContent = def.label; });
+    var select = document.getElementById('selFanoutDataUnit');
+    if (select && select.value !== def.value) select.value = def.value;
+    if (root.syncFanoutRuleUnitUI) root.syncFanoutRuleUnitUI();
+  }
+
+  function onFanoutDataUnitChange() {
+    var select = document.getElementById('selFanoutDataUnit');
+    State.dataUnit = FC.normalizeFanoutDataUnit ? FC.normalizeFanoutDataUnit(select ? select.value : State.dataUnit) : (select ? select.value : State.dataUnit);
+    State.clusterDistUnit = State.dataUnit;
+    State.unitResultsStale = Boolean(State.inspectionDataUnit && State.inspectionDataUnit !== State.dataUnit);
+    var unitNotice = document.getElementById('fanoutUnitStaleNotice');
+    if (unitNotice) unitNotice.hidden = !State.unitResultsStale;
+    refreshFanoutUnitLabels();
+    if (root.renderSchemeCards) root.renderSchemeCards();
+    if (root.parseBatchFanoutInput && document.getElementById('modalBatchFanout') && document.getElementById('modalBatchFanout').classList.contains('open')) root.parseBatchFanoutInput();
+    if (root.renderModalTable && document.getElementById('modalScheme') && document.getElementById('modalScheme').classList.contains('open')) {
+      var modalDescription = document.getElementById('modalInpDesc');
+      if (modalDescription) modalDescription.value = formatFanoutDescription(modalDescription.value);
+      root.renderModalTable();
+    }
+    if (root.scheduleImportPreviewUpdate) root.scheduleImportPreviewUpdate();
+    if (root.renderImportedTraceOverview && ((State.vias && State.vias.length) || (State.traces && State.traces.length))) root.renderImportedTraceOverview(State.vias, State.traces, State.traceSummary);
+    if (root.renderResultsTable) root.renderResultsTable();
+    if (root.renderAnalysisTab && State.activeTab === 'tabAnalysis') root.renderAnalysisTab();
+    if (root.renderCanvas) root.renderCanvas();
+    if (root.renderViewedSchemeCanvas && root.ViewSchemeState && root.ViewSchemeState.schemeId) {
+      if (root.populateViewedSchemeDetails) root.populateViewedSchemeDetails(State.library.getScheme(root.ViewSchemeState.schemeId));
+      root.renderViewedSchemeCanvas();
+      if (root.renderViewSchemeMeasureUI) root.renderViewSchemeMeasureUI();
+    }
+    if (root.updateFanoutSchemeComparison && document.getElementById('modalSchemeCompare') && document.getElementById('modalSchemeCompare').classList.contains('open')) root.updateFanoutSchemeComparison('unit');
+  }
 
   function switchTab(tabId) {
     var tabs = ['tabLibrary', 'tabImport', 'tabResults', 'tabCanvas', 'tabAnalysis'];
@@ -261,6 +342,14 @@
   root.State = State;
   root.escapeHtml = escapeHtml;
   root.getTraceLayerColor = getTraceLayerColor;
+  root.getFanoutUnitDefinition = getFanoutUnitDefinition;
+  root.fanoutUnitToMil = fanoutUnitToMil;
+  root.fanoutMilToUnit = fanoutMilToUnit;
+  root.formatFanoutNumber = formatFanoutNumber;
+  root.formatFanoutDimension = formatFanoutDimension;
+  root.formatFanoutDescription = formatFanoutDescription;
+  root.refreshFanoutUnitLabels = refreshFanoutUnitLabels;
+  root.onFanoutDataUnitChange = onFanoutDataUnitChange;
   root.switchTab = switchTab;
   root.showExportBox = showExportBox;
   root.closeExportBox = closeExportBox;

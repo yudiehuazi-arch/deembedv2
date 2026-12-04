@@ -182,7 +182,7 @@ Item 202 < Via >
   window.closeFanoutSchemeCompare();
 });
 
-test('新建自定义扇出方案模态框与保存、聚类单位切换', () => {
+test('新建自定义扇出方案模态框与保存、全模块数据单位切换', () => {
   window.openSchemeModal();
   const modal = document.getElementById('modalScheme');
   assert.ok(modal.classList.contains('open'));
@@ -197,11 +197,17 @@ test('新建自定义扇出方案模态框与保存、聚类单位切换', () =>
   window.saveSchemeFromModal();
   assert.strictEqual(window.State.library.schemes.length, 7);
 
-  window.setClusterThresh(1.5, 'mm');
-  document.getElementById('selClusterUnit').value = 'mil';
-  window.toggleClusterUnit();
+  const dataUnit = document.getElementById('selFanoutDataUnit');
+  assert.deepStrictEqual(Array.from(dataUnit.options, option => option.textContent), ['Mil', 'Inch', 'Micron', 'Millimeter', 'Centimeter']);
+  window.setClusterThresh(1.5, 'millimeter');
   assert.ok(Math.abs(parseFloat(document.getElementById('inpClusterDist').value) - (1.5 / 0.0254)) < 0.1);
-  window.setClusterThresh(2.0, 'mm');
+  dataUnit.value = 'mm';
+  window.onFanoutDataUnitChange();
+  assert.ok(Math.abs(parseFloat(document.getElementById('inpClusterDist').value) - 1.5) < 0.001);
+  assert.strictEqual(document.querySelector('[data-fanout-unit-label]').textContent, 'mm');
+  dataUnit.value = 'mil';
+  window.onFanoutDataUnitChange();
+  window.setClusterThresh(2.0, 'millimeter');
 });
 
 test('26 孔 + 71 段走线导入、聚类比对、结果筛选、2D 视口同步复核与规律页', () => {
@@ -422,7 +428,7 @@ test('快捷改名关键词重复点选拼接、放大查看无重叠标注、�
     window.closeViewSchemeModal();
   });
 
-  // 孔心距标尺测量 (0,0) -> (30,40) = 50.00 mil
+  // 孔心距标尺测量 (0,0) -> (30,40) = 50 mil（仅显示统一单位）
   const testSc = new window.FanoutChecker.FanoutScheme({
     id: 'test_measure_sc', name: 'MeasureSc',
     vias: [
@@ -435,7 +441,8 @@ test('快捷改名关键词重复点选拼接、放大查看无重叠标注、�
   window.toggleViewSchemeMeasureMode(true);
   window.handleViewSchemeViaClick(0);
   window.handleViewSchemeViaClick(1);
-  assert.ok(document.getElementById('viewSchemeMeasurePanel').textContent.includes('50.00 mil'));
+  assert.ok(document.getElementById('viewSchemeMeasurePanel').textContent.includes('50 mil'));
+  assert.ok(!document.getElementById('viewSchemeMeasurePanel').textContent.includes(' mm'));
   window.closeViewSchemeModal();
   window.State.library.removeScheme('test_measure_sc');
   window.renderSchemeCards();

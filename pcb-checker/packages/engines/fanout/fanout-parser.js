@@ -429,9 +429,46 @@ var api = factory();
       nets
     };
   }
-  function parseFanoutInputData(text) {
+  const FANOUT_DATA_UNITS = {
+    mil: { value: 'mil', label: 'Mil', symbol: 'mil', toMil: 1, decimals: 4 },
+    inch: { value: 'inch', label: 'Inch', symbol: 'inch', toMil: 1000, decimals: 7 },
+    micron: { value: 'micron', label: 'Micron', symbol: 'µm', toMil: 1 / 25.4, decimals: 3 },
+    mm: { value: 'mm', label: 'Millimeter', symbol: 'mm', toMil: MIL_PER_MM, decimals: 5 },
+    cm: { value: 'cm', label: 'Centimeter', symbol: 'cm', toMil: MIL_PER_MM * 10, decimals: 6 }
+  };
+  function normalizeFanoutDataUnit(unit) {
+    const key = String(unit || '').trim().toLowerCase();
+    const aliases = { in: 'inch', inches: 'inch', um: 'micron', 'µm': 'micron', micrometer: 'micron', millimeter: 'mm', centimeter: 'cm' };
+    return FANOUT_DATA_UNITS[key] ? key : (aliases[key] || 'mil');
+  }
+  function fanoutUnitToMil(value, unit = 'mil') { return (Number(value) || 0) * FANOUT_DATA_UNITS[normalizeFanoutDataUnit(unit)].toMil; }
+  function fanoutMilToUnit(value, unit = 'mil') { return (Number(value) || 0) / FANOUT_DATA_UNITS[normalizeFanoutDataUnit(unit)].toMil; }
+  function scaleFanoutGeometry(vias, traces, factor = 1) {
+    const scale = Number(factor);
+    if (!isFinite(scale) || scale <= 0 || Math.abs(scale - 1) < 1e-12) return { vias, traces };
+    (vias || []).forEach(v => {
+      v.x *= scale; v.y *= scale;
+      if (Number.isFinite(v.drill)) v.drill *= scale;
+    });
+    (traces || []).forEach(t => {
+      ['width', 'length'].forEach(key => { if (Number.isFinite(t[key])) t[key] *= scale; });
+      if (Array.isArray(t.widths)) t.widths = t.widths.map(value => value * scale);
+      if (Array.isArray(t.start)) t.start = t.start.map(value => value * scale);
+      if (Array.isArray(t.end)) t.end = t.end.map(value => value * scale);
+      if (t.bbox) ['minX', 'maxX', 'minY', 'maxY'].forEach(key => { if (Number.isFinite(t.bbox[key])) t.bbox[key] *= scale; });
+      (t.segments || []).forEach(seg => {
+        ['x1', 'y1', 'x2', 'y2', 'cx', 'cy', 'radius', 'width', 'length'].forEach(key => {
+          if (Number.isFinite(seg[key])) seg[key] *= scale;
+        });
+        if (Array.isArray(seg.points)) seg.points = seg.points.map(point => [point[0] * scale, point[1] * scale]);
+      });
+    });
+    return { vias, traces };
+  }
+  function parseFanoutInputData(text, inputScale = 1) {
     const vias = parseViaData(text);
     const traces = parseTraceData(text);
+    scaleFanoutGeometry(vias, traces, inputScale);
     const traceSummary = summarizeTraceData(traces);
     return { vias, traces, traceSummary };
   }
@@ -550,6 +587,11 @@ var api = factory();
     sampleArcWorldPoints: sampleArcWorldPoints,
     parseTraceData: parseTraceData,
     summarizeTraceData: summarizeTraceData,
+    FANOUT_DATA_UNITS: FANOUT_DATA_UNITS,
+    normalizeFanoutDataUnit: normalizeFanoutDataUnit,
+    fanoutUnitToMil: fanoutUnitToMil,
+    fanoutMilToUnit: fanoutMilToUnit,
+    scaleFanoutGeometry: scaleFanoutGeometry,
     parseFanoutInputData: parseFanoutInputData,
     associateTracesWithClusters: associateTracesWithClusters
   };
