@@ -378,6 +378,8 @@ setTimeout(() => {
       throw new Error('几何图例未放在画布下方');
     }
     if (w.CopperCanvas.state.groupIndex !== 0 || w.CopperCanvas.state.rowIndex !== -1) throw new Error('未按完整孔记录定位');
+    if (!w.CopperCanvas.state.returnPosition || w.CopperCanvas.state.returnPosition.targetId !== 'grp-0') throw new Error('未记录结果明细返回位置');
+    if ($('btnReturnCopperResults').style.display === 'none' || $('btnReturnCopperResultsInline').style.display === 'none') throw new Error('返回检查结果明细按钮未显示');
     if ($('selCopperCanvasLayer').value !== '') throw new Error('定位后不应隐藏其他层数据');
     if (!/全部层 · Via \d+\/\d+ · Shape \d+\/\d+/.test($('copperCanvasHud').textContent)) throw new Error('视口未显示可见对象计数');
     if ($('copperSpatialReviewText').textContent.indexOf('完整孔定位') < 0 || $('copperSpatialReviewText').textContent.indexOf('L1-L19') < 0) {
@@ -392,8 +394,11 @@ setTimeout(() => {
     $('copperCanvas').dispatchEvent(new w.MouseEvent('click', { bubbles: true, clientX: 160, clientY: 140 }));
     if (w.CopperCanvas.state.measure.length !== 2) throw new Error('两点测量未记录');
     if ($('copperMeasureReadout').textContent.indexOf('两点距离') < 0) throw new Error('测量结果未显示');
+    $('btnReturnCopperResultsInline').click();
+    if (activeTab() !== 'tab-result') throw new Error('复核条未返回检查结果');
+    locate.click();
     $('btnReturnCopperResults').click();
-    if (activeTab() !== 'tab-result') throw new Error('未返回检查结果');
+    if (activeTab() !== 'tab-result') throw new Error('工具栏未返回检查结果');
   });
   t('空间视图只保留不符合与未推算两类，并分别按扇出方案和网络名选择', () => {
     $('tabs').querySelector('[data-tab="canvas"]').click();

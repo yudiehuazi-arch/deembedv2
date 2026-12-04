@@ -12,7 +12,7 @@
   var ctx = canvas && canvas.getContext ? canvas.getContext('2d') : null;
   var view = {
     zoom: 1, panX: 0, panY: 0, fitted: false,
-    groupIndex: -1, rowIndex: -1, returnY: 0,
+    groupIndex: -1, rowIndex: -1, returnPosition: null,
     measureMode: false, measure: [], dragging: false, moved: false,
     dragX: 0, dragY: 0, dataVer: -1
   };
@@ -334,9 +334,11 @@
   }
 
   function updateReview(failures) {
-    var text = $('copperSpatialReviewText'), back = $('btnReturnCopperResults');
+    var text = $('copperSpatialReviewText');
     var g = selectedGroup(), row = selectedRow();
-    if (back) back.style.display = g ? '' : 'none';
+    ['btnReturnCopperResults', 'btnReturnCopperResultsInline'].forEach(function (id) {
+      if ($(id)) $(id).style.display = g ? '' : 'none';
+    });
     if (!text) return;
     if (!g) {
       failures = failures || collectFailureHighlights();
@@ -413,10 +415,23 @@
     draw();
   }
 
+  function rememberResultPosition(groupIndex) {
+    var target = $('grp-' + groupIndex);
+    var main = document.querySelector('.eda-center-col > main');
+    view.returnPosition = {
+      targetId: target ? target.id : '',
+      targetTop: target && target.getBoundingClientRect ? target.getBoundingClientRect().top : 0,
+      mainScrollTop: main ? main.scrollTop : 0,
+      scrollX: root.scrollX || 0,
+      scrollY: root.scrollY || 0
+    };
+  }
+
   function locateCopperResult(groupIndex, rowIndex) {
     if (!UI.result || !UI.result.groups[groupIndex]) return;
+    rememberResultPosition(groupIndex);
     view.dataVer = UI.dataVer;
-    view.groupIndex = groupIndex; view.rowIndex = typeof rowIndex === 'number' ? rowIndex : -1; view.returnY = root.scrollY || 0;
+    view.groupIndex = groupIndex; view.rowIndex = typeof rowIndex === 'number' ? rowIndex : -1;
     var sel = $('selCopperCanvasLayer');
     App.showTab('canvas');
     // 定位只聚焦并高亮完整孔，不自动过滤其他层；否则会让其他孔群看起来像“缺失”。
@@ -427,14 +442,21 @@
   }
 
   function returnToResults() {
-    var si = view.groupIndex;
+    var saved = view.returnPosition, si = view.groupIndex;
     App.showTab('result');
     var go = function () {
-      var btn = document.querySelector('.copper-locate-btn[data-si="' + si + '"]');
-      var target = btn ? btn.closest('.set') : $('grp-' + si);
-      if (target && target.scrollIntoView) target.scrollIntoView({ block: 'center' });
-      if (target) { target.classList.add('pulse-target'); setTimeout(function () { target.classList.remove('pulse-target'); }, 1400); }
-      else if (root.scrollTo) root.scrollTo(0, view.returnY);
+      var main = document.querySelector('.eda-center-col > main');
+      var target = saved && saved.targetId ? $(saved.targetId) : $('grp-' + si);
+      if (main && saved && typeof saved.mainScrollTop === 'number') main.scrollTop = saved.mainScrollTop;
+      if (target) {
+        var delta = saved && target.getBoundingClientRect ? target.getBoundingClientRect().top - saved.targetTop : 0;
+        if (main && Math.abs(delta) > 4) main.scrollTop += delta;
+        if (root.scrollTo && saved) root.scrollTo(saved.scrollX, (root.scrollY || 0) + delta);
+        target.classList.add('pulse-target');
+        setTimeout(function () { target.classList.remove('pulse-target'); }, 1400);
+      } else if (root.scrollTo && saved) {
+        root.scrollTo(saved.scrollX, saved.scrollY);
+      }
     };
     if (root.requestAnimationFrame) root.requestAnimationFrame(go); else setTimeout(go, 0);
   }
@@ -481,6 +503,7 @@
     };
     if ($('btnCopperClearMeasure')) $('btnCopperClearMeasure').onclick = function () { view.measure = []; draw(); };
     if ($('btnReturnCopperResults')) $('btnReturnCopperResults').onclick = returnToResults;
+    if ($('btnReturnCopperResultsInline')) $('btnReturnCopperResultsInline').onclick = returnToResults;
     if ($('selCopperCanvasIssueMode')) $('selCopperCanvasIssueMode').onchange = function () {
       if ($('selCopperCanvasLayer')) $('selCopperCanvasLayer').value = '';
       if ($('ckCopperCanvasVias')) $('ckCopperCanvasVias').checked = true;

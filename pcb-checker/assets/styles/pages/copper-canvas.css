@@ -50,6 +50,11 @@
   font-size: 13px;
 }
 
+.copper-spatial-review .btn {
+  flex: none;
+  margin-left: auto;
+}
+
 .copper-canvas-stage {
   position: relative;
   height: min(620px, 66vh);

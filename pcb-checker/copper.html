@@ -219,9 +219,9 @@
             <button type="button" class="btn gray small" id="btnCopperFocus">聚焦不满足</button>
             <button type="button" class="btn gray small" id="btnCopperZoomIn">放大</button>
             <button type="button" class="btn gray small" id="btnCopperZoomOut">缩小</button>
+            <button type="button" class="btn sec small" id="btnReturnCopperResults">返回检查结果明细</button>
             <button type="button" class="btn gray small" id="btnCopperMeasure">测量标尺</button>
             <button type="button" class="btn gray small" id="btnCopperClearMeasure">清除测量</button>
-            <button type="button" class="btn gray small" id="btnReturnCopperResults">返回检查结果明细</button>
           </div>
           <div class="copper-tool-group">
             <label class="fld" data-tip="可关闭类别标注，或标注含不符合项、没推算到约束的完整孔">显示类别 <select id="selCopperCanvasIssueMode" data-no-persist><option value="none">不显示</option><option value="bad">只看不符合</option><option value="norule">只看没推算到约束</option></select></label>
@@ -234,7 +234,7 @@
           </div>
         </div>
         <div class="copper-spatial-review" id="copperSpatialReview">
-          <strong>定位复核</strong><span id="copperSpatialReviewText">尚未从检查结果定位信号孔。</span>
+          <strong>定位复核</strong><span id="copperSpatialReviewText">尚未从检查结果定位信号孔。</span><button type="button" class="btn sec small" id="btnReturnCopperResultsInline">返回检查结果明细</button>
         </div>
         <div class="copper-canvas-stage">
           <canvas id="copperCanvas" width="1200" height="620"></canvas>
