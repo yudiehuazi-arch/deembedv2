@@ -63,7 +63,7 @@
       <span class="bc-stage" id="edaActiveStageLabel">① 规则约束</span>
     </div>
     <div class="eda-stage-bar-right">
-      <button type="button" class="eda-next-step-btn" id="btnEdaNextStage">下一工序 →</button>
+      <button type="button" class="eda-prev-step-btn" id="btnEdaPrevStage" hidden>← 上一工序</button><button type="button" class="eda-next-step-btn" id="btnEdaNextStage">下一工序 →</button>
     </div>
   </div>
 
@@ -151,17 +151,17 @@
     <section class="tab" id="tab-data">
       <div class="card">
         <h2>导入板级 Item 数据 <span class="eda-tip" tabindex="0" data-tip="反焊盘读取 Set=Route Keepout；产品板的非功能焊盘读取 Set=Shape；两类均要求完整圆形或标准长圆形">?</span></h2>
-        <div id="dataDrop" tabindex="0" data-tip="支持包含 Shape、Via、Trace 的 EDA 导出 TXT">
-          <div class="t1">点击选择板级数据 TXT，或拖拽至此处</div>
+        <div class="row" style="margin-bottom:12px">
+          <label class="fld" data-tip="必须先按 EDA 导出设置选择单位，再导入包含 Shape、Via、Trace 的数据 TXT">导入数据单位
+            <select id="dataUnit"><option value="">请选择单位</option><option value="mil">mil</option><option value="um">µm</option><option value="mm">mm</option></select>
+          </label>
+          <span class="hint">先选择单位；Via、Shape 和 Trace 会统一换算后再进行配对、尺寸检查与测量。</span>
+        </div>
+        <div id="dataDrop" tabindex="0" data-tip="先选择数据单位，再导入包含 Shape、Via、Trace 的 EDA 导出 TXT">
+          <div class="t1">选择单位后，点击选择板级数据 TXT，或拖拽至此处</div>
           <div class="t2">读取 Route Keepout 反焊盘；产品板方案同时读取 Set=Shape 非功能焊盘</div>
         </div>
         <input type="file" id="dataFile" accept=".txt,text/plain" style="display:none">
-        <div class="row" style="margin-top:12px">
-          <label class="fld" data-tip="自动模式读取 EDA 文本中的 sq mil、sq um、sq μm、sq µm 或 sq mm；标记缺失或不正确时可手动指定">导入数据单位
-            <select id="dataUnit"><option value="auto">自动识别</option><option value="mil">mil</option><option value="um">µm</option><option value="mm">mm</option></select>
-          </label>
-          <span class="hint">Via、Shape 和 Trace 会统一换算后再进行配对、尺寸检查与测量。</span>
-        </div>
         <div class="row" style="margin-top:8px">
           <label class="chk" data-tip="核对 Set=Route Keepout 的圆形或长圆形 Shape；长圆形只检查形状及两端圆弧半径"><input type="checkbox" id="ckAnti" checked>检查Route Keepout反焊盘尺寸与形状</label>
           <label class="chk" data-tip="仅用于产品板检查；将 Set=Shape 作为非功能焊盘，实测圆弧半径与同层焊盘尺寸规则比较"><input type="checkbox" id="ckNfp" checked>检查Set=Shape非功能焊盘尺寸</label>

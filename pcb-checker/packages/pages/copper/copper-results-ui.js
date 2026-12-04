@@ -80,7 +80,7 @@
     var bad = r.groups.reduce(function (n, g) { return n + (g.failCount || 0); }, 0);
     var bigNote = gcount > 800 ? (' 数据量 ' + gcount + ' 个过孔，默认渲染前 ' + UI.resLimit + ' 组。') : '';
     if ($('checkHint')) {
-      $('checkHint').textContent = '方案 ' + App.schemeName() + '，数据单位' + App.dataUnitSummary() + '，过孔段 ' + r.viaCount + '，信号孔组 ' + (r.signalGroupCount || 0) + '，Route Keepout ' + (r.routeKeepoutCount == null ? r.circleCount : r.routeKeepoutCount) + (r.productMode ? ('，Set=Shape 非功能焊盘 ' + (r.nonFunctionalPadCount || 0)) : '') + '，不符合 ' + bad + '。' +
+      $('checkHint').textContent = '方案 ' + App.schemeName() + '，数据单位 ' + App.dataUnitSummary() + '，过孔段 ' + r.viaCount + '，信号孔组 ' + (r.signalGroupCount || 0) + '，Route Keepout ' + (r.routeKeepoutCount == null ? r.circleCount : r.routeKeepoutCount) + (r.productMode ? ('，Set=Shape 非功能焊盘 ' + (r.nonFunctionalPadCount || 0)) : '') + '，不符合 ' + bad + '。' +
         '检查耗时 ' + UI.chkMs + ' ms。' + bigNote +
         (!selectedSets.length ? ' 当前检查方案没有可用规则，请在 ① 规则约束 导入对应 TXT 或切换方案。' : '') +
         (r.maxLayer > App.layerCount() ? (' 数据写到 L' + r.maxLayer + '，当前叠层按 L' + App.layerCount() + ' 比对。') : '');

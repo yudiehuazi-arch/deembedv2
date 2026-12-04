@@ -375,10 +375,8 @@ html.eda-rail-collapsed aside.eda-left-rail nav#tabs button {
   padding: 2px 8px;
 }
 
+.eda-prev-step-btn,
 .eda-next-step-btn {
-  background: var(--pri-soft);
-  color: var(--pri);
-  border: 1px solid var(--pri-border);
   border-radius: 5px;
   padding: 3px 10px;
   font-size: 12px;
@@ -387,7 +385,20 @@ html.eda-rail-collapsed aside.eda-left-rail nav#tabs button {
   transition: all 0.12s;
 }
 
-.eda-next-step-btn:hover {
+.eda-next-step-btn {
+  background: var(--pri-soft);
+  color: var(--pri);
+  border: 1px solid var(--pri-border);
+}
+
+.eda-prev-step-btn {
+  background: #ffffff;
+  color: var(--text);
+  border: 1px solid var(--line-strong);
+}
+
+.eda-next-step-btn:hover,
+.eda-prev-step-btn:hover {
   background: var(--pri);
   color: #ffffff;
   border-color: var(--pri);

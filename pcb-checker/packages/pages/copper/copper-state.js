@@ -64,8 +64,8 @@
   }
 
   function parseBoardText(text) {
-    var t0 = nowMs(), selected = selectedUnit('dataUnit', 'auto');
-    UI.items = CC.parseBoardItems(text, selected);
+    var t0 = nowMs(), unitEl = $('dataUnit'), selected = unitEl ? unitEl.value : '';
+    UI.items = selected ? CC.parseBoardItems(text, selected) : [];
     UI.parseMsN = viewMs(t0); UI.dataVer++; UI.viewVer++;
     UI.counts = ['shape', 'via', 'trace'].reduce(function (out, type) {
       out[type] = UI.items.filter(function (item) { return item.type === type; }).length; return out;
@@ -74,9 +74,8 @@
   }
 
   function dataUnitSummary() {
-    var item = UI.items[0], selected = selectedUnit('dataUnit', 'auto');
-    var labels = { mil: 'mil', um: 'µm', mm: 'mm' }, used = item && item.sourceCoordUnit || 'mil';
-    return selected === 'auto' ? ('自动识别为 ' + labels[used]) : ('手动指定为 ' + labels[used]);
+    var unitEl = $('dataUnit'), selected = unitEl ? unitEl.value : '';
+    return ({ mil: 'mil', um: 'µm', mm: 'mm' })[selected] || '未设置';
   }
 
   function schemeOfSet(set) {

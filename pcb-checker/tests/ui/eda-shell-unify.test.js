@@ -52,6 +52,7 @@ function assert(cond, msg) { if (!cond) throw new Error(msg); }
       tabs.forEach(b => assert(b.getAttribute('data-tip'), '工序缺少悬浮提示：' + b.textContent.trim()));
 
       assert(d.querySelector('.eda-center-col .eda-stage-bar #btnEdaNextStage'), '缺少阶段条与下一工序按钮');
+      assert(d.querySelector('.eda-center-col .eda-stage-bar #btnEdaPrevStage'), '缺少阶段条与上一工序按钮');
       assert(d.querySelector('.eda-center-col main'), '缺少主视口 main');
       const dock = d.querySelector('aside.eda-right-dock');
       assert(dock && dock.querySelectorAll('.eda-dock-panel').length >= 2, '右侧工具栏面板不足');
@@ -81,11 +82,16 @@ function assert(cond, msg) { if (!cond) throw new Error(msg); }
       tabs[0].click();
       await tick(10);
 
+      assert(d.getElementById('btnEdaPrevStage').hidden, '第一工序不应显示上一工序按钮');
       d.getElementById('btnEdaNextStage').click();
       await tick(30);
       assert(tabs[1].classList.contains('active'), '下一工序未推进到第 2 个页签');
       assert(tabs[0].classList.contains('step-done'), '已完成工序未标记 step-done');
+      assert(!d.getElementById('btnEdaPrevStage').hidden && d.getElementById('btnEdaPrevStage').textContent.includes(tabs[0].childNodes[0].textContent.trim()), '上一工序按钮未显示前一工序');
       assert(d.getElementById('edaActiveStageLabel').textContent.trim() === tabs[1].childNodes[0].textContent.trim(), '面包屑未同步');
+      d.getElementById('btnEdaPrevStage').click();
+      await tick(30);
+      assert(tabs[0].classList.contains('active') && d.getElementById('btnEdaPrevStage').hidden, '上一工序未返回第 1 个页签');
       assert(!ctx.errors.length, '页面脚本报错：' + ctx.errors[0]);
       ctx.close();
     });

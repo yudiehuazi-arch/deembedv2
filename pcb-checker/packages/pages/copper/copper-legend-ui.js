@@ -190,7 +190,7 @@
       '<h3>2. 怎么推算该用哪条约束</h3><ol class="rules">' +
       '<li>从孔组 Padstack 提取 SIG、SMA/BGA 与各段连接层，Top 按 L1、Bottom 按当前叠层末层，合并得到完整层跨。</li>' +
       '<li>按常见 P/N 后缀寻找同完整层跨的差分网络孔组。配对两侧都含 HDI 或 SLP 时，只保留 Padstack 名含 HDI 或 SLP 的激光孔段，PTH 孔段不参与孔距计算。</li>' +
-      '<li>导入时先依据 sq mil、sq um/μm/µm 或 sq mm 将 Via、Shape 和 Trace 几何统一换算为 mil；再分别对 P、N 孔组内 Padstack 名含 HDI 或 SLP 的孔心坐标取平均，中心距 = √(ΔX² + ΔY²)，最后换算为 mm；偏移的 PTH 孔段不参与。</li>' +
+      '<li>导入前必须手动选择 mil、µm 或 mm；系统按所选单位将 Via、Shape 和 Trace 几何统一换算为 mil，再分别对 P、N 孔组内 Padstack 名含 HDI 或 SLP 的孔心坐标取平均，中心距 = √(ΔX² + ΔY²)，最后换算为 mm；偏移的 PTH 孔段不参与。</li>' +
       '<li>仅当任一侧没有 HDI/SLP 孔段时，才回退到完整孔全部孔段的平均中心，保证非 HDI/SLP 信号孔仍可推算。</li>' +
       '<li>先把同一完整孔的全部原始孔段打包，严格按封装类型与打包后的完整层跨选择一条约束，再按 0.5mm / 0.6mm 等标称孔距选最近规则；不会用某个孔段层跨外的 Route Keepout 补长该孔段。</li>' +
       '</ol>' +
@@ -237,8 +237,14 @@
     box.innerHTML = h;
   }
 
+  function hasDataUnit() {
+    var ok = $('dataUnit') && $('dataUnit').value;
+    if (!ok && $('checkHint')) $('checkHint').textContent = '请先选择导入数据单位，再选择或拖入数据 TXT。';
+    return !!ok;
+  }
+
   function loadDataFile(file) {
-    if (!file) return;
+    if (!file || !hasDataUnit()) return;
     var fr = new FileReader();
     fr.onload = function () {
       var t0 = App.nowMs();
@@ -250,7 +256,7 @@
       UI.decMs = Math.round(t1 - t0);
       UI.fileKB = Math.round(dec.text.length / 1024);
       if ($('checkHint')) {
-        $('checkHint').textContent = '已读入 ' + file.name + ' · ' + dec.enc + ' · ' + App.dataUnitSummary() + '：Item ' + UI.items.length + '，Shape ' + (counts.shape || 0) + '，Via ' + (counts.via || 0) + '，Trace ' + (counts.trace || 0);
+        $('checkHint').textContent = '已读入 ' + file.name + ' · ' + dec.enc + ' · 数据单位 ' + App.dataUnitSummary() + '：Item ' + UI.items.length + '，Shape ' + (counts.shape || 0) + '，Via ' + (counts.via || 0) + '，Trace ' + (counts.trace || 0);
       }
       runCheck();
       renderVisible();
@@ -381,7 +387,7 @@
   function bindResultsEvents() {
     var dataDrop = $('dataDrop');
     if (dataDrop) {
-      dataDrop.onclick = function () { $('dataFile').click(); };
+      dataDrop.onclick = function () { if (hasDataUnit()) $('dataFile').click(); };
       ['dragover', 'dragenter'].forEach(function (ev) {
         dataDrop.addEventListener(ev, function (e) { e.preventDefault(); dataDrop.classList.add('over'); });
       });
@@ -435,9 +441,10 @@
       if (el) el.onchange = recheckSoon;
     });
     if ($('dataUnit')) $('dataUnit').onchange = function () {
-      if (!UI.dataText) return;
+      if (!hasDataUnit()) { UI.items = []; return; }
+      if (!UI.dataText) { if ($('checkHint')) $('checkHint').textContent = '已选择数据单位 ' + App.dataUnitSummary() + '，请导入数据 TXT。'; return; }
       App.parseBoardText(UI.dataText); var c = UI.counts || {};
-      if ($('checkHint')) $('checkHint').textContent = '已' + App.dataUnitSummary() + '并重新解析：Item ' + UI.items.length + '，Shape ' + (c.shape || 0) + '，Via ' + (c.via || 0) + '，Trace ' + (c.trace || 0);
+      if ($('checkHint')) $('checkHint').textContent = '已按 ' + App.dataUnitSummary() + ' 重新解析：Item ' + UI.items.length + '，Shape ' + (c.shape || 0) + '，Via ' + (c.via || 0) + '，Trace ' + (c.trace || 0);
       runCheck(); renderVisible();
     };
 

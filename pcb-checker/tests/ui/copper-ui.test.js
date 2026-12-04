@@ -57,18 +57,22 @@ setTimeout(() => {
 
   t('导入数据、位置容差和数值容差都可选择单位并按物理值换算', () => {
     if (!$('dataUnit') || !$('posTolUnit') || !$('valTolUnit')) throw new Error('单位控件缺失');
-    if ([...$('dataUnit').options].map(x => x.value).join() !== 'auto,mil,um,mm') throw new Error('数据单位选项不完整');
+    if ([...$('dataUnit').options].map(x => x.value).join() !== ',mil,um,mm' || $('dataUnit').value !== '') throw new Error('数据单位必须由用户先选择');
     $('posTol').value = '1.27'; $('posTolUnit').value = 'um'; $('posTolUnit').dispatchEvent(new w.Event('change', { bubbles: true }));
     if (Math.abs(w.CopperApp.inputMil('posTol', 'posTolUnit', 0) - 0.05) > 1e-9) throw new Error('位置容差换算错误');
     $('valTol').value = '0.000254'; $('valTolUnit').value = 'mm'; $('valTolUnit').dispatchEvent(new w.Event('change', { bubbles: true }));
     if (Math.abs(w.CopperApp.inputMil('valTol', 'valTolUnit', 0) - 0.01) > 1e-9) throw new Error('数值容差换算错误');
-    w.eval("UI.dataText='Area: 1 (sq um)\\nItem 1 < Via >\\n Origin-xy: [0, 75]\\n Net: U_P\\n Padstack Name: BGA-SLP-SIG-L1-L2\\n~~~~~~~~~~~~'; document.getElementById('dataUnit').value='auto'; CopperApp.parseBoardText(UI.dataText)");
-    if (Math.abs(w.UI.items[0].origin[1] - 75 / 25.4) > 1e-9) throw new Error('自动单位解析错误');
+    w.eval("UI.dataText='Area: 1 (sq um)\\nItem 1 < Via >\\n Origin-xy: [0, 75]\\n Net: U_P\\n Padstack Name: BGA-SLP-SIG-L1-L2\\n~~~~~~~~~~~~'; CopperApp.parseBoardText(UI.dataText)");
+    if (w.UI.items.length !== 0) throw new Error('未选单位时不应解析数据');
+    $('dataDrop').click();
+    if (!$('checkHint').textContent.includes('请先选择导入数据单位')) throw new Error('未阻止无单位导入');
+    $('dataUnit').value = 'um'; $('dataUnit').dispatchEvent(new w.Event('change', { bubbles: true }));
+    if (Math.abs(w.UI.items[0].origin[1] - 75 / 25.4) > 1e-9 || !$('checkHint').textContent.includes('数据单位 µm')) throw new Error('µm 数据单位未生效');
     $('dataUnit').value = 'mil'; $('dataUnit').dispatchEvent(new w.Event('change', { bubbles: true }));
-    if (w.UI.items[0].origin[1] !== 75 || !$('checkHint').textContent.includes('手动指定为 mil')) throw new Error('手动数据单位未生效');
+    if (w.UI.items[0].origin[1] !== 75 || !$('checkHint').textContent.includes('数据单位 mil')) throw new Error('mil 数据单位未生效');
     $('posTol').value = '0.05'; $('posTolUnit').value = 'mil'; $('posTolUnit').dispatchEvent(new w.Event('change', { bubbles: true }));
     $('valTol').value = '0.01'; $('valTolUnit').value = 'mil'; $('valTolUnit').dispatchEvent(new w.Event('change', { bubbles: true }));
-    $('dataUnit').value = 'auto'; w.eval("UI.dataText=''; UI.items=[]");
+    $('dataUnit').value = ''; $('dataUnit').dispatchEvent(new w.Event('change', { bubbles: true })); w.eval("UI.dataText=''; UI.items=[]");
   });
 
   t('规则约束页可在两套命名方案间筛选，生成约束与执行规则相互隔离', () => {

@@ -78,7 +78,7 @@ t('micron 坐标下相差 75um 的 PTH 孔段与同网络两段 SLP 打包为三
     viaBlock(56, 84910.158, '53_N', 'BGA-SLP-SIG-60drill-ring25_L6_L8', '06IS05', '08IS07'),
     viaBlock(57, 84910.158, '53_N', 'BGA-SLP-SIG-60drill-ring25_L1_L5', 'Top', '05IS04')
   ].join('\n');
-  const vias = C.parseBoardItems(text);
+  const vias = C.parseBoardItems(text, 'um');
   assert(vias.length === 6 && vias.every(v => v.coordUnit === 'mil' && v.sourceCoordUnit === 'um'), JSON.stringify(vias));
   near(vias[0].origin[1] - vias[1].origin[1], 75 / 25.4, 1e-9, '75um 解析为 mil');
   const units = C.attachDifferentialPitch(C.groupVias(vias, 10));
@@ -101,7 +101,7 @@ t('micron 报告的 Via、Shape 半径和 Trace 坐标统一转为 mil 后再执
     'Item 62 < Trace >', '  Subset: 05IS04',
     '  Seg: xy [100000, 200000] xy [100100, 200000]', '~~~~~~~~~~~~'
   ].join('\n');
-  const items = C.parseBoardItems(text);
+  const items = C.parseBoardItems(text, 'um');
   const shape = items.find(item => item.id === 60), trace = items.find(item => item.id === 62);
   near(shape.radius, 160 / 25.4, 1e-9, 'Shape 半径');
   near(shape.center[0], 100000 / 25.4, 1e-9, 'Shape 中心');
@@ -113,7 +113,7 @@ t('micron 报告的 Via、Shape 半径和 Trace 坐标统一转为 mil 后再执
   const row = group.rows.find(item => item.shapeId === 60);
   assert(row && row.status === '符合' && row.actualText.includes('160 micron'), JSON.stringify(group.rows));
   near(row.expectMil, 160 / 25.4, 1e-9, '规则 micron 转 mil');
-  near(C.parseBoardItems(text, 'mil').find(item => item.id === 61).origin[0], 100000, 1e-9, '手动 mil 覆盖自动单位');
+  near(C.parseBoardItems(text, 'mil').find(item => item.id === 61).origin[0], 100000, 1e-9, '手动 mil 覆盖文件单位标记');
 });
 
 t('差分完整孔吸收相邻 GND 命名孔段，同时逐 Via 报 Padstack 命名不符合', () => {

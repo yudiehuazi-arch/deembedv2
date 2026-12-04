@@ -15,7 +15,7 @@
   var HEAD_RE = /Item\s+(\d+)\s*<\s*(Shape|Via|Trace)\s*>/i;
   var XY_RE = /xy\s*\[\s*([+-]?[0-9.]+)\s*,\s*([+-]?[0-9.]+)\s*\]/gi;
   function parseBoardItems(text, requestedUnit) {
-    var raw = String(text || '').replace(/\u0000/g, ''), detectedUnit = VI.coordinateUnitOf(raw), sourceUnit = requestedUnit && requestedUnit !== 'auto' ? requestedUnit : detectedUnit, coordScale = VI.coordinateScaleToMil(sourceUnit);
+    var raw = String(text || '').replace(/\u0000/g, ''), detectedUnit = VI.coordinateUnitOf(raw), sourceUnit = requestedUnit || 'mil', coordScale = VI.coordinateScaleToMil(sourceUnit);
     var chunks = raw.split(/~{8,}/);
     var items = [];
     chunks.forEach(function (chunk) {
