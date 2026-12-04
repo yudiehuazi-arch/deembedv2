@@ -62,6 +62,33 @@ t('孔段中心距仅命中 0/0.025/0.075/0.125/0.175mm ±0.005mm 才合并', ()
   assert(!C.isSegmentDistance([0, 0], [mil(0.181), 0]), '超过 0.175+0.005mm 不应命中');
 });
 
+t('micron 坐标下相差 75um 的 PTH 孔段与同网络两段 SLP 打包为三个孔段', () => {
+  function viaBlock(id, y, net, padstack, from, to) {
+    return [
+      'Item ' + id + ' < Via >', '  Origin-xy: [' + 36903.970 + ', ' + y + ']',
+      '  Net: ' + net, '  Padstack Name: ' + padstack,
+      '  Padstack Defined from ' + from + ' to ' + to, '~~~~~~~~~~~~'
+    ].join('\n');
+  }
+  const text = ['Area: 1 (sq um)',
+    viaBlock(52, 85285.158, '53_P', 'PTH-SIG-150drill-ring0_L5_L6', '05IS04', '06IS05'),
+    viaBlock(53, 85210.158, '53_P', 'BGA-SLP-SIG-60drill-ring25_L6_L8', '06IS05', '08IS07'),
+    viaBlock(54, 85210.158, '53_P', 'BGA-SLP-SIG-60drill-ring25_L1_L5', 'Top', '05IS04'),
+    viaBlock(55, 84835.158, '53_N', 'PTH-SIG-150drill-ring0_L5_L6', '05IS04', '06IS05'),
+    viaBlock(56, 84910.158, '53_N', 'BGA-SLP-SIG-60drill-ring25_L6_L8', '06IS05', '08IS07'),
+    viaBlock(57, 84910.158, '53_N', 'BGA-SLP-SIG-60drill-ring25_L1_L5', 'Top', '05IS04')
+  ].join('\n');
+  const vias = C.parseBoardItems(text);
+  assert(vias.length === 6 && vias.every(v => v.coordUnit === 'um'), JSON.stringify(vias));
+  const units = C.attachDifferentialPitch(C.groupVias(vias, 10));
+  const p = units.find(unit => unit.via.net === '53_P');
+  const n = units.find(unit => unit.via.net === '53_N');
+  assert(p && p.vias.length === 3 && p.via.id === '52/53/54', JSON.stringify(p && p.via));
+  assert(n && n.vias.length === 3 && n.via.id === '55/56/57', JSON.stringify(n && n.via));
+  assert(p.startLayer === 1 && p.endLayer === 8, 'P完整层跨=' + p.startLayer + '-' + p.endLayer);
+  near(p.pitchMm, 0.3, 1e-9, 'SLP差分孔距');
+});
+
 t('差分完整孔吸收相邻 GND 命名孔段，同时逐 Via 报 Padstack 命名不符合', () => {
   const namingItems = [
     { id: 50, type: 'via', origin: [0, 0], net: '21_P', padstack: 'BGA-HDI-SIG_L2_L5', traceLayers: [] },

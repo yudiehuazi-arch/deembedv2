@@ -15,7 +15,7 @@
   var HEAD_RE = /Item\s+(\d+)\s*<\s*(Shape|Via|Trace)\s*>/i;
   var XY_RE = /xy\s*\[\s*([+-]?[0-9.]+)\s*,\s*([+-]?[0-9.]+)\s*\]/gi;
   function parseBoardItems(text) {
-    var raw = String(text || '').replace(/\u0000/g, '');
+    var raw = String(text || '').replace(/\u0000/g, ''), coordUnit = VI.coordinateUnitOf(raw);
     var chunks = raw.split(/~{8,}/);
     var items = [];
     chunks.forEach(function (chunk) {
@@ -33,7 +33,7 @@
         subset: field('Subset'),
         net: /Not on a Net/i.test(body) ? '' : field('Net'),
         padstack: field('Padstack Name'),
-        usage: field('Usage'),
+        usage: field('Usage'), coordUnit: coordUnit,
         radius: null,
         center: null,
         origin: null,

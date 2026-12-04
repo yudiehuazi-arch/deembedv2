@@ -12,6 +12,13 @@
   var SEGMENT_DISTANCES_MM = [0, 0.025, 0.075, 0.125, 0.175];
   var SEGMENT_DISTANCE_TOL_MM = 0.005;
 
+  function coordinateUnitOf(text) {
+    var s = String(text || '');
+    if (/\(\s*sq\s*(?:um|μm|micron|micrometer)s?\s*\)/i.test(s)) return 'um';
+    if (/\(\s*sq\s*mm\s*\)/i.test(s)) return 'mm';
+    return 'mil';
+  }
+
   function uniq(list) {
     var seen = {};
     return (list || []).filter(function (x) {
@@ -124,9 +131,20 @@
     return '其他';
   }
 
-  function distMil(a, b) {
+  function rawDistance(a, b) {
     var dx = a[0] - b[0], dy = a[1] - b[1];
     return Math.sqrt(dx * dx + dy * dy);
+  }
+
+  function distanceMm(a, b, unit) {
+    var value = rawDistance(a, b);
+    if (unit === 'um') return value / 1000;
+    if (unit === 'mm') return value;
+    return value * MM_PER_MIL;
+  }
+
+  function unitOf(viaOrUnit) {
+    return String(viaOrUnit && (viaOrUnit.coordUnit || (viaOrUnit.via && viaOrUnit.via.coordUnit)) || 'mil').toLowerCase();
   }
 
   function meanCenter(vias, fallback) {
@@ -144,15 +162,15 @@
     var aVias = useLaser ? aLaser : a.vias, bVias = useLaser ? bLaser : b.vias;
     var aCenter = meanCenter(aVias, a.center), bCenter = meanCenter(bVias, b.center);
     return {
-      distanceMil: distMil(aCenter, bCenter),
+      distanceMm: distanceMm(aCenter, bCenter, unitOf(a)),
       mode: useLaser ? 'HDI' : 'group',
       ownIds: aVias.map(function (via) { return via.id; }),
       mateIds: bVias.map(function (via) { return via.id; })
     };
   }
 
-  function isSegmentDistance(a, b) {
-    var mm = distMil(a, b) * MM_PER_MIL;
+  function isSegmentDistance(a, b, unit) {
+    var mm = distanceMm(a, b, String(unit || 'mil').toLowerCase());
     return SEGMENT_DISTANCES_MM.some(function (target) {
       return Math.abs(mm - target) <= SEGMENT_DISTANCE_TOL_MM + 1e-9;
     });
@@ -183,6 +201,7 @@
     return {
       order: order,
       signal: signal,
+      coordUnit: unitOf(members[0]),
       via: display,
       vias: members,
       memberIds: ids,
@@ -209,7 +228,7 @@
     function join(a, b) { var ra = find(a), rb = find(b); if (ra !== rb) parent[rb] = ra; }
     for (var i = 0; i < list.length; i++) {
       for (var j = i + 1; j < list.length; j++) {
-        if (isSegmentDistance(list[i].origin, list[j].origin)) join(i, j);
+        if (isSegmentDistance(list[i].origin, list[j].origin, unitOf(list[i]))) join(i, j);
       }
     }
     var comps = {};
@@ -277,12 +296,12 @@
       var best = null, bestMetric = null, bestD = Infinity;
       cands.forEach(function (x) {
         var metric = pitchMetric(u, x);
-        if (metric.distanceMil < bestD) { best = x; bestMetric = metric; bestD = metric.distanceMil; }
+        if (metric.distanceMm < bestD) { best = x; bestMetric = metric; bestD = metric.distanceMm; }
       });
       if (!best) return;
       u.mateNet = best.via.net || mate;
       u.mateGroupId = best.via.id;
-      u.pitchMm = bestD * MM_PER_MIL;
+      u.pitchMm = bestD;
       u.pitchMode = bestMetric.mode;
       u.pitchViaIds = bestMetric.ownIds;
       u.matePitchViaIds = bestMetric.mateIds;
@@ -368,6 +387,7 @@
     MM_PER_MIL: MM_PER_MIL,
     SEGMENT_DISTANCES_MM: SEGMENT_DISTANCES_MM,
     SEGMENT_DISTANCE_TOL_MM: SEGMENT_DISTANCE_TOL_MM,
+    coordinateUnitOf: coordinateUnitOf,
     isSignalPadstack: isSignalPadstack,
     padstackNamingIssues: padstackNamingIssues,
     layerTokens: layerTokens,
