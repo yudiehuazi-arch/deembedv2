@@ -327,16 +327,20 @@ tr.reviewed {
   padding: 5px 8px;
 }
 
-.net-defects-table {
-  margin-top: 8px;
+.dfm-object-detail > td {
+  padding: 8px 10px;
+  background: #f8fafc;
+}
+
+.dfm-object-detail table {
   background: #ffffff;
   border: 1px solid var(--line);
   border-radius: 6px;
   overflow: hidden;
 }
 
-.net-defects-table th,
-.net-defects-table td {
+.dfm-object-detail table th,
+.dfm-object-detail table td {
   font-size: 11px;
   padding: 6px 8px;
 }

@@ -1,7 +1,7 @@
 /* ============================================================================
- * dfm-results-pairs.js —— DFM 检查结果「视图二」统一明细表
- * 同一张 9 列表同时列出：线到孔对偶（过孔 × 走线）与孔到孔超标对（GND 孔盘 × 信号孔盘）。
- * 孔到孔对只列超标项；两类记录各自按同一页码与每页条数切片。
+ * dfm-results-pairs.js —— DFM 检查结果：以孔、以走线为对象的间距汇总
+ * 孔到孔：每行一个孔，汇总它与周围孔的孔盘间距；孔到线：每行一条走线，
+ * 汇总它与周围孔的间距。对象行可展开逐项明细并定位到空间视口。
  * ========================================================================== */
 (function (root) {
   'use strict';
@@ -12,233 +12,308 @@
   var escHtml = App.escHtml;
   var State = App.State;
   var Units = App.Units;
-
-  var BIG_PADPAIR_LIMIT = 1000;      // 孔盘对超过此数时禁止「全部显示」
-  var BIG_PADPAIR_PAGE = '200';
+  var BIG_OBJECT_LIMIT = 1000;
+  var BIG_OBJECT_PAGE = '200';
+  var DETAIL_LIMIT = 500;
   var COLS = 9;
-  var PAD_SHAPE_LABEL = { circle: '圆形', oblong: '长圆', roundrect: '圆角矩形', rect: '矩形' };
 
-  function padShapeNote(p) {
-    var sh = p && p.via && p.via.padShape;
-    if (!sh || !sh.kind || sh.kind === 'circle') return '';
-    var w = Units.number(Number(sh.w || sh.width || 0), 2), h = Units.number(Number(sh.h || sh.height || 0), 2);
-    var corner = sh.corner ? (' R' + Units.number(Number(sh.corner), 2)) : '';
-    var rot = sh.rot ? (' ' + Number(sh.rot).toFixed(1) + '°') : '';
-    return '<div class="hint" style="color:#2563eb">' + (PAD_SHAPE_LABEL[sh.kind] || sh.kind) + ' ' + w + '×' + h + ' ' + Units.label() + corner + rot + '</div>';
-  }
+  function lineKey(p) { return p.via.id + '_' + p.trace.id; }
+  function padKey(p) { return 'padpair_' + p.gndVia.id + '_' + p.sigVia.id; }
+  function reviewKey(mode, p) { return mode === 'via' ? padKey(p) : lineKey(p); }
+  function isBad(p) { return p.status === '不满足'; }
+  function deficitOf(p) { return Math.max(0, Number(p.threshold) - Number(p.evalDist)); }
+  function pairDiff(p) { return Number(p.diff != null ? p.diff : Number(p.evalDist) - Number(p.threshold)); }
 
-  function modeLabel(mode) {
-    if (mode === 'pad_to_trace') return '焊盘 Airgap';
-    if (mode === 'drill_to_trace') return '一钻孔壁';
-    if (mode === 'center_to_trace') return '孔心-线边';
-    if (mode === 'center_to_center') return '孔心-线心';
-    return escHtml(mode || '');
-  }
-
-  function padPairKey(d) { return 'padpair_' + d.gndVia.id + '_' + d.sigVia.id; }
-  function pairKey(p) { return p.via.id + '_' + p.trace.id; }
-
-  function emptyRow(text) {
-    return '<tr><td colspan="' + COLS + '" class="empty-cell">' + text + '</td></tr>';
-  }
-
-  function matchesKeyword(text, query) {
-    if (!query) return true;
-    text = String(text || '').toLowerCase();
-    if (/^via\s*/i.test(query)) {
-      var viaId = query.replace(/^via\s*/i, '').trim();
-      return text.indexOf(query) >= 0 || (!!viaId && text.indexOf('via ' + viaId) >= 0);
+  function tracePairs(result) {
+    var out = [], seen = new Set();
+    function add(p) {
+      if (!p || !p.via || !p.trace) return;
+      var key = p.via.id + '|' + p.trace.id;
+      if (seen.has(key)) return;
+      seen.add(key); out.push(p);
     }
-    return text.indexOf(query) >= 0;
+    (result.netLayerAnalysis || []).forEach(function (group) { (group.allPairs || []).forEach(add); });
+    if (!out.length) (result.pairs || []).forEach(add);
+    return out;
   }
 
-  /** 与视图二实际行内容一致的全文索引，包含状态、类型、属性、数值、单位、说明与操作文字。 */
-  function pairSearchText(p, reviewed) {
-    var v = p.via, t = p.trace;
-    var shape = v.padShape || {};
-    return [p.status, p.targetType,
-      p.isGndVia ? '线到 GND 孔 GND 孔超标' : '线到信号孔 信号孔超标',
-      'Via ' + v.id, v.padstack, v.padstackName, v.net || '未命名网络', v.spanLabel || '通孔', v.definedRaw || 'Top to Bottom',
-      PAD_SHAPE_LABEL[shape.kind] || shape.kind, Units.text(shape.w, 2), Units.text(shape.h, 2), Units.text(shape.corner, 2), shape.rot == null ? '' : shape.rot + '°',
-      'Trace ' + t.id, t.subset, t.net || '未命名网络', '线宽 ' + Units.text(t.width, 2),
-      Units.text(p.evalDist, 2), modeLabel(p.mode), '≥ ' + Units.text(p.threshold, 2),
-      (p.diff >= 0 ? '+' : '') + Units.text(p.diff, 2), reviewed ? '已复核' : '', '定位图'].join(' ');
+  function viaObjects(result) {
+    var map = new Map();
+    (result.padPairs || result.padPairDefects || []).forEach(function (p) {
+      [[p.gndVia, p.sigVia], [p.sigVia, p.gndVia]].forEach(function (side) {
+        var via = side[0], other = side[1];
+        if (!via || !other) return;
+        var key = String(via.id), item = map.get(key);
+        if (!item) {
+          item = { key: key, via: via, links: [], defects: [], neighbors: new Set(), minDist: Infinity, maxDeficit: 0 };
+          map.set(key, item);
+        }
+        item.links.push({ pair: p, other: other });
+        if (isBad(p)) item.defects.push(p);
+        item.neighbors.add(other.id);
+        item.minDist = Math.min(item.minDist, Number(p.evalDist));
+        item.maxDeficit = Math.max(item.maxDeficit, deficitOf(p));
+      });
+    });
+    return Array.from(map.values()).map(function (item) {
+      item.links.sort(function (a, b) { return (isBad(b.pair) - isBad(a.pair)) || a.pair.evalDist - b.pair.evalDist; });
+      item.status = item.defects.length ? '不满足' : '满足';
+      return item;
+    }).sort(objectSort);
   }
 
-  function padPairSearchText(d, reviewed) {
-    var g = d.gndVia, s = d.sigVia;
-    var gap = Number(d.padAirgap) || 0, threshold = Number(d.threshold) || 0;
-    var deficit = Number(d.diff) || gap - threshold;
-    return [d.status || '不满足', d.targetType, '孔到孔 孔盘到孔盘',
-      g.padstack, g.padstackName, g.net || 'GND', 'Via ' + g.id, 'GND 孔盘',
-      s.padstack, s.padstackName, s.net || '未命名网络', 'Via ' + s.id, '信号孔盘', d.spanSig || s.viaTypeLabel || '孔盘对',
-      Units.text(gap, 2), '孔盘 Airgap', '中心距 ' + Units.text(d.centerDist, 2),
-      '≥ ' + Units.text(threshold, 2), d.ruleLayers || '全部层', Units.text(deficit, 2),
-      reviewed ? '已复核' : '', '定位孔对'].join(' ');
+  function traceObjects(result) {
+    var map = new Map();
+    tracePairs(result).forEach(function (p) {
+      var trace = p.trace;
+      var logicalId = trace.parentTraceId != null ? trace.parentTraceId : trace.id;
+      var key = [trace.subset, trace.net, logicalId].join('|');
+      var item = map.get(key);
+      if (!item) {
+        item = { key: key, traceId: logicalId, trace: trace, traces: new Map(), links: [], defects: [], neighbors: new Set(), widths: new Set(), minDist: Infinity, maxDeficit: 0 };
+        map.set(key, item);
+      }
+      item.traces.set(trace.id, trace);
+      item.widths.add(Number(trace.width));
+      item.links.push({ pair: p, other: p.via });
+      if (isBad(p)) item.defects.push(p);
+      item.neighbors.add(p.via.id);
+      item.minDist = Math.min(item.minDist, Number(p.evalDist));
+      item.maxDeficit = Math.max(item.maxDeficit, deficitOf(p));
+    });
+    return Array.from(map.values()).map(function (item) {
+      item.links.sort(function (a, b) { return (isBad(b.pair) - isBad(a.pair)) || a.pair.evalDist - b.pair.evalDist; });
+      item.status = item.defects.length ? '不满足' : '满足';
+      return item;
+    }).sort(objectSort);
   }
 
-  /** 线到孔对偶过滤：filter 取 all / bad / bad_unreviewed / ok / gnd / signal，query 全文匹配明细行。 */
-  function filterPairs(pairs, filter, query, reviewed) {
-    return pairs.filter(function (p) {
-      if ((filter === 'bad' || filter === 'bad_unreviewed') && p.status !== '不满足') return false;
-      if (filter === 'bad_unreviewed' && reviewed[pairKey(p)]) return false;
-      if (filter === 'ok' && p.status !== '满足') return false;
-      if (filter === 'gnd' && !p.isGndVia) return false;
-      if (filter === 'signal' && p.isGndVia) return false;
-      if (!query) return true;
-      return matchesKeyword(pairSearchText(p, reviewed[pairKey(p)]), query);
+  function objectSort(a, b) {
+    if (b.defects.length !== a.defects.length) return b.defects.length - a.defects.length;
+    if (a.minDist !== b.minDist) return a.minDist - b.minDist;
+    return String(a.key).localeCompare(String(b.key), undefined, { numeric: true });
+  }
+
+  function reviewed(item, mode) {
+    return item.defects.length > 0 && item.defects.every(function (p) { return !!State.reviewedKeys[reviewKey(mode, p)]; });
+  }
+
+  function searchText(item, mode) {
+    var parts = [mode === 'via' ? '孔到孔 孔对象 查看明细 定位孔' : '孔到线 走线对象 查看明细 定位走线', item.status,
+      item.links.length + ' 项', item.defects.length ? item.defects.length + ' 项不满足' : '全部满足', Units.text(item.minDist, 3), Units.text(item.maxDeficit, 3)];
+    if (mode === 'via') {
+      parts.push('Via ' + item.via.id, item.via.net, item.via.padstack, item.via.spanLabel, item.via.isGnd ? 'GND 孔' : '信号孔');
+    } else {
+      parts.push('Trace ' + item.traceId, item.trace.subset, item.trace.net);
+      item.widths.forEach(function (width) { parts.push('线宽 ' + Units.text(width, 2)); });
+    }
+    item.links.forEach(function (link) {
+      var p = link.pair;
+      parts.push('Via ' + link.other.id, link.other.net, link.other.padstack,
+        Units.text(p.evalDist, 3), Units.text(p.threshold, 3), Units.text(pairDiff(p), 3), p.status,
+        State.reviewedKeys[reviewKey(mode, p)] ? '已复核' : '');
+    });
+    if (reviewed(item, mode)) parts.push('已复核');
+    return parts.join(' ').toLowerCase();
+  }
+
+  function filterObjects(items, mode) {
+    var filter = State.activeFilter, query = String(State.searchQuery || '').trim().toLowerCase();
+    return items.filter(function (item) {
+      if (filter === 'bad' && !item.defects.length) return false;
+      if (filter === 'bad_unreviewed' && (!item.defects.length || reviewed(item, mode))) return false;
+      if (filter === 'ok' && item.defects.length) return false;
+      if (filter === 'gnd') {
+        if (mode === 'via' && (!item.via.isGnd || !item.defects.length)) return false;
+        if (mode === 'trace' && !item.defects.some(function (p) { return p.via.isGnd; })) return false;
+      }
+      if (filter === 'signal') {
+        if (mode === 'via' && (item.via.isGnd || !item.defects.length)) return false;
+        if (mode === 'trace' && !item.defects.some(function (p) { return !p.via.isGnd; })) return false;
+      }
+      return !query || searchText(item, mode).indexOf(query) >= 0;
     });
   }
 
-  /** 孔到孔超标对过滤：只含不满足项，故「只看满足」为空；GND / 信号筛选下都保留（每对同时含两种孔）。 */
-  function filterPadPairs(defects, filter, query, reviewed) {
-    return defects.filter(function (d) {
-      if (filter === 'ok') return false;
-      if (filter === 'bad_unreviewed' && reviewed[padPairKey(d)]) return false;
-      if (!query) return true;
-      return matchesKeyword(padPairSearchText(d, reviewed[padPairKey(d)]), query);
-    });
-  }
-
-  /** 页码窗口：两类记录共用页码与每页条数，页数取两者较大者。会钳制 State.currentPage。 */
-  function pageWindow(totalPairs, totalPadPairs) {
-    if (State.pageSize === 'all' && totalPadPairs > BIG_PADPAIR_LIMIT) {
-      State.pageSize = BIG_PADPAIR_PAGE;
-      if ($('selPageSize')) $('selPageSize').value = BIG_PADPAIR_PAGE;
+  function pageWindow(total) {
+    if (State.pageSize === 'all' && total > BIG_OBJECT_LIMIT) {
+      State.pageSize = BIG_OBJECT_PAGE;
+      if ($('selPageSize')) $('selPageSize').value = BIG_OBJECT_PAGE;
     }
-    var size = State.pageSize === 'all'
-      ? Math.max(totalPairs, totalPadPairs, 1)
-      : (parseInt(State.pageSize, 10) || 50);
-    var pages = Math.max(1, Math.ceil(totalPairs / size), Math.ceil(totalPadPairs / size));
-    if (State.currentPage > pages) State.currentPage = pages;
-    if (State.currentPage < 1) State.currentPage = 1;
+    var size = State.pageSize === 'all' ? Math.max(total, 1) : (parseInt(State.pageSize, 10) || 50);
+    var pages = Math.max(1, Math.ceil(total / size));
+    State.currentPage = Math.max(1, Math.min(State.currentPage, pages));
     return { size: size, pages: pages, start: (State.currentPage - 1) * size };
   }
 
-  function reviewCell(key, ariaLabel, isRev) {
-    return '<td><input type="checkbox" class="ck-rev" data-no-persist data-key="' + escHtml(key) + '" aria-label="' + ariaLabel + '" ' +
-      (isRev ? 'checked' : '') + '>' + (isRev ? '<div class="hint">已复核</div>' : '') + '</td>';
-  }
-
-  function pairRowHtml(p, idx) {
-    var isBad = p.status === '不满足';
-    var key = pairKey(p);
-    var isRev = !!State.reviewedKeys[key];
-    var diffStr = (p.diff >= 0 ? '+' : '') + Units.text(p.diff, 2);
-    var typeBadge = p.isGndVia ? '<span class="tag-badge">线到 GND 孔</span>' : '<span class="tag-badge info">线到信号孔</span>';
-    var spanBadge = '<span class="tag-badge" data-tip="Padstack Defined: ' + escHtml(p.via.definedRaw || 'Top to Bottom') + '">' + escHtml(p.via.spanLabel || '通孔') + '</span>';
-    return '<tr class="' + (isBad ? 'fail-row' : '') + ' ' + (isRev ? 'reviewed' : '') + '" id="row-' + idx + '" data-via="' + p.via.id + '" data-trace="' + p.trace.id + '">' +
-      '<td>' + (idx + 1) + '</td>' +
-      reviewCell(key, '复核 Via ' + p.via.id + ' × Trace ' + p.trace.id, isRev) +
-      '<td>' + typeBadge + '</td>' +
-      '<td><b>' + escHtml(p.via.padstack || p.via.padstackName || '未标注 Padstack') + '</b> / ' + escHtml(p.via.net || '未命名网络') + ' / <b>Via ' + p.via.id + '</b><br>' + spanBadge + padShapeNote(p) + '</td>' +
-      '<td><b>Trace ' + p.trace.id + '</b><br>' + escHtml(p.trace.subset) + ' / ' + escHtml(p.trace.net || '未命名网络') + '<div class="hint">线宽 ' + Units.text(p.trace.width, 2) + '</div></td>' +
-      '<td><b class="tag-badge ' + (isBad ? 'bad' : 'ok') + '">' + Units.text(p.evalDist, 2) + '</b><div class="hint">' + modeLabel(p.mode) + '</div></td>' +
-      '<td>≥ ' + Units.text(p.threshold, 2) + '</td>' +
-      '<td class="num-cell ' + (isBad ? 'bad' : 'ok') + '">' + diffStr + '</td>' +
-      '<td><button type="button" class="btn sec small btn-locate" data-via="' + p.via.id + '" data-trace="' + p.trace.id + '">定位图</button></td></tr>';
-  }
-
-  function padPairRowHtml(d, seq) {
-    var key = padPairKey(d);
-    var isRev = !!State.reviewedKeys[key];
-    var gap = Number(d.padAirgap) || 0;
-    var threshold = Number(d.threshold) || 0;
-    var deficit = Number(d.diff) || gap - threshold;
-    var g = d.gndVia, s = d.sigVia;
-    var gid = escHtml(String(g.id)), sid = escHtml(String(s.id));
-    return '<tr class="fail-row pad-pair-row ' + (isRev ? 'reviewed' : '') + '" data-pad-pair="' + escHtml(key) + '">' +
-      '<td>' + seq + '</td>' +
-      reviewCell(key, '复核 GND Via ' + gid + ' × 信号 Via ' + sid, isRev) +
-      '<td><span class="tag-badge bad">孔到孔</span></td>' +
-      '<td><b>' + escHtml(g.padstack || g.padstackName || '未标注 Padstack') + '</b> / ' + escHtml(g.net || 'GND') + ' / <b>Via ' + gid + '</b><div class="hint">GND 孔盘</div></td>' +
-      '<td><b>' + escHtml(s.padstack || s.padstackName || '未标注 Padstack') + '</b> / ' + escHtml(s.net || '未命名网络') + ' / <b>Via ' + sid + '</b><div class="hint">' + escHtml(d.spanSig || s.viaTypeLabel || '孔盘对') + '</div></td>' +
-      '<td><b class="tag-badge bad">' + Units.text(gap, 2) + '</b><div class="hint">孔盘 Airgap，中心距 ' + Units.text(d.centerDist, 2) + '</div></td>' +
-      '<td>≥ ' + Units.text(threshold, 2) + '<div class="hint">' + escHtml(d.ruleLayers || '全部层') + '</div></td>' +
-      '<td class="num-cell bad">' + Units.text(deficit, 2) + '</td>' +
-      '<td><button type="button" class="btn sec small btn-locate-padpair" data-gnd-via="' + gid + '" data-sig-via="' + sid + '">定位孔对</button></td></tr>';
-  }
-
-  function updatePager(win, nPairs, nPadPairs, totalPairs, totalPadPairs) {
-    if ($('pageInfo')) {
-      $('pageInfo').textContent = '走线对偶 本页 ' + nPairs + ' 条，共 ' + totalPairs.toLocaleString() +
-        ' 条；孔盘对 本页 ' + nPadPairs + ' 条，共 ' + totalPadPairs.toLocaleString() + ' 条';
-    }
+  function updatePager(mode, win, shown, total) {
+    if ($('pageInfo')) $('pageInfo').textContent = (mode === 'via' ? '孔对象' : '走线对象') + ' 本页 ' + shown + ' 条，共 ' + total.toLocaleString() + ' 条';
     if ($('pageCurrent')) $('pageCurrent').textContent = '第 ' + State.currentPage + ' / ' + win.pages + ' 页';
-    var atFirst = State.currentPage <= 1, atLast = State.currentPage >= win.pages;
-    if ($('btnFirstPage')) $('btnFirstPage').disabled = atFirst;
-    if ($('btnPrevPage')) $('btnPrevPage').disabled = atFirst;
-    if ($('btnNextPage')) $('btnNextPage').disabled = atLast;
-    if ($('btnLastPage')) $('btnLastPage').disabled = atLast;
+    var first = State.currentPage <= 1, last = State.currentPage >= win.pages;
+    if ($('btnFirstPage')) $('btnFirstPage').disabled = first;
+    if ($('btnPrevPage')) $('btnPrevPage').disabled = first;
+    if ($('btnNextPage')) $('btnNextPage').disabled = last;
+    if ($('btnLastPage')) $('btnLastPage').disabled = last;
   }
 
-  /** 「总复核」只作用于当前过滤条件与当前页实际渲染的行。 */
-  function syncReviewAll(tbody) {
-    var reviewAll = $('ckReviewVisible');
-    if (!reviewAll) return;
-    var boxes = Array.prototype.slice.call(tbody.querySelectorAll('.ck-rev'));
-    var done = boxes.filter(function (ck) { return ck.checked; }).length;
-    reviewAll.checked = boxes.length > 0 && done === boxes.length;
-    reviewAll.indeterminate = done > 0 && done < boxes.length;
-    reviewAll.disabled = boxes.length === 0;
-    reviewAll.onchange = function () {
-      boxes.forEach(function (ck) { State.reviewedKeys[ck.dataset.key] = reviewAll.checked; });
-      root.renderResults();
+  function headHtml(mode) {
+    var reviewId = mode === 'via' ? 'ckReviewViaVisible' : 'ckReviewVisible';
+    var object = mode === 'via' ? '孔对象' : '走线对象';
+    var attr = mode === 'via' ? '孔属性' : '出线层与网络';
+    var peer = mode === 'via' ? '周围孔' : '周围过孔';
+    var min = mode === 'via' ? '最小孔间距' : '最小孔线间距';
+    return '<tr><th style="width:52px">序号</th><th style="width:82px">复核状态<br><label class="dfm-review-all"><input type="checkbox" id="' + reviewId + '" data-no-persist aria-label="总复核当前显示对象">总复核</label></th>' +
+      '<th style="min-width:170px">' + object + '</th><th style="min-width:150px">' + attr + '</th><th style="min-width:180px">' + peer + '</th>' +
+      '<th style="width:135px">核对汇总</th><th style="width:125px">' + min + '</th><th style="width:115px">最大亏欠</th><th style="width:150px">操作</th></tr>';
+  }
+
+  function setHeads() {
+    var viaHead = document.querySelector('#netGroupTable thead');
+    var traceHead = document.querySelector('#resTable thead');
+    if (viaHead) viaHead.innerHTML = headHtml('via');
+    if (traceHead) traceHead.innerHTML = headHtml('trace');
+  }
+
+  function neighborHtml(item) {
+    var ids = Array.from(item.neighbors);
+    var shown = ids.slice(0, 8).map(function (id) { return '<span class="tag-badge">Via ' + escHtml(id) + '</span>'; }).join(' ');
+    return shown + (ids.length > 8 ? '<div class="hint">另有 ' + (ids.length - 8) + ' 个孔</div>' : '');
+  }
+
+  function reviewCell(item, mode) {
+    if (!item.defects.length) return '<td><span class="tag-badge ok">无需复核</span></td>';
+    var done = reviewed(item, mode);
+    return '<td><label><input type="checkbox" class="ck-object-review" data-no-persist data-object="' + escHtml(item.key) + '" ' + (done ? 'checked' : '') + '> ' + (done ? '已复核' : '待复核') + '</label></td>';
+  }
+
+  function objectRowId(mode, key) {
+    var text = mode + ':' + key, hash = 2166136261;
+    for (var i = 0; i < text.length; i++) {
+      hash ^= text.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+    return 'row-' + mode + '-' + (hash >>> 0).toString(36);
+  }
+
+  function objectRow(item, mode, seq) {
+    var bad = item.defects.length > 0;
+    var expandKey = mode + ':' + item.key;
+    var expanded = !!State.expandedNetKeys[expandKey];
+    var objectHtml, attrHtml;
+    if (mode === 'via') {
+      objectHtml = '<b>Via ' + escHtml(item.via.id) + '</b><div class="hint">' + escHtml(item.via.padstack || '未标注 Padstack') + '</div>';
+      attrHtml = '<b>' + escHtml(item.via.net || '未命名网络') + '</b><div class="hint">' + escHtml(item.via.spanLabel || '通孔') + ' · ' + (item.via.isGnd ? 'GND 孔' : '信号孔') + '</div>';
+    } else {
+      objectHtml = '<b>Trace ' + escHtml(item.traceId) + '</b><div class="hint">' + item.traces.size + ' 段 · 线宽 ' + Array.from(item.widths).map(function (w) { return Units.text(w, 2); }).join(' / ') + '</div>';
+      attrHtml = '<span class="tag-badge">' + escHtml(item.trace.subset || '未知层') + '</span><div><b>' + escHtml(item.trace.net || '未命名网络') + '</b></div>';
+    }
+    var summary = bad ? '<span class="tag-badge bad">' + item.defects.length + ' 项不满足</span>' : '<span class="tag-badge ok">全部满足</span>';
+    summary += '<div class="hint">共核对 ' + item.links.length + ' 项</div>';
+    var max = item.maxDeficit > 0 ? '<b class="bad">' + Units.text(item.maxDeficit, 3) + '</b>' : Units.text(0, 3);
+    return '<tr class="dfm-object-row ' + (bad ? 'fail-row' : '') + '" id="' + objectRowId(mode, item.key) + '"><td>' + seq + '</td>' +
+      reviewCell(item, mode) + '<td>' + objectHtml + '</td><td>' + attrHtml + '</td><td>' + neighborHtml(item) + '</td><td>' + summary + '</td>' +
+      '<td><b>' + Units.text(item.minDist, 3) + '</b></td><td>' + max + '</td><td><div class="row" style="gap:4px">' +
+      '<button type="button" class="btn sec small btn-toggle-object" data-object="' + escHtml(item.key) + '">' + (expanded ? '收起明细' : '查看明细') + '</button>' +
+      '<button type="button" class="btn pri small btn-locate-object" data-object="' + escHtml(item.key) + '">' + (mode === 'via' ? '定位孔' : '定位走线') + '</button></div></td></tr>' +
+      (expanded ? detailRow(item, mode) : '');
+  }
+
+  function detailRow(item, mode) {
+    var links = item.links.slice(0, DETAIL_LIMIT);
+    var rows = links.map(function (link, index) {
+      var p = link.pair, bad = isBad(p);
+      var peer = '<b>Via ' + escHtml(link.other.id) + '</b><div class="hint">' + escHtml(link.other.net || '') + ' · ' + escHtml(link.other.padstack || '') + '</div>';
+      var note = mode === 'via' ? ('中心距 ' + Units.text(p.centerDist, 3)) : ('Trace ' + escHtml(p.trace.id) + ' · ' + escHtml(p.targetType || '孔到线'));
+      return '<tr class="' + (bad ? 'fail-row' : '') + '"><td>' + (index + 1) + '</td><td>' + peer + '</td><td>' + note + '</td>' +
+        '<td><b class="tag-badge ' + (bad ? 'bad' : 'ok') + '">' + Units.text(p.evalDist, 3) + '</b></td><td>≥ ' + Units.text(p.threshold, 3) + '</td>' +
+        '<td class="' + (bad ? 'bad' : 'ok') + '">' + Units.text(pairDiff(p), 3) + '</td><td>' + (State.reviewedKeys[reviewKey(mode, p)] ? '已复核' : (bad ? '待复核' : '—')) + '</td>' +
+        '<td><button type="button" class="btn sec small btn-locate-link" data-object="' + escHtml(item.key) + '" data-link="' + index + '">定位</button></td></tr>';
+    }).join('');
+    var more = item.links.length > DETAIL_LIMIT ? '<div class="hint">明细仅显示前 ' + DETAIL_LIMIT + ' 项，共 ' + item.links.length + ' 项。</div>' : '';
+    return '<tr class="dfm-object-detail"><td colspan="' + COLS + '"><div class="tbl-wrap"><table><thead><tr><th>#</th><th>周围孔</th><th>对象关系</th><th>实测间距</th><th>规则阈值</th><th>偏差值</th><th>复核状态</th><th>操作</th></tr></thead><tbody>' + rows + '</tbody></table></div>' + more + '</td></tr>';
+  }
+
+  function locate(item, mode, linkIndex, button) {
+    var link = item.links[linkIndex == null ? 0 : linkIndex];
+    if (!link) return;
+    if (root.rememberDfmResultPosition) root.rememberDfmResultPosition(button);
+    var p = link.pair;
+    if (mode === 'via') root.locateViaPairInCanvas(p.gndVia.id, p.sigVia.id);
+    else root.locateInCanvas(p.via.id, p.trace.id);
+  }
+
+  function bindRows(body, items, mode) {
+    var map = new Map(items.map(function (item) { return [item.key, item]; }));
+    body.querySelectorAll('.btn-toggle-object').forEach(function (button) {
+      button.addEventListener('click', function () {
+        var key = mode + ':' + button.dataset.object;
+        State.expandedNetKeys[key] = !State.expandedNetKeys[key];
+        render(mode);
+      });
+    });
+    body.querySelectorAll('.btn-locate-object').forEach(function (button) {
+      button.addEventListener('click', function () { locate(map.get(button.dataset.object), mode, 0, button); });
+    });
+    body.querySelectorAll('.btn-locate-link').forEach(function (button) {
+      button.addEventListener('click', function () { locate(map.get(button.dataset.object), mode, Number(button.dataset.link), button); });
+    });
+    body.querySelectorAll('.ck-object-review').forEach(function (checkbox) {
+      checkbox.addEventListener('change', function () {
+        var item = map.get(checkbox.dataset.object);
+        item.defects.forEach(function (p) { State.reviewedKeys[reviewKey(mode, p)] = checkbox.checked; });
+        if (root.renderResults) root.renderResults();
+      });
+    });
+  }
+
+  function syncReviewAll(page, mode) {
+    var checkbox = $(mode === 'via' ? 'ckReviewViaVisible' : 'ckReviewVisible');
+    if (!checkbox) return;
+    var defects = [];
+    page.forEach(function (item) { item.defects.forEach(function (p) { defects.push(p); }); });
+    var done = defects.filter(function (p) { return !!State.reviewedKeys[reviewKey(mode, p)]; }).length;
+    checkbox.disabled = defects.length === 0;
+    checkbox.checked = defects.length > 0 && done === defects.length;
+    checkbox.indeterminate = done > 0 && done < defects.length;
+    checkbox.onchange = function () {
+      defects.forEach(function (p) { State.reviewedKeys[reviewKey(mode, p)] = checkbox.checked; });
+      if (root.renderResults) root.renderResults();
     };
   }
 
-  function bindRowEvents(tbody) {
-    tbody.querySelectorAll('.ck-rev').forEach(function (ck) {
-      var onToggle = function (e) { State.reviewedKeys[e.target.dataset.key] = e.target.checked; root.renderResults(); };
-      ck.addEventListener('change', onToggle);
-      ck.addEventListener('click', onToggle);
-    });
-    tbody.querySelectorAll('.btn-locate').forEach(function (b) {
-      b.addEventListener('click', function () {
-        root.rememberDfmResultPosition(b);
-        root.locateInCanvas(parseInt(b.dataset.via, 10), parseInt(b.dataset.trace, 10));
-      });
-    });
-    tbody.querySelectorAll('.btn-locate-padpair').forEach(function (b) {
-      b.addEventListener('click', function () {
-        root.rememberDfmResultPosition(b);
-        root.locateViaPairInCanvas(parseInt(b.dataset.gndVia, 10), parseInt(b.dataset.sigVia, 10));
-      });
-    });
-  }
-
-  function render() {
-    var r = State.checkResult;
-    if (!r) return;
-    var query = (State.searchQuery || '').toLowerCase().trim();
-    var pairs = filterPairs(r.pairs, State.activeFilter, query, State.reviewedKeys);
-    var padPairs = filterPadPairs(r.padPairDefects || [], State.activeFilter, query, State.reviewedKeys);
-    var tbody = $('resTableBody');
-    if (!pairs.length && !padPairs.length) {
-      tbody.innerHTML = emptyRow('未找到符合当前筛选条件的记录');
-      if ($('pageInfo')) $('pageInfo').textContent = '显示 0 / 0 条记录';
-      if ($('pageCurrent')) $('pageCurrent').textContent = '第 1 / 1 页';
-      ['btnFirstPage', 'btnPrevPage', 'btnNextPage', 'btnLastPage'].forEach(function (id) {
-        if ($(id)) $(id).disabled = true;
-      });
-      syncReviewAll(tbody);
-      return;
+  function render(mode) {
+    setHeads();
+    var result = State.checkResult;
+    var body = $(mode === 'via' ? 'netGroupTableBody' : 'resTableBody');
+    if (!body) return;
+    var all = result ? (mode === 'via' ? viaObjects(result) : traceObjects(result)) : [];
+    var items = filterObjects(all, mode);
+    var win = pageWindow(items.length), page = items.slice(win.start, win.start + win.size);
+    updatePager(mode, win, page.length, items.length);
+    if (!page.length) {
+      var disabled = mode === 'via' && result && result.padPairStats && !result.padPairStats.enabled;
+      body.innerHTML = '<tr><td colspan="' + COLS + '" class="empty-cell">' + (disabled ? '孔到孔规则未启用，请先设置孔盘间距阈值。' : '未找到符合当前筛选条件的对象') + '</td></tr>';
+      syncReviewAll([], mode); return;
     }
-    var win = pageWindow(pairs.length, padPairs.length);
-    var pagePairs = pairs.slice(win.start, win.start + win.size);
-    var pagePadPairs = padPairs.slice(win.start, win.start + win.size);
-    updatePager(win, pagePairs.length, pagePadPairs.length, pairs.length, padPairs.length);
-    // 孔到孔行序号接在全部线到孔记录之后，跨页连续
-    var padBase = pairs.length + win.start;
-    tbody.innerHTML = pagePairs.map(function (p, i) { return pairRowHtml(p, win.start + i); }).join('') +
-      pagePadPairs.map(function (d, i) { return padPairRowHtml(d, padBase + i + 1); }).join('');
-    bindRowEvents(tbody);
-    syncReviewAll(tbody);
+    body.innerHTML = page.map(function (item, index) { return objectRow(item, mode, win.start + index + 1); }).join('');
+    bindRows(body, page, mode);
+    syncReviewAll(page, mode);
   }
 
-  App.PairList = {
-    render: render, filterPairs: filterPairs, filterPadPairs: filterPadPairs, pageWindow: pageWindow,
-    padPairKey: padPairKey, BIG_PADPAIR_LIMIT: BIG_PADPAIR_LIMIT
+  function moveSharedPager() {
+    var pager = $('paginationBar'), via = $('netGroupViewContainer');
+    if (pager && via && via.parentNode) via.parentNode.insertBefore(pager, via);
+  }
+
+  var ObjectViews = {
+    render: render, renderVia: function () { render('via'); }, renderTrace: function () { render('trace'); },
+    viaObjects: viaObjects, traceObjects: traceObjects, tracePairs: tracePairs,
+    reviewKey: reviewKey, BIG_OBJECT_LIMIT: BIG_OBJECT_LIMIT
   };
-  root.DfmPairList = App.PairList;
+  App.ObjectViews = ObjectViews;
+  App.PairList = ObjectViews;
+  root.DfmObjectViews = ObjectViews;
+  root.DfmPairList = ObjectViews;
+  moveSharedPager();
+  setHeads();
 })(typeof window !== 'undefined' ? window : globalThis);

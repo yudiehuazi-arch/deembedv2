@@ -38,7 +38,7 @@
     measureMode: false,
     measureSelection: [],
     measurements: [],
-    resViewMode: 'net_group',
+    resViewMode: 'via_object',
     expandedNetKeys: {},
     highlightNetRoute: null,
     activeLocatedPair: null,

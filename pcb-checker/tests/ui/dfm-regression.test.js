@@ -123,34 +123,37 @@ test('测量标尺模式切换与面板联动', () => {
   if (w.State.measureMode) throw new Error('退出测量模式失败');
 });
 
-test('搜索功能与定位', () => {
+test('孔对象搜索与定位', () => {
   $('inpThresholdGnd').value = '6.0';
   $('inpThresholdSignal').value = '6.0';
   $('btnRunCheck').click();
+  $('btnViewNetGroup').click();
+  $('btnFilterAll').click();
 
   const searchInp = $('inpSearch');
   searchInp.value = 'Via 17';
   searchInp.dispatchEvent(new w.Event('input', { bubbles: true }));
 
-  const rows = d.querySelectorAll('#resTableBody tr');
-  if (rows.length === 0) throw new Error('搜索 Via 17 应有结果');
-  rows.forEach(r => {
-    if (r.textContent.indexOf('Via 17') < 0 && r.textContent.indexOf('暂无') < 0) {
-      throw new Error('过滤结果包含非 Via 17 记录');
-    }
-  });
+  const rows = d.querySelectorAll('#netGroupTableBody > tr.dfm-object-row');
+  if (rows.length === 0) throw new Error('搜索 Via 17 应有孔对象结果');
+  if (![...rows].some(r => r.textContent.includes('Via 17'))) throw new Error('结果中未显示 Via 17');
+  const locate = d.querySelector('#netGroupTableBody .btn-locate-object');
+  if (!locate || locate.textContent.indexOf('定位孔') < 0) throw new Error('孔对象缺少定位操作');
 });
 
-test('复核勾选功能保留状态', () => {
+test('对象复核勾选功能保留状态', () => {
   const searchInp = $('inpSearch');
   searchInp.value = '';
   searchInp.dispatchEvent(new w.Event('input', { bubbles: true }));
+  $('btnViewPairList').click();
+  $('btnFilterBad').click();
 
-  const firstCk = d.querySelector('#resTableBody .ck-rev');
+  const firstCk = d.querySelector('#resTableBody .ck-object-review');
   if (firstCk) {
+    const key = firstCk.dataset.object;
     firstCk.click();
-    const newFirstRow = d.querySelector('#resTableBody tr');
-    if (!newFirstRow.classList.contains('reviewed')) throw new Error('勾选后未添加 reviewed 类');
+    const current = [...d.querySelectorAll('#resTableBody .ck-object-review')].find(ck => ck.dataset.object === key);
+    if (!current || !current.checked || !/已复核/.test(current.parentElement.textContent)) throw new Error('对象复核状态未保留');
   }
 });
 
@@ -170,25 +173,23 @@ test('历史配置标签渲染与点击快速填充功能', () => {
   }
 });
 
-test('按出线层x走线网络聚合分析视图切换与明细展开', () => {
+test('孔到孔与孔到线对象视图切换及明细展开', () => {
   $('btnViewNetGroup').click();
-  if (w.State.resViewMode !== 'net_group') throw new Error('视图切换失败');
-  if ($('netGroupViewContainer').style.display === 'none') throw new Error('聚合容器未显示');
+  if (w.State.resViewMode !== 'via_object') throw new Error('孔到孔视图切换失败');
+  if ($('netGroupViewContainer').style.display === 'none') throw new Error('孔对象容器未显示');
+  $('btnFilterAll').click();
+  const viaToggle = d.querySelector('#netGroupTableBody .btn-toggle-object');
+  if (!viaToggle) throw new Error('孔对象表格无行数据或展开按钮');
+  viaToggle.click();
+  if (!d.querySelector('#netGroupTableBody > tr.dfm-object-detail')) throw new Error('孔对象逐项明细未展开');
 
-  const rows = d.querySelectorAll('#netGroupTableBody tr');
-  if (rows.length === 0) throw new Error('聚合表格无行数据');
-
-  // 展开第一条有缺陷的网络明细
-  const toggleBtn = d.querySelector('.btn-toggle-net-defects');
-  if (toggleBtn) {
-    toggleBtn.click();
-    const subTable = d.querySelector('.net-defects-table');
-    if (!subTable) throw new Error('走线超标明细表格未展开');
-  }
-
-  // 切换回对偶视图
   $('btnViewPairList').click();
-  if (w.State.resViewMode !== 'pair_list') throw new Error('切回对偶明细视图失败');
+  if (w.State.resViewMode !== 'trace_object') throw new Error('孔到线视图切换失败');
+  if ($('pairListViewContainer').style.display === 'none') throw new Error('走线对象容器未显示');
+  const traceToggle = d.querySelector('#resTableBody .btn-toggle-object');
+  if (!traceToggle) throw new Error('走线对象表格无行数据或展开按钮');
+  traceToggle.click();
+  if (!d.querySelector('#resTableBody > tr.dfm-object-detail')) throw new Error('走线对象逐项明细未展开');
 });
 
 // ---------------------------------------------------------------------------
@@ -431,17 +432,25 @@ test('新增项：跑检查后统计卡与明细卡给出孔盘对结果', () =>
   $('inpGndFirstDrill').value = '6.0';
   $('inpSignalFirstDrill').value = '6.0';
   $('inpThresholdPadPair').value = '6.0';
+  $('inpSearch').value = '';
+  $('inpSearch').dispatchEvent(new w.Event('input', { bubbles: true }));
   w.eval(`loadTextData(${JSON.stringify(sampleTxt)}, "via_trace_airgap_sample.txt"); runCheck(true);`);
   const st = w.State.checkResult.padPairStats;
   if (!st.enabled) throw new Error('应启用孔盘到孔盘检查');
   if (st.total !== 22 || st.fail !== 0) throw new Error('应为 22 对全满足，实际 ' + JSON.stringify(st));
   if ($('statPadPairBadCount').textContent !== '0 / 22') throw new Error('统计卡应为 0 / 22，实际 ' + $('statPadPairBadCount').textContent);
-  if ($('padPairCard')) throw new Error('独立孔盘对明细卡应移除，改在视图二统一显示');
-  if (!d.querySelector('#resTable thead').textContent.includes('配对过孔')) throw new Error('视图二应具备孔到孔的配对过孔展示列');
+  if ($('padPairCard')) throw new Error('不应保留独立孔盘对明细卡');
+  $('btnViewNetGroup').click();
+  $('btnFilterAll').click();
+  const objects = w.DfmObjectViews.viaObjects(w.State.checkResult);
+  if (!objects.length || d.querySelectorAll('#netGroupTableBody > tr.dfm-object-row').length !== objects.length) {
+    throw new Error('孔到孔视图应按孔对象展示全部满足核对');
+  }
+  if (!d.querySelector('#netGroupTable thead').textContent.includes('周围孔')) throw new Error('孔到孔表头应包含周围孔');
   if ($('runHint').textContent.indexOf('GND孔盘↔信号孔盘') < 0) throw new Error('运行提示没提到新增项');
 });
 
-test('新增项：阈值调到 10 mil 时统一明细表合并列出 8 对孔盘不满足', () => {
+test('新增项：阈值调到 10 mil 时按孔对象汇总 8 对孔盘不满足', () => {
   $('inpSearch').value = '';
   $('inpSearch').dispatchEvent(new w.Event('input', { bubbles: true }));
   $('inpThresholdPadPair').value = '10';
@@ -449,11 +458,15 @@ test('新增项：阈值调到 10 mil 时统一明细表合并列出 8 对孔盘
   const st = w.State.checkResult.padPairStats;
   if (st.fail !== 8) throw new Error('应 8 对不满足，实际 ' + st.fail);
   if ($('statPadPairBadCount').textContent !== '8 / 34') throw new Error('统计卡应为 8 / 34，实际 ' + $('statPadPairBadCount').textContent);
-  const rows = d.querySelectorAll('#resTableBody tr.pad-pair-row');
-  if (rows.length !== 8) throw new Error('视图二应合并显示 8 条孔盘对超标记录，实际 ' + rows.length);
-  const first = rows[0].textContent;
-  if (first.indexOf('GND') < 0 || first.indexOf('孔到孔') < 0) throw new Error('合并行应标识 GND 过孔与孔到孔判定类型');
-  if (rows[0].querySelectorAll('td').length !== 9) throw new Error('统一明细表应为 9 列');
+  $('btnViewNetGroup').click();
+  $('btnFilterBad').click();
+  const badObjects = w.DfmObjectViews.viaObjects(w.State.checkResult).filter(item => item.defects.length);
+  const rows = d.querySelectorAll('#netGroupTableBody > tr.dfm-object-row');
+  if (rows.length !== badObjects.length) throw new Error('应按涉及超标孔对的孔对象展示，实际 ' + rows.length);
+  if (badObjects.reduce((sum, item) => sum + item.defects.length, 0) !== 16) throw new Error('8 对孔盘应归入两个端点，共 16 项对象明细');
+  if (!rows[0].textContent.includes('项不满足') || rows[0].querySelectorAll('td').length !== 9) {
+    throw new Error('孔对象汇总行内容或列数不正确');
+  }
 });
 
 test('新增项：阈值填 0 时不检查，统计卡显示未启用', () => {
@@ -462,7 +475,9 @@ test('新增项：阈值填 0 时不检查，统计卡显示未启用', () => {
   if (w.State.checkResult.padPairStats.enabled) throw new Error('填 0 应关闭');
   if ($('statPadPairBadCount').textContent !== '未启用') throw new Error('统计卡应显示未启用，实际 ' + $('statPadPairBadCount').textContent);
   if ($('padPairCard')) throw new Error('不应再保留独立孔盘对明细卡');
-  if (d.querySelectorAll('#resTableBody tr.pad-pair-row').length) throw new Error('关闭孔盘检查后明细表不应有孔到孔行');
+  $('btnViewNetGroup').click();
+  if (d.querySelectorAll('#netGroupTableBody > tr.dfm-object-row').length) throw new Error('关闭孔盘检查后不应有孔对象行');
+  if (!$('netGroupTableBody').textContent.includes('孔到孔规则未启用')) throw new Error('关闭规则后应显示未启用提示');
   $('inpThresholdPadPair').value = '6.0';
   w.eval('runCheck(true)');
 });

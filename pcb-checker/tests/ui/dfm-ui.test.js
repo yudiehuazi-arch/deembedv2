@@ -42,11 +42,14 @@ test('三栏 EDA 壳层完整、悬浮 Tips 正常、静态标题/标签无括�
   w.EdaTooltip.hide();
 });
 
-test('视图一和视图二共用任意关键词全文搜索栏', () => {
+test('孔到孔和孔到线共用对象与全部明细搜索栏', () => {
   const search = $('inpSearch');
-  if (!search || !search.placeholder.includes('任意关键词')) throw new Error('结果搜索栏未提示任意关键词搜索');
-  if (!search.dataset.tip.includes('全部字段') || !search.dataset.tip.includes('不区分大小写')) {
-    throw new Error('结果搜索栏未说明两种视图的全文匹配范围');
+  if (!search || !search.placeholder.includes('孔') || !search.placeholder.includes('走线') || !search.placeholder.includes('网络')) {
+    throw new Error('结果搜索栏未提示对象搜索范围');
+  }
+  if (!search.dataset.tip.includes('孔到孔') || !search.dataset.tip.includes('孔到线') ||
+      !search.dataset.tip.includes('全部明细') || !search.dataset.tip.includes('不区分大小写')) {
+    throw new Error('结果搜索栏未说明两种对象视图的全文匹配范围');
   }
 });
 
@@ -118,20 +121,29 @@ test('独立修改信号孔与 GND 孔阈值并验证筛选、一钻更新、标
   $('inpThresholdSignal').value = '6.0';
   $('btnRunCheck').click();
 
-  const firstCk = d.querySelector('#resTableBody .ck-rev');
+  $('btnViewPairList').click();
+  const firstCk = d.querySelector('#resTableBody .ck-object-review');
   if (firstCk) {
     firstCk.click();
-    if (!d.querySelector('#resTableBody tr').classList.contains('reviewed')) throw new Error('复核勾选后未置灰');
+    $('btnFilterBad').click();
+    if (![...d.querySelectorAll('#resTableBody .ck-object-review')].some(ck => ck.checked)) {
+      throw new Error('走线对象复核状态未保留');
+    }
   }
 });
 
-test('出线层×网络聚合视图展开、XSS 防护与不可解析层名保守告警', () => {
+test('孔与走线对象视图展开、XSS 防护与不可解析层名保守告警', () => {
   $('btnViewNetGroup').click();
-  const toggleBtn = d.querySelector('.btn-toggle-net-defects');
-  if (!toggleBtn) throw new Error('缺少展开明细按钮');
+  $('btnFilterAll').click();
+  const toggleBtn = d.querySelector('#netGroupTableBody .btn-toggle-object');
+  if (!toggleBtn) throw new Error('孔对象缺少展开明细按钮');
   toggleBtn.click();
-  if (!d.querySelector('.net-defects-table')) throw new Error('子表未展开');
+  if (!d.querySelector('#netGroupTableBody > tr.dfm-object-detail')) throw new Error('孔对象逐项明细未展开');
   $('btnViewPairList').click();
+  const traceToggle = d.querySelector('#resTableBody .btn-toggle-object');
+  if (!traceToggle) throw new Error('走线对象缺少展开明细按钮');
+  traceToggle.click();
+  if (!d.querySelector('#resTableBody > tr.dfm-object-detail')) throw new Error('走线对象逐项明细未展开');
 
   const evil = '<img src=x onerror="window.__pwn=1">';
   const txt = `Total 2 Items\n\nItem 1 < Via >\n  Origin-xy: [100, 100]\n  Net: ${evil}\n  Padstack Name: P\n  Padstack Defined from <L2> to <L5>\n  Circle Drill: 3.94\n~~~~~~~~~~~~\nItem 2 < Trace >\n  Subset: SIGA\n  Net: SIG${evil}\n  Type: Seg\n  Seg Length: 100\n  Seg: xy [100, 103] xy [200, 103] Width (6.0)\n`;

@@ -547,6 +547,9 @@ test('孔盘到孔盘：97 项样本阈值 6 mil 时 22 对全部满足', () => 
   if (!r.padPairStats.enabled) throw new Error('没启用');
   if (r.padPairStats.total !== 22) throw new Error('应核对 22 对，实际 ' + r.padPairStats.total);
   if (r.padPairStats.fail !== 0) throw new Error('不应有超标，实际 ' + r.padPairStats.fail);
+  if (r.padPairs.length !== 22 || r.padPairs.some(p => p.status !== '满足')) {
+    throw new Error('padPairs 应保留全部 22 对满足记录，实际 ' + r.padPairs.length);
+  }
   if (Math.abs(r.padPairStats.minDist - 7.7558) > 0.001) throw new Error('最小间距应为 7.756，实际 ' + r.padPairStats.minDist);
 });
 
@@ -555,6 +558,12 @@ test('孔盘到孔盘：阈值调到 10 mil 时 8 对不满足，且按间距从
   const res = DfmCheck.parseDfmItems(txt, { gndPadDiameter: 7.906, signalPadDiameter: 12.0, gndFirstDrill: 6.0, signalFirstDrill: 6.0 });
   const r = DfmCheck.runDfmCheck(res.vias, res.traces, { minClearanceGnd: 4.01575, minClearanceSignal: 5.04725, minClearancePadPair: 10, gndPadDiameter: 7.906, signalPadDiameter: 12.0 });
   if (r.padPairStats.fail !== 8) throw new Error('应 8 对不满足，实际 ' + r.padPairStats.fail);
+  if (r.padPairs.length !== r.padPairStats.total || r.padPairs.length !== 34) {
+    throw new Error('padPairs 应保留全部满足和不满足孔对，实际 ' + r.padPairs.length);
+  }
+  if (r.padPairs.filter(p => p.status === '不满足').length !== 8 || r.padPairs.filter(p => p.status === '满足').length !== 26) {
+    throw new Error('padPairs 状态分布不正确');
+  }
   if (r.padPairDefects.length !== 8) throw new Error('明细条数不对：' + r.padPairDefects.length);
   for (let i = 1; i < r.padPairDefects.length; i++) {
     if (r.padPairDefects[i].padAirgap < r.padPairDefects[i - 1].padAirgap - 1e-9) throw new Error('没有按间距排序');

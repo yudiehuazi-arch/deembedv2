@@ -101,8 +101,9 @@ Item 2                < Trace >
 
   test('结果、规律分析、视口测量与搜索文本统一显示 µm', () => {
     w.State.activeFilter = 'bad';
+    $('btnViewPairList').click();
     w.renderResults();
-    assert.match($('resTableBody').textContent, /50\.80 µm/);
+    assert.match($('resTableBody').textContent, /50\.800 µm/);
     assert.doesNotMatch($('resTableBody').textContent, /\bmil\b/);
     d.querySelector('nav#tabs button[data-tab="analysis"]').click();
     assert.match($('patConclusion').textContent, /µm/);

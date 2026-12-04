@@ -450,7 +450,7 @@ var PG = (typeof module === "object" && module.exports) ? require("../../geometr
   } }
   });
     });
-    const padPairDefects = [];
+    const padPairs = [], padPairDefects = [];
     let padPairTotal = 0, padPairFail = 0, padPairMin = Infinity;
     const maxPadPairThresh = layerRules.reduce((m, r) => Math.max(m, r.padPair || 0), minClearancePadPair);
     if (maxPadPairThresh > 0 && vias.length > 1) {
@@ -500,24 +500,25 @@ var PG = (typeof module === "object" && module.exports) ? require("../../geometr
               if (gap < padPairMin) padPairMin = gap;
               if (padRule) padRule.padPairChecked++;
               const isFail = gap < padThreshold - 1e-4;
-              if (!isFail) continue;
-              padPairFail++;
-              if (padRule) padRule.padPairFail++;
-              const gndVia = v1.isGnd ? v1 : v2;
-              const sigVia = v1.isGnd ? v2 : v1;
-              padPairDefects.push({
+              const gndVia = v1.isGnd ? v1 : v2, sigVia = v1.isGnd ? v2 : v1;
+              const pairObj = {
                 type: 'via_pad_to_via_pad', gndVia: gndVia, sigVia: sigVia, v1: v1, v2: v2,
                 centerDist: m.centerDist, padAirgap: gap, evalDist: gap,
                 gndPadDiameter: gndVia.padDiameter || (gndVia.padRadius || defaultGndPadDiam / 2) * 2,
                 sigPadDiameter: sigVia.padDiameter || (sigVia.padRadius || defaultSignalPadDiam / 2) * 2,
-                spanGnd: gndVia.spanShort || gndVia.viaTypeLabel || '',
-                spanSig: sigVia.spanShort || sigVia.viaTypeLabel || '',
+                spanGnd: gndVia.spanShort || gndVia.viaTypeLabel || '', spanSig: sigVia.spanShort || sigVia.viaTypeLabel || '',
                 threshold: padThreshold, diff: gap - padThreshold,
                 ruleName: padRule ? padRule.name : '默认', ruleLayers: padRule ? padRule.raw : '全部层',
-                status: '不满足', targetType: 'GND孔盘到信号孔盘'
-              }); }
+                status: isFail ? '不满足' : '满足', targetType: 'GND孔盘到信号孔盘'
+              };
+              padPairs.push(pairObj);
+              if (!isFail) continue;
+              padPairFail++;
+              if (padRule) padRule.padPairFail++;
+              padPairDefects.push(pairObj); }
   } }
   });
+      padPairs.sort((a, b) => a.padAirgap - b.padAirgap);
       padPairDefects.sort((a, b) => a.padAirgap - b.padAirgap);
     }
     defectPairs.sort((a, b) => a.evalDist - b.evalDist);
@@ -538,7 +539,7 @@ var PG = (typeof module === "object" && module.exports) ? require("../../geometr
       padPairStats: {
         enabled: maxPadPairThresh > 0, total: padPairTotal, fail: padPairFail,
         pass: padPairTotal - padPairFail, minDist: padPairMin === Infinity ? 0 : padPairMin, threshold: minClearancePadPair
-      }, padPairDefects: padPairDefects,
+      }, padPairs: padPairs, padPairDefects: padPairDefects,
       layerRules: layerRules.map(r => ({ name: r.name, layers: r.raw, gnd: r.gnd, sig: r.sig, padPair: r.padPair })),
       layerRuleStats: layerRules.map(r => ({
         name: r.name, layers: r.raw,
