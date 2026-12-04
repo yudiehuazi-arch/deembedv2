@@ -37,7 +37,7 @@
   }
 
   function padRowHtml(g) {
-    var desc = g.gndStack + ' ' + Units.text(g.gndDia, 2) + ' × ' + g.sigStack + ' ' + Units.text(g.sigDia, 2);
+    var desc = (g.relation ? g.relation + ' · ' : '') + g.gndStack + ' ' + Units.text(g.gndDia, 2) + ' × ' + g.sigStack + ' ' + Units.text(g.sigDia, 2);
     return '<tr><td>' + escHtml(desc) + '</td><td>≥ ' + Units.text(g.threshold, 2) + '</td><td>' + Units.text(g.measured, 2) + '</td><td>' +
       Units.text(g.maxDeficit, 2) + '</td><td><b>' + g.count.toLocaleString() + '</b></td><td>' + ids(g.pairs) + '</td></tr>';
   }

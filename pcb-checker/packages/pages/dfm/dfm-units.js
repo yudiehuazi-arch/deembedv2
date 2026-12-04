@@ -13,7 +13,8 @@
     '#inpGndPadDiam', '#inpSignalPadDiam', '#inpGndFirstDrill', '#inpSignalFirstDrill',
     '#inpGndPadW', '#inpGndPadH', '#inpSigPadW', '#inpSigPadH', '#inpPadCorner',
     '#inpBulkPadDiameter', '#inpBulkFirstDrill', '#inpThresholdGnd', '#inpThresholdSignal',
-    '#inpThresholdPadPair', '.lrGnd', '.lrSig', '.lrPad', '.ps-pad-diameter', '.ps-first-drill'
+    '#inpThresholdPadPair', '#inpThresholdViaCenterSameNet', '#inpThresholdViaCenterDiffNet',
+    '.lrGnd', '.lrSig', '.lrPad', '.ps-pad-diameter', '.ps-first-drill'
   ].join(',');
 
   function selector() { return document.getElementById('dfmDataUnit'); }
@@ -120,7 +121,6 @@
     if (root.HistoryManager) root.HistoryManager.renderAll();
     if (root.State && root.State.rawText && root.loadTextData) {
       root.loadTextData(root.State.rawText, root.State.sourceName || '已导入数据');
-      if (root.runCheck) root.runCheck(true);
     } else {
       var status = document.getElementById('fileStatus');
       if (status) status.textContent = '已选择数据单位 ' + label() + '，请导入坐标数据。';

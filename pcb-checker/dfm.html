@@ -103,6 +103,7 @@
               <option value="center_to_center">过孔中心到走线中心</option>
             </select>
           </div>
+          <div class="form-item"><label for="inpThresholdViaCenterSameNet" data-tip="核对网络名相同且跨层范围重叠的任意孔对中心距，填 0 关闭">同网络孔的中心距大于等于 <span class="dfm-unit-label">mil</span></label><input type="number" id="inpThresholdViaCenterSameNet" value="0" step="0.00001" min="0"></div><div class="form-item"><label for="inpThresholdViaCenterDiffNet" data-tip="核对网络名不同且跨层范围重叠的任意孔对中心距，填 0 关闭">不同网络孔的中心距大于等于 <span class="dfm-unit-label">mil</span></label><input type="number" id="inpThresholdViaCenterDiffNet" value="0" step="0.00001" min="0"></div>
 
           <div class="dfm-default-sizes" hidden aria-hidden="true">
             <input type="number" id="inpGndPadDiam" value="7.906" step="0.001" min="0.1" tabindex="-1">
@@ -340,10 +341,7 @@
           <div class="num" id="statMinDist">0.00</div>
           <div class="lbl">最小实测间距 <span class="dfm-unit-label">mil</span></div>
         </div>
-        <div class="stat-box">
-          <div class="num" id="statPadPairBadCount">未启用</div>
-          <div class="lbl">GND 孔盘 ↔ 信号孔盘</div>
-        </div>
+        <div class="stat-box"><div class="num" id="statPadPairBadCount">未启用</div><div class="lbl">GND 孔盘 ↔ 信号孔盘</div></div><div class="stat-box"><div class="num" id="statSameNetCenterBadCount">未启用</div><div class="lbl">同网络孔中心距</div></div><div class="stat-box"><div class="num" id="statDiffNetCenterBadCount">未启用</div><div class="lbl">不同网络孔中心距</div></div>
       </div>
 
       <div class="card">
@@ -556,7 +554,7 @@
         <h3>1. 判定口径与分层规则</h3>
         <ul class="hint" style="margin-left:20px">
           <li><b>线到 GND 孔与信号孔独立阈值</b>：分别核对走线边缘到 GND 焊盘与信号焊盘的物理边缘净距。</li>
-          <li><b>GND 孔盘到信号孔盘最小间距</b>：核对异网 GND 过孔与信号过孔焊盘边缘空气间隙 Pad to Pad Airgap，仅当两孔跨层范围存在重叠时纳入计算，阈值填 0 关闭。</li>
+          <li><b>GND 孔盘到信号孔盘最小间距</b>：核对异网 GND 过孔与信号过孔焊盘边缘空气间隙 Pad to Pad Airgap，仅当两孔跨层范围存在重叠时纳入计算，阈值填 0 关闭。</li><li><b>同网络孔与不同网络孔中心距</b>：按网络名相同或不同分别应用独立的最小中心距规则，只有跨层范围重叠的孔对参与判定；任一阈值填 0 可单独关闭该规则。</li>
           <li><b>分层规则按层覆盖</b>：适用层支持 <code>Top、Bot</code>、<code>内层</code>、<code>L2-L5</code> 表达式；走线按自身层号自上而下取首条命中规则，孔盘对取重叠层最严阈值，未命中层回退默认行。</li>
         </ul>
 
@@ -615,7 +613,7 @@
 <script src="packages/geometry/pad-primitives.js?v=95"></script>
 <script src="packages/geometry/pad-region.js?v=95"></script>
 <script src="packages/engines/dfm/dfm-layers.js?v=95"></script>
-<script src="packages/engines/dfm/dfm-parser.js?v=95"></script>
+<script src="packages/engines/dfm/dfm-parser.js?v=95"></script><script src="packages/engines/dfm/dfm-via-pairs.js?v=95"></script>
 <script src="packages/engines/dfm/dfm-engine.js?v=95"></script>
 <script src="packages/engines/dfm/dfm-pattern.js?v=95"></script>
 <script src="packages/pages/dfm/dfm-units.js?v=95"></script><script src="packages/pages/dfm/dfm-config.js?v=95"></script>

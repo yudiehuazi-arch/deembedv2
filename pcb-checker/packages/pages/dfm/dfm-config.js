@@ -58,6 +58,19 @@
     }
   };
 
+  function invalidateCheckResult(message) {
+    State.checkResult = null; State.reviewedKeys = {}; State.expandedNetKeys = {};
+    State.activeLocatedPair = null; State.activeLocatedViaPair = null;
+    if ($('runHint')) $('runHint').textContent = message || '参数已变化，请手动点击“运行空间几何间距检查”。';
+    if (root.renderResults) root.renderResults(); if (root.renderCanvas) root.renderCanvas();
+    try { if (root.renderPatternAnalysis) root.renderPatternAnalysis(); } catch (e) {}
+  }
+
+  function refreshLoadedGeometry(message, preservePadstackTable) {
+    if (State.rawText) loadTextData(State.rawText, State.sourceName || '已导入数据', preservePadstackTable);
+    else invalidateCheckResult(message);
+  }
+
   var HistoryManager = {
     keys: {
       thresh_gnd: 'dfm_hist_thresh_gnd',
@@ -121,7 +134,7 @@
           if (inp) {
             inp.value = v;
             HistoryManager.renderBar(m);
-            if (State.vias.length && State.traces.length) runCheck();
+            invalidateCheckResult();
           }
         });
       });
@@ -152,7 +165,7 @@
       .forEach(function (id, index) { Units.setInputMil(id, values[index]); });
     if ($('selMode')) $('selMode').value = 'pad_to_trace';
     HistoryManager.renderAll();
-    if (State.vias.length && State.traces.length) runCheck();
+    refreshLoadedGeometry('预设已更新，请导入数据后手动运行检查。');
   }
 
 
@@ -212,7 +225,8 @@
     if (root.fitCanvasView) root.fitCanvasView();
   }
 
-  function loadTextData(text, sourceName) {
+  function loadTextData(text, sourceName, preservePadstackTable) {
+    State.checkResult = null;
     State.rawText = text;
     State.sourceName = sourceName || '已导入数据';
     var gndPadDiam = Units.inputMil('inpGndPadDiam', 7.906) || 7.906;
@@ -230,7 +244,7 @@
     }, readPadShapes()));
     State.vias = parsed.vias;
     State.traces = parsed.traces;
-    if (root.renderPadstackRuleTable) root.renderPadstackRuleTable();
+    if (!preservePadstackTable && root.renderPadstackRuleTable) root.renderPadstackRuleTable();
 
     var layerSet = new Set();
     State.traces.forEach(function (t) { layerSet.add(t.subset); });
@@ -268,6 +282,7 @@
     }
 
     computeBoundingBox();
+    invalidateCheckResult('数据已加载，请手动点击“运行空间几何间距检查”。');
   }
 
   function runCheck(sync) {
@@ -293,6 +308,8 @@
       var gndFirstDrill = Units.inputMil('inpGndFirstDrill', 5.54) || 5.54;
       var sigFirstDrill = Units.inputMil('inpSignalFirstDrill', 5.54) || 5.54;
       var threshPadPair = Units.inputMil('inpThresholdPadPair', 0);
+      var centerSameNet = Units.inputMil('inpThresholdViaCenterSameNet', 0);
+      var centerDiffNet = Units.inputMil('inpThresholdViaCenterDiffNet', 0);
       var diffNetOnly = $('selNetFilter').value === 'diff_only';
       var layerFilter = $('selLayerFilter') ? $('selLayerFilter').value : '';
 
@@ -333,6 +350,8 @@
         gndFirstDrill: gndFirstDrill,
         signalFirstDrill: sigFirstDrill,
         minClearancePadPair: isNaN(threshPadPair) ? 0 : threshPadPair,
+        minCenterDistanceSameNet: isNaN(centerSameNet) ? 0 : centerSameNet,
+        minCenterDistanceDiffNet: isNaN(centerDiffNet) ? 0 : centerDiffNet,
         layerRules: LayerRules.read().map(function (r) {
           return {
             layers: r.layers,
@@ -362,9 +381,12 @@
       var ppNote = pp.enabled
         ? (' GND孔盘↔信号孔盘另查 ' + pp.total.toLocaleString() + ' 对，超标 ' + pp.fail + ' 对，阈值 ' + Units.text(pp.threshold, 3) + '。')
         : ' 孔盘到孔盘阈值填 0 未启用。';
+      var cs = result.sameNetCenterStats, cd = result.diffNetCenterStats;
+      var centerNote = (cs.enabled ? (' 同网络孔中心距核对 ' + cs.total + ' 对/不满足 ' + cs.fail + ' 对，阈值 ' + Units.text(cs.threshold, 3) + '。') : ' 同网络孔中心距未启用。') +
+        (cd.enabled ? (' 不同网络孔中心距核对 ' + cd.total + ' 对/不满足 ' + cd.fail + ' 对，阈值 ' + Units.text(cd.threshold, 3) + '。') : ' 不同网络孔中心距未启用。');
       if ($('runHint')) {
         $('runHint').textContent = '检查完成 ' + duration + ' ms：共核对 ' + result.totalChecked.toLocaleString() + ' 处对偶' + skipNote +
-          '，检出 ' + result.failCount + ' 处超标，' + result.passCount.toLocaleString() + ' 处合格。' + ppNote + lrNote + unknownNote;
+          '，检出 ' + result.failCount + ' 处超标，' + result.passCount.toLocaleString() + ' 处合格。' + ppNote + centerNote + lrNote + unknownNote;
       }
 
       if (btn) {
@@ -387,26 +409,26 @@
   function setGndThreshold(val) {
     if ($('inpThresholdGnd')) $('inpThresholdGnd').value = val;
     HistoryManager.renderBar('thresh_gnd');
-    if (State.checkResult) runCheck();
+    invalidateCheckResult();
   }
 
   function setSignalThreshold(val) {
     if ($('inpThresholdSignal')) $('inpThresholdSignal').value = val;
     HistoryManager.renderBar('thresh_sig');
-    if (State.checkResult) runCheck();
+    invalidateCheckResult();
   }
 
   function setThreshold(val) {
     if ($('inpThresholdGnd')) $('inpThresholdGnd').value = val;
     if ($('inpThresholdSignal')) $('inpThresholdSignal').value = val;
     HistoryManager.renderAll();
-    if (State.checkResult) runCheck();
+    invalidateCheckResult();
   }
 
   function bindConfigEvents() {
-    ['inpThresholdGnd', 'inpThresholdSignal', 'inpThresholdPadPair', 'inpGndPadDiam', 'inpSignalPadDiam', 'inpGndFirstDrill', 'inpSignalFirstDrill'].forEach(function (id) {
+    ['selMode', 'selNetFilter', 'selPadShape', 'inpPadRot', 'inpPadCorner', 'inpGndPadW', 'inpGndPadH', 'inpSigPadW', 'inpSigPadH', 'inpThresholdGnd', 'inpThresholdSignal', 'inpThresholdPadPair', 'inpThresholdViaCenterSameNet', 'inpThresholdViaCenterDiffNet', 'inpGndPadDiam', 'inpSignalPadDiam', 'inpGndFirstDrill', 'inpSignalFirstDrill'].forEach(function (id) {
       var el = $(id);
-      if (el) el.addEventListener('input', function () { HistoryManager.renderAll(); });
+      if (el) el.addEventListener('input', function () { HistoryManager.renderAll(); invalidateCheckResult(); });
     });
 
     var savedRules = LayerRules.load();
@@ -421,6 +443,7 @@
         }
         LayerRules.syncHint();
         LayerRules.save();
+        invalidateCheckResult();
       });
       lrBody.addEventListener('click', function (e) {
         if (!e.target.classList.contains('lrDel')) return;
@@ -430,7 +453,7 @@
         if (idx >= 0) list.splice(idx, 1);
         LayerRules.render(list);
         LayerRules.save();
-        if (State.checkResult) runCheck(true);
+        invalidateCheckResult();
       });
     }
     if ($('btnAddLayerRule')) $('btnAddLayerRule').addEventListener('click', function () { LayerRules.add(); });
@@ -438,7 +461,7 @@
       $('btnLayerRuleTemplate').addEventListener('click', function () {
         LayerRules.render(LayerRules.defaults());
         LayerRules.save();
-        if (State.checkResult) runCheck(true);
+        invalidateCheckResult();
       });
     }
 
@@ -484,7 +507,6 @@
         })
         .then(function (txt) {
           loadTextData(txt, 'via_trace_airgap_sample.txt');
-          runCheck();
         })
         .catch(function (err) {
           if (!silent) alert('加载示例文件失败：' + err.message);
@@ -533,7 +555,6 @@
       var reader = new FileReader();
       reader.onload = function (ev) {
         loadTextData(ev.target.result, file.name);
-        runCheck();
       };
       reader.readAsText(file);
     }
@@ -558,6 +579,8 @@
   root.HistoryManager = HistoryManager;
   root.applyPresetScheme = applyPresetScheme;
   root.loadTextData = loadTextData;
+  root.invalidateDfmCheck = invalidateCheckResult;
+  root.refreshDfmLoadedGeometry = refreshLoadedGeometry;
   root.runCheck = runCheck;
   root.setGndThreshold = setGndThreshold;
   root.setSignalThreshold = setSignalThreshold;

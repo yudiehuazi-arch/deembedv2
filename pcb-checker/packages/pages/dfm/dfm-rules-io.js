@@ -10,7 +10,6 @@
   var State = App.State;
   var Units = App.Units;
   var HistoryManager = App.HistoryManager;
-  var runCheck = function (s) { if (root.runCheck) root.runCheck(s); };
 
   var LayerRules = {
     key: 'pcb.dfm.layerRules.v1',
@@ -91,6 +90,7 @@
       list.push(rule || { layers: '', gnd: this.defOf('inpThresholdGnd'), sig: this.defOf('inpThresholdSignal'), pad: this.defOf('inpThresholdPadPair') });
       this.render(list);
       this.save();
+      if (root.invalidateDfmCheck) root.invalidateDfmCheck();
       var inputs = $('layerRuleBody').querySelectorAll('tr[data-row] .lrLayers');
       if (inputs.length) inputs[inputs.length - 1].focus();
     },
@@ -127,7 +127,7 @@
   var DfmRuleConfig = {
     kind: 'pcb-dfm-rule-config',
     version: 1,
-    fieldIds: ['dfmDataUnit', 'selMode', 'inpGndPadDiam', 'inpSignalPadDiam', 'inpGndFirstDrill', 'inpSignalFirstDrill', 'selNetFilter', 'selPadShape', 'inpGndPadW', 'inpGndPadH', 'inpSigPadW', 'inpSigPadH', 'inpPadCorner', 'inpPadRot', 'inpThresholdGnd', 'inpThresholdSignal', 'inpThresholdPadPair'],
+    fieldIds: ['dfmDataUnit', 'selMode', 'inpThresholdViaCenterSameNet', 'inpThresholdViaCenterDiffNet', 'inpGndPadDiam', 'inpSignalPadDiam', 'inpGndFirstDrill', 'inpSignalFirstDrill', 'selNetFilter', 'selPadShape', 'inpGndPadW', 'inpGndPadH', 'inpSigPadW', 'inpSigPadH', 'inpPadCorner', 'inpPadRot', 'inpThresholdGnd', 'inpThresholdSignal', 'inpThresholdPadPair'],
     snapshot: function () {
       var fields = {};
       this.fieldIds.forEach(function (id) { var el = $(id); if (el) fields[id] = el.value; });
@@ -172,7 +172,8 @@
       LayerRules.save();
       if (App.PadstackRules) App.PadstackRules.load(data.padstackRules);
       HistoryManager.renderAll();
-      if (State.checkResult && State.vias.length && State.traces.length) runCheck(true);
+      if (root.refreshDfmLoadedGeometry && State.rawText) root.refreshDfmLoadedGeometry();
+      else if (root.invalidateDfmCheck) root.invalidateDfmCheck('规则已载入，请导入数据后手动运行检查。');
     }
   };
 

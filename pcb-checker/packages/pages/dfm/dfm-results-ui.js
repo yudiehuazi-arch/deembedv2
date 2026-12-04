@@ -10,11 +10,15 @@
   var State = App.State;
   var Units = App.Units;
 
+  function statText(value) {
+    return value && value.enabled ? (value.fail.toLocaleString() + ' / ' + value.total.toLocaleString()) : '未启用';
+  }
+
   function renderPadPairResults() {
-    var r = State.checkResult;
-    var pp = (r && r.padPairStats) || { enabled: false, total: 0, fail: 0 };
-    if ($('statPadPairBadCount')) $('statPadPairBadCount').textContent = pp.enabled
-      ? (pp.fail.toLocaleString() + ' / ' + pp.total.toLocaleString()) : '未启用';
+    var r = State.checkResult || {};
+    if ($('statPadPairBadCount')) $('statPadPairBadCount').textContent = statText(r.padPairStats);
+    if ($('statSameNetCenterBadCount')) $('statSameNetCenterBadCount').textContent = statText(r.sameNetCenterStats);
+    if ($('statDiffNetCenterBadCount')) $('statDiffNetCenterBadCount').textContent = statText(r.diffNetCenterStats);
   }
 
   function renderNetGroupView() {
@@ -43,7 +47,7 @@
       if ($('resTableBody')) $('resTableBody').innerHTML = '<tr><td colspan="9" class="empty-cell">暂无孔到线检查结果</td></tr>';
       if ($('pageInfo')) $('pageInfo').textContent = '显示 0 / 0 条对象记录';
       if ($('pageCurrent')) $('pageCurrent').textContent = '第 1 / 1 页';
-      if ($('statPadPairBadCount')) $('statPadPairBadCount').textContent = '未启用';
+      renderPadPairResults();
       return;
     }
     $('statBadCount').textContent = r.failCount.toLocaleString();
@@ -59,7 +63,8 @@
   function exportDfmCsv() {
     var result = State.checkResult;
     var linePairs = (result && result.pairs) || [];
-    var padDefects = (result && result.padPairDefects) || [];
+    var padDefects = result && (Array.isArray(result.padPairDefects) || Array.isArray(result.viaCenterDefects))
+      ? (result.padPairDefects || []).concat(result.viaCenterDefects || []) : ((result && result.viaPairDefects) || []);
     if (!linePairs.length && !padDefects.length) { alert('暂无检查数据'); return; }
     var unit = Units.label();
     var headers = ['序号,状态,判定类型,过孔编号,过孔网络,过孔跨层类型,过孔连接起止层,过孔X(' + unit + '),过孔Y(' + unit + '),走线编号,走线层,走线网络,走线线宽(' + unit + '),走线最近点X(' + unit + '),走线最近点Y(' + unit + '),实测间距(' + unit + '),规则要求(' + unit + '),偏差(' + unit + '),一钻孔径(' + unit + '),焊盘直径(' + unit + ')'];
@@ -73,17 +78,18 @@
         Units.number(p.via.padDiameter || p.via.padRadius * 2, 4)
       ].join(',');
     });
-    var ppStats = result.padPairStats || { enabled: false };
-    if (ppStats.enabled && padDefects.length) {
+    var viaStats = result.viaPairStats || result.padPairStats || { enabled: false };
+    if (viaStats.enabled && padDefects.length) {
       rows.push('');
-      rows.push('"GND 孔盘到信号孔盘间距（阈值 ' + Units.text(ppStats.threshold, 4) + '，共 ' + padDefects.length + ' 对不满足）"');
-      rows.push('序号,GND孔号,GND网络,GND跨层,信号孔号,信号网络,信号跨层,中心距(' + unit + '),孔盘间距实测(' + unit + '),规则阈值(' + unit + '),亏欠(' + unit + '),GND焊盘直径(' + unit + '),信号焊盘直径(' + unit + ')');
-      padDefects.forEach(function (d, i) {
+      rows.push('"孔到孔间距不满足（共 ' + padDefects.length + ' 对规则记录）"');
+      rows.push('序号,规则类型,孔A编号,孔A网络,孔A跨层,孔B编号,孔B网络,孔B跨层,中心距(' + unit + '),实测间距(' + unit + '),规则阈值(' + unit + '),偏差(' + unit + '),孔A焊盘直径(' + unit + '),孔B焊盘直径(' + unit + ')');
+      padDefects.forEach(function (item, i) {
+        var vias = root.DfmCheck.viaPairVias(item), a = vias[0], b = vias[1];
         rows.push([
-          i + 1, d.gndVia.id, '"' + d.gndVia.net + '"', '"' + (d.spanGnd || d.gndVia.viaTypeLabel || '通孔') + '"',
-          d.sigVia.id, '"' + d.sigVia.net + '"', '"' + (d.spanSig || d.sigVia.viaTypeLabel || '通孔') + '"',
-          Units.number(d.centerDist, 4), Units.number(d.padAirgap, 4), Units.number(d.threshold, 4), Units.number(d.diff, 4),
-          Units.number(d.gndPadDiameter, 4), Units.number(d.sigPadDiameter, 4)
+          i + 1, '"' + (item.targetType || '孔到孔') + '"', a.id, '"' + a.net + '"', '"' + (a.spanShort || a.viaTypeLabel || '通孔') + '"',
+          b.id, '"' + b.net + '"', '"' + (b.spanShort || b.viaTypeLabel || '通孔') + '"', Units.number(item.centerDist, 4),
+          Units.number(item.evalDist, 4), Units.number(item.threshold, 4), Units.number(item.diff, 4),
+          Units.number(a.padDiameter || a.padRadius * 2, 4), Units.number(b.padDiameter || b.padRadius * 2, 4)
         ].join(','));
       });
     }

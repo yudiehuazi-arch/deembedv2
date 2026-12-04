@@ -63,7 +63,7 @@ const FAMILIES = {
   dfm: {
     // dfm-engine 浏览器模式从全局 PadGeom 取几何内核，几何包必须先加载（与 dfm.html 顺序一致）
     files: ['geometry/pad-primitives.js', 'geometry/pad-region.js',
-      'engines/dfm/dfm-layers.js', 'engines/dfm/dfm-parser.js', 'engines/dfm/dfm-engine.js', 'engines/dfm/dfm-pattern.js'],
+      'engines/dfm/dfm-layers.js', 'engines/dfm/dfm-parser.js', 'engines/dfm/dfm-via-pairs.js', 'engines/dfm/dfm-engine.js', 'engines/dfm/dfm-pattern.js'],
     globals: { DfmCheck: ['parseDfmItems', 'runDfmCheck', 'buildDfmPatternAnalysis', 'parseLayerSpec'] },
     nodeEntry: 'engines/dfm',
     unionGlobal: 'DfmCheck'

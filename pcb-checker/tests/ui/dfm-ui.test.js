@@ -210,11 +210,37 @@ test('GND 孔盘到信号孔盘间距、分层规则覆盖与规则 JSON 快照�
   w.DfmRuleConfig.loadFromObject({
     kind: 'pcb-dfm-rule-config',
     version: 1,
-    fields: { selMode: 'pad_to_trace', inpGndPadDiam: '7.906', selPadShape: 'circle', inpThresholdPadPair: '6.25' },
+    fields: { selMode: 'pad_to_trace', inpGndPadDiam: '7.906', selPadShape: 'circle', inpThresholdPadPair: '6.25', inpThresholdViaCenterSameNet: '9.5', inpThresholdViaCenterDiffNet: '11.5' },
     layerRules: [{ layers: 'Top、Bot', gnd: 4.5, sig: 5.5, pad: 6.5 }]
   });
-  if ($('inpThresholdPadPair').value !== '6.25' || $('layerRuleBody').querySelectorAll('tr[data-row]').length !== 1) {
+  if ($('inpThresholdPadPair').value !== '6.25' || $('inpThresholdViaCenterSameNet').value !== '9.5' ||
+      $('inpThresholdViaCenterDiffNet').value !== '11.5' || $('layerRuleBody').querySelectorAll('tr[data-row]').length !== 1) {
     throw new Error('JSON 规则快照恢复失败');
+  }
+});
+
+test('同网络孔与不同网络孔中心距规则进入孔到孔结果、统计卡和运行提示', () => {
+  const via = (id, x, net) => `Item ${id} < Via >\n  Origin-xy: [${x}, 0]\n  Net: ${net}\n  Padstack Name: P${id}\n  Circle Drill: 4\n`;
+  const txt = `Total 3 Items\n\n${via(1, 0, 'BUS')}\n~~~~~~~~~~~~\n${via(2, 8, 'BUS')}\n~~~~~~~~~~~~\n${via(3, 20, 'OTHER')}`;
+  $('inpThresholdPadPair').value = '0';
+  $('inpThresholdViaCenterSameNet').value = '10';
+  $('inpThresholdViaCenterDiffNet').value = '15';
+  w.loadTextData(txt, 'center-distance.txt');
+  if (w.State.checkResult !== null) throw new Error('导入中心距样本后不应自动检查');
+  w.runCheck(true);
+  const r = w.State.checkResult;
+  if (r.sameNetCenterStats.fail !== 1 || r.diffNetCenterStats.fail !== 1) throw new Error('中心距规则统计不正确');
+  if ($('statSameNetCenterBadCount').textContent !== '1 / 1' || $('statDiffNetCenterBadCount').textContent !== '1 / 2') {
+    throw new Error('中心距统计卡未渲染');
+  }
+  w.showDfmResultView('via_object'); w.State.activeFilter = 'all';
+  const mixed = w.DfmObjectViews.viaObjects(r).find(item => new Set(item.links.map(link => link.pair.targetType)).size === 2);
+  if (!mixed) throw new Error('中心距记录未归入孔对象');
+  w.State.expandedNetKeys['via:' + mixed.key] = true; w.renderResults();
+  const text = $('netGroupTableBody').textContent;
+  if (!text.includes('同网络孔中心距') || !text.includes('不同网络孔中心距')) throw new Error('孔到孔明细缺少中心距规则类型');
+  if (!/同网络孔中心距核对 1 对/.test($('runHint').textContent) || !/不同网络孔中心距核对 2 对/.test($('runHint').textContent)) {
+    throw new Error('运行提示缺少中心距核对汇总');
   }
 });
 

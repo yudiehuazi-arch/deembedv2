@@ -174,6 +174,7 @@ test('历史配置标签渲染与点击快速填充功能', () => {
 });
 
 test('孔到孔与孔到线对象视图切换及明细展开', () => {
+  $('btnRunCheck').click();
   $('btnViewNetGroup').click();
   if (w.State.resViewMode !== 'via_object') throw new Error('孔到孔视图切换失败');
   if ($('netGroupViewContainer').style.display === 'none') throw new Error('孔对象容器未显示');

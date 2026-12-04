@@ -18,7 +18,8 @@
   var COLS = 9;
 
   function lineKey(p) { return p.via.id + '_' + p.trace.id; }
-  function padKey(p) { return 'padpair_' + p.gndVia.id + '_' + p.sigVia.id; }
+  function pairVias(p) { return root.DfmCheck.viaPairVias(p); }
+  function padKey(p) { var v = pairVias(p); return (p.type || 'padpair') + '_' + v[0].id + '_' + v[1].id; }
   function reviewKey(mode, p) { return mode === 'via' ? padKey(p) : lineKey(p); }
   function isBad(p) { return p.status === '不满足'; }
   function deficitOf(p) { return Math.max(0, Number(p.threshold) - Number(p.evalDist)); }
@@ -39,8 +40,12 @@
 
   function viaObjects(result) {
     var map = new Map();
-    (result.padPairs || result.padPairDefects || []).forEach(function (p) {
-      [[p.gndVia, p.sigVia], [p.sigVia, p.gndVia]].forEach(function (side) {
+    var pairs = (Array.isArray(result.padPairs) || Array.isArray(result.viaCenterPairs))
+      ? (result.padPairs || []).concat(result.viaCenterPairs || [])
+      : (result.viaPairs || result.viaPairDefects || result.padPairDefects || []);
+    pairs.forEach(function (p) {
+      var ends = pairVias(p);
+      [[ends[0], ends[1]], [ends[1], ends[0]]].forEach(function (side) {
         var via = side[0], other = side[1];
         if (!via || !other) return;
         var key = String(via.id), item = map.get(key);
@@ -223,7 +228,7 @@
     var rows = links.map(function (link, index) {
       var p = link.pair, bad = isBad(p);
       var peer = '<b>Via ' + escHtml(link.other.id) + '</b><div class="hint">' + escHtml(link.other.net || '') + ' · ' + escHtml(link.other.padstack || '') + '</div>';
-      var note = mode === 'via' ? ('中心距 ' + Units.text(p.centerDist, 3)) : ('Trace ' + escHtml(p.trace.id) + ' · ' + escHtml(p.targetType || '孔到线'));
+      var note = mode === 'via' ? (escHtml(p.targetType || '孔到孔') + ' · 中心距 ' + Units.text(p.centerDist, 3)) : ('Trace ' + escHtml(p.trace.id) + ' · ' + escHtml(p.targetType || '孔到线'));
       return '<tr class="' + (bad ? 'fail-row' : '') + '"><td>' + (index + 1) + '</td><td>' + peer + '</td><td>' + note + '</td>' +
         '<td><b class="tag-badge ' + (bad ? 'bad' : 'ok') + '">' + Units.text(p.evalDist, 3) + '</b></td><td>≥ ' + Units.text(p.threshold, 3) + '</td>' +
         '<td class="' + (bad ? 'bad' : 'ok') + '">' + Units.text(pairDiff(p), 3) + '</td><td>' + (State.reviewedKeys[reviewKey(mode, p)] ? '已复核' : (bad ? '待复核' : '—')) + '</td>' +
@@ -238,7 +243,7 @@
     if (!link) return;
     if (root.rememberDfmResultPosition) root.rememberDfmResultPosition(button);
     var p = link.pair;
-    if (mode === 'via') root.locateViaPairInCanvas(p.gndVia.id, p.sigVia.id);
+    if (mode === 'via') { var vias = pairVias(p); root.locateViaPairInCanvas(vias[0].id, vias[1].id); }
     else root.locateInCanvas(p.via.id, p.trace.id);
   }
 
@@ -291,8 +296,9 @@
     var win = pageWindow(items.length), page = items.slice(win.start, win.start + win.size);
     updatePager(mode, win, page.length, items.length);
     if (!page.length) {
-      var disabled = mode === 'via' && result && result.padPairStats && !result.padPairStats.enabled;
-      body.innerHTML = '<tr><td colspan="' + COLS + '" class="empty-cell">' + (disabled ? '孔到孔规则未启用，请先设置孔盘间距阈值。' : '未找到符合当前筛选条件的对象') + '</td></tr>';
+      var disabled = mode === 'via' && result && result.viaPairStats && !result.viaPairStats.enabled;
+      if (mode === 'via' && result && !result.viaPairStats && result.padPairStats) disabled = !result.padPairStats.enabled;
+      body.innerHTML = '<tr><td colspan="' + COLS + '" class="empty-cell">' + (disabled ? '孔到孔规则未启用，请设置孔盘间距或孔中心距阈值。' : '未找到符合当前筛选条件的对象') + '</td></tr>';
       syncReviewAll([], mode); return;
     }
     body.innerHTML = page.map(function (item, index) { return objectRow(item, mode, win.start + index + 1); }).join('');

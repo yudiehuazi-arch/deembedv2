@@ -613,6 +613,40 @@ test('孔盘到孔盘：同网络对偶在「仅检查异网络」下跳过', ()
   if (keep.padPairStats.total !== 1) throw new Error('包含同网络时应算 1 对');
 });
 
+console.log('== 同网络孔 / 不同网络孔中心距规则 ==');
+
+test('孔中心距：同网络与不同网络使用独立阈值，且不受异网线孔筛选开关影响', () => {
+  const a = mkVia(1, false, 0, 0, 1, 6); a.net = 'BUS';
+  const b = mkVia(2, false, 8, 0, 1, 6); b.net = 'BUS';
+  const c = mkVia(3, false, 20, 0, 1, 6); c.net = 'OTHER';
+  const r = DfmCheck.runDfmCheck([a, b, c], [], {
+    minCenterDistanceSameNet: 10, minCenterDistanceDiffNet: 15, diffNetOnly: true
+  });
+  if (r.sameNetCenterStats.total !== 1 || r.sameNetCenterStats.fail !== 1) throw new Error('同网络中心距统计不对：' + JSON.stringify(r.sameNetCenterStats));
+  if (r.diffNetCenterStats.total !== 2 || r.diffNetCenterStats.fail !== 1) throw new Error('不同网络中心距统计不对：' + JSON.stringify(r.diffNetCenterStats));
+  const same = r.viaCenterDefects.find(p => p.sameNet);
+  const diff = r.viaCenterDefects.find(p => !p.sameNet);
+  if (!same || same.type !== 'via_center_same_net' || same.evalDist !== 8 || same.threshold !== 10) throw new Error('同网络缺陷记录不完整');
+  if (!diff || diff.type !== 'via_center_diff_net' || diff.evalDist !== 12 || diff.threshold !== 15) throw new Error('不同网络缺陷记录不完整');
+  if (r.viaPairs.length !== 3 || r.viaPairDefects.length !== 2) throw new Error('统一孔对结果未合并中心距规则');
+});
+
+test('孔中心距：实测等于阈值判满足，两个规则可分别关闭', () => {
+  const a = mkVia(1, true, 0, 0, 1, 6); a.net = 'A';
+  const b = mkVia(2, false, 12, 0, 1, 6); b.net = 'B';
+  const r = DfmCheck.runDfmCheck([a, b], [], { minCenterDistanceSameNet: 0, minCenterDistanceDiffNet: 12 });
+  if (r.sameNetCenterStats.enabled || !r.diffNetCenterStats.enabled) throw new Error('独立启停状态不对');
+  if (r.diffNetCenterStats.total !== 1 || r.diffNetCenterStats.fail !== 0) throw new Error('中心距等于阈值应满足');
+  if (r.viaCenterPairs[0].status !== '满足' || r.viaCenterPairs[0].diff !== 0) throw new Error('等值明细判定不对');
+});
+
+test('孔中心距：跨层范围不重叠的孔对不参与判定', () => {
+  const a = mkVia(1, true, 0, 0, 1, 2); a.net = 'A';
+  const b = mkVia(2, true, 3, 0, 5, 6); b.net = 'A';
+  const r = DfmCheck.runDfmCheck([a, b], [], { minCenterDistanceSameNet: 10, minCenterDistanceDiffNet: 10 });
+  if (r.sameNetCenterStats.total !== 0 || r.diffNetCenterStats.total !== 0 || r.viaCenterPairs.length) throw new Error('不重叠孔对不应检查');
+});
+
 console.log('== 分层规则（按层覆盖阈值）==');
 
 function mkTrace(id, subset, net, width, x, y1, y2) {

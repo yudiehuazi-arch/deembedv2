@@ -255,23 +255,30 @@ function groupLineDefects(defects) {
   return groups;
 }
 
-/** 孔到孔：按「GND Padstack + 焊盘 + 信号 Padstack + 焊盘 + 阈值 + 孔盘间距」归并。 */
+function DfmViaPairVias(p) {
+  return [p.viaA || p.gndVia || p.v1 || null, p.viaB || p.sigVia || p.v2 || null];
+}
+
+/** 孔到孔：按「规则类型 + 两端 Padstack + 焊盘 + 阈值 + 实测间距」归并。 */
 function groupPadDefects(defects) {
   const groups = new Map();
   defects.forEach(p => {
-    const gnd = p.gndVia, sigVia = p.sigVia;
-    const sig = [gnd.padstack || '未知GND Padstack', round2(p.gndPadDiameter), sigVia.padstack || '未知信号Padstack',
-      round2(p.sigPadDiameter), round2(p.threshold), round2(p.padAirgap)].join('|');
-    let g = groups.get(sig);
+    const ends = DfmViaPairVias(p), a = ends[0], b = ends[1];
+    const measured = Number.isFinite(Number(p.evalDist)) ? Number(p.evalDist) : Number(p.padAirgap) || 0;
+    const aDia = a.padDiameter || (a.padRadius || 0) * 2, bDia = b.padDiameter || (b.padRadius || 0) * 2;
+    const relation = p.targetType || 'GND孔盘到信号孔盘';
+    const signature = [relation, a.padstack || '未知 Padstack', round2(aDia), b.padstack || '未知 Padstack',
+      round2(bDia), round2(p.threshold), round2(measured)].join('|');
+    let g = groups.get(signature);
     if (!g) {
-      g = { gndStack: gnd.padstack || '未知 Padstack', gndDia: p.gndPadDiameter, sigStack: sigVia.padstack || '未知 Padstack',
-        sigDia: p.sigPadDiameter, threshold: Number(p.threshold) || 0, measured: Number(p.padAirgap) || 0,
+      g = { relation: relation, gndStack: a.padstack || '未知 Padstack', gndDia: aDia,
+        sigStack: b.padstack || '未知 Padstack', sigDia: bDia, threshold: Number(p.threshold) || 0, measured: measured,
         count: 0, maxDeficit: 0, pairs: new Set(), layers: new Set() };
-      groups.set(sig, g);
+      groups.set(signature, g);
     }
     g.count++;
-    g.maxDeficit = Math.max(g.maxDeficit, Number(p.threshold) - Number(p.padAirgap));
-    g.pairs.add(gnd.id + ' × ' + sigVia.id);
+    g.maxDeficit = Math.max(g.maxDeficit, Number(p.threshold) - measured);
+    g.pairs.add(a.id + ' × ' + b.id);
     g.layers.add(p.ruleLayers || '全部层');
   });
   return groups;
@@ -286,7 +293,12 @@ const byCountThenDeficit = (a, b) => b.count - a.count || b.maxDeficit - a.maxDe
  */
 function buildDfmDefectPatternAnalysis(result) {
   const lineDefects = (result && Array.isArray(result.defectPairs) ? result.defectPairs : []).filter(p => p && p.via && p.trace);
-  const padDefects = (result && Array.isArray(result.padPairDefects) ? result.padPairDefects : []).filter(p => p && p.gndVia && p.sigVia);
+  const sourcePadDefects = result && (Array.isArray(result.padPairDefects) || Array.isArray(result.viaCenterDefects)
+    ? (result.padPairDefects || []).concat(result.viaCenterDefects || []) : result.viaPairDefects);
+  const padDefects = (Array.isArray(sourcePadDefects) ? sourcePadDefects : []).filter(p => {
+    const ends = p ? DfmViaPairVias(p) : [];
+    return ends[0] && ends[1];
+  });
   const lineRows = [...groupLineDefects(lineDefects).values()].sort(byCountThenDeficit);
   const padRows = [...groupPadDefects(padDefects).values()].sort(byCountThenDeficit);
   return {

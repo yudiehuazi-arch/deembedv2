@@ -184,12 +184,12 @@
   }
 
   function exportPatternCsv() {
-    if (PatternState.defectMode === 'pad' && State.checkResult && (State.checkResult.padPairDefects || []).length > 0) {
+    if (PatternState.defectMode === 'pad' && State.checkResult && (State.checkResult.viaPairDefects || State.checkResult.padPairDefects || []).length > 0) {
       var modeRes = root.DfmCheck.buildDfmDefectPatternAnalysis(State.checkResult);
       var unit = Units.label();
-      var rows = [('"GND孔Padstack×信号孔Padstack","规则阈值(' + unit + ')","实测间距(' + unit + ')","最大亏欠(' + unit + ')","不满足对数","代表孔对"')].concat(
+      var rows = [('"孔到孔规则与两端Padstack","规则阈值(' + unit + ')","实测间距(' + unit + ')","最大亏欠(' + unit + ')","不满足对数","代表孔对"')].concat(
         modeRes.padRows.map(function (g) {
-          var desc = g.gndStack + ' ' + Units.text(g.gndDia, 2) + ' × ' + g.sigStack + ' ' + Units.text(g.sigDia, 2);
+          var desc = (g.relation ? g.relation + ' · ' : '') + g.gndStack + ' ' + Units.text(g.gndDia, 2) + ' × ' + g.sigStack + ' ' + Units.text(g.sigDia, 2);
           return [desc, Units.number(g.threshold, 2), Units.number(g.measured, 2), Units.number(g.maxDeficit, 2), g.count, Array.from(g.pairs).slice(0, 10).join('; ')]
             .map(function (v) { return '"' + String(v).replace(/"/g, '""') + '"'; }).join(',');
         })

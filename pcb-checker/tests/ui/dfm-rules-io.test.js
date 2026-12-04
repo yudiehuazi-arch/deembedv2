@@ -48,15 +48,23 @@ function test(name, fn) {
 
   test('规则快照：阈值与分层规则往返一致', () => {
     $('inpThresholdGnd').value = '6.5';
+    $('inpThresholdViaCenterSameNet').value = '9.25';
+    $('inpThresholdViaCenterDiffNet').value = '12.5';
     $('btnLayerRuleTemplate').click();
     const snap = w.DfmRuleConfig.snapshot();
     assert.strictEqual(snap.kind, 'pcb-dfm-rule-config');
     assert.strictEqual(snap.fields.inpThresholdGnd, '6.5');
+    assert.strictEqual(snap.fields.inpThresholdViaCenterSameNet, '9.25');
+    assert.strictEqual(snap.fields.inpThresholdViaCenterDiffNet, '12.5');
     assert.strictEqual(snap.layerRules.length, 2);
     $('inpThresholdGnd').value = '1';
+    $('inpThresholdViaCenterSameNet').value = '1';
+    $('inpThresholdViaCenterDiffNet').value = '1';
     while (d.querySelector('#layerRuleBody .lrDel')) d.querySelector('#layerRuleBody .lrDel').click();
     w.DfmRuleConfig.loadFromObject(JSON.parse(JSON.stringify(snap)));
     assert.strictEqual($('inpThresholdGnd').value, '6.5');
+    assert.strictEqual($('inpThresholdViaCenterSameNet').value, '9.25');
+    assert.strictEqual($('inpThresholdViaCenterDiffNet').value, '12.5');
     assert.strictEqual(rows(), 2);
   });
 

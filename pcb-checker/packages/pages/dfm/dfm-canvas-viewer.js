@@ -84,10 +84,11 @@
       maxY = Math.max(maxY, p.via.origin[1], p.proj[1]);
     });
     visible.pad.forEach(function (p) {
-      minX = Math.min(minX, p.gndVia.origin[0], p.sigVia.origin[0]);
-      maxX = Math.max(maxX, p.gndVia.origin[0], p.sigVia.origin[0]);
-      minY = Math.min(minY, p.gndVia.origin[1], p.sigVia.origin[1]);
-      maxY = Math.max(maxY, p.gndVia.origin[1], p.sigVia.origin[1]);
+      var vias = root.DfmCheck.viaPairVias(p);
+      minX = Math.min(minX, vias[0].origin[0], vias[1].origin[0]);
+      maxX = Math.max(maxX, vias[0].origin[0], vias[1].origin[0]);
+      minY = Math.min(minY, vias[0].origin[1], vias[1].origin[1]);
+      maxY = Math.max(maxY, vias[0].origin[1], vias[1].origin[1]);
     });
     var pad = Math.max(40, (maxX - minX) * 0.35);
     minX -= pad; maxX += pad; minY -= pad; maxY += pad;

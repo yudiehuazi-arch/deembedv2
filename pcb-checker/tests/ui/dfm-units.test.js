@@ -21,6 +21,10 @@ const $ = id => d.getElementById(id);
       fail++;
     }
   }
+  async function testAsync(name, fn) {
+    try { await fn(); console.log(`  PASS  ${name}`); pass++; }
+    catch (err) { console.error(`  FAIL  ${name} -> ${err.message}`); fail++; }
+  }
 
   console.log('== DFM 导入数据单位与全流程统一显示 ==');
 
@@ -32,6 +36,10 @@ const $ = id => d.getElementById(id);
     assert.ok(unit.compareDocumentPosition(drop) & w.Node.DOCUMENT_POSITION_FOLLOWING, '数据单位必须位于导入区之前');
     assert.strictEqual(w.State.rawText, '', '页面初始化不应自动加载样本');
     assert.strictEqual(w.State.vias.length, 0, '页面初始化不应存在自动样本过孔');
+    const mode = $('selMode'), same = $('inpThresholdViaCenterSameNet'), diff = $('inpThresholdViaCenterDiffNet');
+    assert.ok(mode && same && diff, '缺少同网络或不同网络孔中心距规则');
+    assert.ok(mode.compareDocumentPosition(same) & w.Node.DOCUMENT_POSITION_FOLLOWING, '同网络孔中心距必须位于间距判定口径右侧');
+    assert.ok(same.compareDocumentPosition(diff) & w.Node.DOCUMENT_POSITION_FOLLOWING, '不同网络孔中心距必须紧随同网络规则');
   });
 
   test('未选择单位时阻止点击导入与样本导入', () => {
@@ -55,11 +63,15 @@ const $ = id => d.getElementById(id);
 
   test('选择 µm 后转换全部规则输入、Padstack 状态、标签与预设名', () => {
     w.State.padstackRules = { P: { padDiameter: 10, firstDrill: 5 } };
+    $('inpThresholdViaCenterSameNet').value = '10';
+    $('inpThresholdViaCenterDiffNet').value = '20';
     $('dfmDataUnit').value = 'um';
     $('dfmDataUnit').dispatchEvent(new w.Event('change', { bubbles: true }));
     assert.strictEqual(w.DfmUnits.hasSelection(), true);
     assert.strictEqual(w.DfmUnits.label(), 'µm');
     assert.ok(Math.abs(Number($('inpThresholdGnd').value) - 102.00005) < 1e-5, '默认阈值未从 mil 转为 µm');
+    assert.strictEqual(Number($('inpThresholdViaCenterSameNet').value), 254, '同网络孔中心距未转为 µm');
+    assert.strictEqual(Number($('inpThresholdViaCenterDiffNet').value), 508, '不同网络孔中心距未转为 µm');
     assert.ok(Math.abs(w.State.padstackRules.P.padDiameter - 254) < 1e-9, '未渲染 Padstack 规则未随单位转换');
     assert.ok(Math.abs(w.State.padstackRules.P.firstDrill - 127) < 1e-9, 'Padstack 一钻未随单位转换');
     d.querySelectorAll('.dfm-unit-label').forEach(el => assert.strictEqual(el.textContent, 'µm'));
@@ -84,8 +96,33 @@ Item 2                < Trace >
   Seg: xy [2540.0000, 2794.0000]  xy [5080.0000, 2794.0000] Width (152.4000)
 `;
 
-  test('µm 导入几何规范化到内部 mil，规则仍按选定单位输入', () => {
+  await testAsync('点击“加载基础样本”只导入数据，不自动运行检查', async () => {
+    const originalFetch = w.fetch;
+    w.fetch = () => Promise.resolve({ ok: true, text: () => Promise.resolve(micronText) });
+    w.State.checkResult = { stale: true };
+    $('btnLoadSample').click();
+    await tick(20);
+    w.fetch = originalFetch;
+    assert.strictEqual(w.State.sourceName, 'via_trace_airgap_sample.txt');
+    assert.strictEqual(w.State.checkResult, null, '样本导入后不得自动运行检查');
+    assert.match($('runHint').textContent, /手动点击.*运行空间几何间距检查/);
+  });
+
+  test('本地文件读取只导入数据，不自动运行检查', () => {
+    const OriginalReader = w.FileReader;
+    w.FileReader = function () { this.readAsText = () => this.onload({ target: { result: micronText } }); };
+    Object.defineProperty($('fileInput'), 'files', { configurable: true, value: [{ name: 'manual-micron.txt' }] });
+    w.State.checkResult = { stale: true };
+    $('fileInput').dispatchEvent(new w.Event('change', { bubbles: true }));
+    w.FileReader = OriginalReader;
+    assert.strictEqual(w.State.sourceName, 'manual-micron.txt');
+    assert.strictEqual(w.State.checkResult, null, '本地文件导入后不得自动运行检查');
+  });
+
+  test('µm 导入只解析数据并等待手动运行，不会自动产生检查结果', () => {
     w.loadTextData(micronText, 'micron.txt');
+    assert.strictEqual(w.State.checkResult, null, '导入后不得自动运行检查');
+    assert.match($('runHint').textContent, /手动点击.*运行空间几何间距检查/);
     w.runCheck(true);
     const via = w.State.vias[0];
     const trace = w.State.traces[0];
@@ -134,6 +171,8 @@ Item 2                < Trace >
     assert.match($('fileStatus').textContent, /数据单位 mm/);
     const snapshot = w.DfmRuleConfig.snapshot();
     assert.strictEqual(snapshot.fields.dfmDataUnit, 'mm');
+    assert.strictEqual(Number(snapshot.fields.inpThresholdViaCenterSameNet), 0.254, '规则快照未保留同网络孔中心距');
+    assert.strictEqual(Number(snapshot.fields.inpThresholdViaCenterDiffNet), 0.508, '规则快照未保留不同网络孔中心距');
     assert.ok(Math.abs(snapshot.padstackRules.P.padDiameter - 0.254) < 1e-9, '规则快照未保留所选单位数值');
   });
 
