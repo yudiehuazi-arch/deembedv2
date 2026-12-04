@@ -12,7 +12,7 @@
   var ctx = canvas && canvas.getContext ? canvas.getContext('2d') : null;
   var view = {
     zoom: 1, panX: 0, panY: 0, fitted: false,
-    groupIndex: -1, rowIndex: -1, returnY: 0,
+    groupIndex: -1, rowIndex: -1, returnPosition: null,
     measureMode: false, measure: [], dragging: false, moved: false,
     dragX: 0, dragY: 0, dataVer: -1
   };
@@ -74,7 +74,8 @@
     }
     (items || []).forEach(function (item) {
       if (item.origin) point(item.origin[0], item.origin[1], 2);
-      if (item.center) point(item.center[0], item.center[1], item.radius || 2);
+      if (item.shapeBounds) { point(item.shapeBounds.minX, item.shapeBounds.minY, 0); point(item.shapeBounds.maxX, item.shapeBounds.maxY, 0); }
+      else if (item.center) point(item.center[0], item.center[1], item.radius || 2);
       for (var i = 0; item.pts && i < item.pts.length - 1; i += 2) point(item.pts[i], item.pts[i + 1], 2);
     });
     if (!isFinite(b.minX)) return { minX: 0, maxX: 100, minY: 0, maxY: 100 };
@@ -178,7 +179,7 @@
     var failures = collectFailureHighlights();
     var items = UI.items.filter(function (item) {
       return (item.type === 'via' && failures.vias[String(item.id)]) ||
-        (item.circle && failures.shapes[String(item.id)]);
+        ((item.arcShape || item.circle) && failures.shapes[String(item.id)]);
     });
     if (items.length) fitBounds(boundsOf(items), 70);
     draw();
@@ -248,21 +249,38 @@
     });
   }
 
+  function shapePath(item, extra) {
+    var radius = Math.max(2, item.radius * view.zoom + (extra || 0));
+    ctx.beginPath();
+    if (!item.obround || !item.matchingCenters || item.matchingCenters.length !== 2) {
+      var p = worldToScreen(item.center[0], item.center[1]);
+      ctx.arc(p[0], p[1], radius, 0, Math.PI * 2); return;
+    }
+    var a = worldToScreen(item.matchingCenters[0][0], item.matchingCenters[0][1]);
+    var b = worldToScreen(item.matchingCenters[1][0], item.matchingCenters[1][1]);
+    var dx = b[0] - a[0], dy = b[1] - a[1], len = Math.sqrt(dx * dx + dy * dy) || 1;
+    var nx = -dy / len, ny = dx / len, angle = Math.atan2(ny, nx);
+    ctx.moveTo(a[0] + nx * radius, a[1] + ny * radius);
+    ctx.lineTo(b[0] + nx * radius, b[1] + ny * radius);
+    ctx.arc(b[0], b[1], radius, angle, angle - Math.PI, true);
+    ctx.lineTo(a[0] - nx * radius, a[1] - ny * radius);
+    ctx.arc(a[0], a[1], radius, angle - Math.PI, angle - Math.PI * 2, true);
+    ctx.closePath();
+  }
+
   function drawShapes(failures) {
     if (!$('ckCopperCanvasShapes') || !$('ckCopperCanvasShapes').checked) return;
     var target = shapeForRow(selectedRow());
     UI.items.forEach(function (item) {
-      if (!item.circle || !item.center || !visibleItem(item)) return;
-      var p = worldToScreen(item.center[0], item.center[1]);
-      var radius = Math.max(2, item.radius * view.zoom);
+      if ((!item.arcShape && !item.circle) || !item.center || !visibleItem(item)) return;
       var isTarget = target && String(target.id) === String(item.id);
       var isFail = !!failures.shapes[String(item.id)];
-      ctx.beginPath(); ctx.arc(p[0], p[1], radius, 0, Math.PI * 2);
+      shapePath(item, 0);
       ctx.strokeStyle = (isTarget || isFail) ? '#ef4444' : '#f59e0b';
       ctx.lineWidth = isTarget ? 4 : (isFail ? 3 : 1.5); ctx.stroke();
       if (isTarget || isFail) { ctx.fillStyle = 'rgba(239,68,68,0.18)'; ctx.fill(); }
       if (isFail) {
-        ctx.beginPath(); ctx.setLineDash([5, 3]); ctx.arc(p[0], p[1], radius + 6, 0, Math.PI * 2);
+        ctx.setLineDash([5, 3]); shapePath(item, 6);
         ctx.strokeStyle = '#fb7185'; ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]);
       }
     });
@@ -316,9 +334,11 @@
   }
 
   function updateReview(failures) {
-    var text = $('copperSpatialReviewText'), back = $('btnReturnCopperResults');
+    var text = $('copperSpatialReviewText');
     var g = selectedGroup(), row = selectedRow();
-    if (back) back.style.display = g ? '' : 'none';
+    ['btnReturnCopperResults', 'btnReturnCopperResultsInline'].forEach(function (id) {
+      if ($(id)) $(id).style.display = g ? '' : 'none';
+    });
     if (!text) return;
     if (!g) {
       failures = failures || collectFailureHighlights();
@@ -337,13 +357,13 @@
     var layer = typeof row.layer === 'number' ? ('L' + row.layer) : String(row.layer || '—');
     var source = (row.sourceViaIds || []).map(function (id) { return 'Via ' + id; }).join('/') + ' · ' + (row.sourcePadstack || '无 Padstack');
     text.textContent = 'Via ' + g.via.id + ' · ' + (g.via.net || '无网络') + ' · L' + g.startLayer + '-L' + g.endLayer +
-      ' · ' + layer + ' ' + row.checkType + ' · 来源 ' + source + ' · 实测 ' + row.actual + ' / 规则 ' + (row.expect || '无') + ' · ' + row.status;
+      ' · ' + layer + ' ' + row.checkType + ' · 来源 ' + source + ' · 实测 ' + (row.actualText || row.actual) + ' / 规则 ' + (row.expect || '无') + (row.expectUnit && row.expectUnit !== 'mil' ? (' ' + row.expectUnit) : '') + (row.expectedShape ? (' · ' + row.expectedShape) : '') + ' · ' + row.status;
   }
 
   function visibilityStats() {
     var totals = { via: 0, shape: 0, trace: 0 }, shown = { via: 0, shape: 0, trace: 0 };
     UI.items.forEach(function (item) {
-      var key = item.type === 'via' ? 'via' : (item.circle ? 'shape' : (item.type === 'trace' ? 'trace' : ''));
+      var key = item.type === 'via' ? 'via' : ((item.arcShape || item.circle) ? 'shape' : (item.type === 'trace' ? 'trace' : ''));
       if (!key) return;
       totals[key]++;
       if (visibleItem(item)) shown[key]++;
@@ -395,10 +415,23 @@
     draw();
   }
 
+  function rememberResultPosition(groupIndex) {
+    var target = $('grp-' + groupIndex);
+    var main = document.querySelector('.eda-center-col > main');
+    view.returnPosition = {
+      targetId: target ? target.id : '',
+      targetTop: target && target.getBoundingClientRect ? target.getBoundingClientRect().top : 0,
+      mainScrollTop: main ? main.scrollTop : 0,
+      scrollX: root.scrollX || 0,
+      scrollY: root.scrollY || 0
+    };
+  }
+
   function locateCopperResult(groupIndex, rowIndex) {
     if (!UI.result || !UI.result.groups[groupIndex]) return;
+    rememberResultPosition(groupIndex);
     view.dataVer = UI.dataVer;
-    view.groupIndex = groupIndex; view.rowIndex = typeof rowIndex === 'number' ? rowIndex : -1; view.returnY = root.scrollY || 0;
+    view.groupIndex = groupIndex; view.rowIndex = typeof rowIndex === 'number' ? rowIndex : -1;
     var sel = $('selCopperCanvasLayer');
     App.showTab('canvas');
     // 定位只聚焦并高亮完整孔，不自动过滤其他层；否则会让其他孔群看起来像“缺失”。
@@ -409,14 +442,21 @@
   }
 
   function returnToResults() {
-    var si = view.groupIndex;
+    var saved = view.returnPosition, si = view.groupIndex;
     App.showTab('result');
     var go = function () {
-      var btn = document.querySelector('.copper-locate-btn[data-si="' + si + '"]');
-      var target = btn ? btn.closest('.set') : $('grp-' + si);
-      if (target && target.scrollIntoView) target.scrollIntoView({ block: 'center' });
-      if (target) { target.classList.add('pulse-target'); setTimeout(function () { target.classList.remove('pulse-target'); }, 1400); }
-      else if (root.scrollTo) root.scrollTo(0, view.returnY);
+      var main = document.querySelector('.eda-center-col > main');
+      var target = saved && saved.targetId ? $(saved.targetId) : $('grp-' + si);
+      if (main && saved && typeof saved.mainScrollTop === 'number') main.scrollTop = saved.mainScrollTop;
+      if (target) {
+        var delta = saved && target.getBoundingClientRect ? target.getBoundingClientRect().top - saved.targetTop : 0;
+        if (main && Math.abs(delta) > 4) main.scrollTop += delta;
+        if (root.scrollTo && saved) root.scrollTo(saved.scrollX, (root.scrollY || 0) + delta);
+        target.classList.add('pulse-target');
+        setTimeout(function () { target.classList.remove('pulse-target'); }, 1400);
+      } else if (root.scrollTo && saved) {
+        root.scrollTo(saved.scrollX, saved.scrollY);
+      }
     };
     if (root.requestAnimationFrame) root.requestAnimationFrame(go); else setTimeout(go, 0);
   }
@@ -463,6 +503,7 @@
     };
     if ($('btnCopperClearMeasure')) $('btnCopperClearMeasure').onclick = function () { view.measure = []; draw(); };
     if ($('btnReturnCopperResults')) $('btnReturnCopperResults').onclick = returnToResults;
+    if ($('btnReturnCopperResultsInline')) $('btnReturnCopperResultsInline').onclick = returnToResults;
     if ($('selCopperCanvasIssueMode')) $('selCopperCanvasIssueMode').onchange = function () {
       if ($('selCopperCanvasLayer')) $('selCopperCanvasLayer').value = '';
       if ($('ckCopperCanvasVias')) $('ckCopperCanvasVias').checked = true;

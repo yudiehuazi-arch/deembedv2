@@ -57,27 +57,31 @@ test('新建自定义扇出方案模态框与保存', () => {
   assert.strictEqual(window.State.library.schemes.length, 7, '方案库应增加至 7 个方案');
 });
 
-// 3. 聚类距离阈值配置与历史预设 Chip 测试
-test('孔聚类分割中心距阈值与单位切换', () => {
+// 3. 全模块统一数据单位与聚类阈值换算测试
+test('设置数据单位位于方案库前并统一换算聚类阈值', () => {
   const inpCluster = document.getElementById('inpClusterDist');
-  const selUnit = document.getElementById('selClusterUnit');
+  const selUnit = document.getElementById('selFanoutDataUnit');
+  const unitCard = document.getElementById('cardFanoutDataUnit');
+  const libraryHeading = Array.from(document.querySelectorAll('#tabLibrary h2')).find(el => el.textContent.includes('扇出方案库管理'));
 
-  assert.strictEqual(inpCluster.value, '2.0', '默认聚类中心距应为 2.0');
-  assert.strictEqual(selUnit.value, 'mm', '默认单位应为 mm');
+  assert.ok(unitCard.compareDocumentPosition(libraryHeading) & window.Node.DOCUMENT_POSITION_FOLLOWING, '数据单位设置必须位于方案库管理之前');
+  assert.deepStrictEqual(Array.from(selUnit.options, option => option.textContent), ['Mil', 'Inch', 'Micron', 'Millimeter', 'Centimeter']);
+  assert.strictEqual(selUnit.value, 'mil', '默认数据单位应为 Mil');
+  assert.ok(Math.abs(parseFloat(inpCluster.value) - (2 / 0.0254)) < 0.01, '默认聚类中心距应以 Mil 显示等值 2 mm');
 
-  // 点击 1.5mm Chip
-  window.setClusterThresh(1.5, 'mm');
-  assert.strictEqual(inpCluster.value, '1.5');
-  assert.strictEqual(window.State.clusterDist, 1.5);
+  window.setClusterThresh(1.5, 'millimeter');
+  assert.ok(Math.abs(window.State.clusterDistMil - (1.5 / 0.0254)) < 0.001);
+  assert.ok(Math.abs(parseFloat(inpCluster.value) - (1.5 / 0.0254)) < 0.01);
 
-  // 切换单位为 mil
+  selUnit.value = 'mm';
+  window.onFanoutDataUnitChange();
+  assert.strictEqual(window.State.dataUnit, 'mm');
+  assert.ok(Math.abs(parseFloat(inpCluster.value) - 1.5) < 0.001, '切换统一单位后阈值应显示等值 Millimeter 数值');
+  assert.strictEqual(document.querySelector('[data-fanout-unit-label]').textContent, 'mm');
+
   selUnit.value = 'mil';
-  window.toggleClusterUnit();
-  assert.strictEqual(window.State.clusterDistUnit, 'mil');
-  assert.ok(Math.abs(parseFloat(inpCluster.value) - (1.5 / 0.0254)) < 0.1, '单位切换后数值应自动转换');
-
-  // 切回 2.0 mm
-  window.setClusterThresh(2.0, 'mm');
+  window.onFanoutDataUnitChange();
+  window.setClusterThresh(2.0, 'millimeter');
 });
 
 // 4. 载入 26孔测试数据并执行检查测试
@@ -85,13 +89,9 @@ test('26孔测试数据导入、聚类与比对执行', () => {
   const sampleTxt = fs.readFileSync(path.join(__dir, 'sample/via_trace_airgap_sample.txt'), 'utf8');
   document.getElementById('txtViaInput').value = sampleTxt;
 
-  // Run synchronously for test
-  const clusterVal = parseFloat(document.getElementById('inpClusterDist').value) || 2.0;
-  const clusterUnit = document.getElementById('selClusterUnit').value;
-  const clusterDistInMil = clusterUnit === 'mm' ? clusterVal / 0.0254 : clusterVal;
-
+  // Run synchronously for test; page state retains canonical mil for engine boundaries.
   const res = window.FanoutChecker.runFanoutInspection(sampleTxt, window.State.library, {
-    clusterThreshold: clusterDistInMil,
+    clusterThreshold: window.State.clusterDistMil,
     distanceTolerance: 2.0,
     allowRotation: true,
     allowMirror: true
@@ -190,16 +190,72 @@ test('孔群深度分析浮窗与一键保存为新扇出方案', () => {
   }
 });
 
+test('拖动画布后保留检视浮窗、选中孔群与特殊问题标记', () => {
+  const selected = window.State.clusters.find(c => !(c.matchResult && c.matchResult.pass)) || window.State.clusters[0];
+  if (!selected) return;
+  window.switchTab('tabCanvas');
+  window.openClusterDeepDive(selected);
+  const canvas = document.getElementById('mainCanvas');
+  const box = document.getElementById('canvasInfoBox');
+  const panBefore = window.State.canvas.panX;
+  canvas.dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true, button: 0, clientX: -5000, clientY: -5000 }));
+  window.dispatchEvent(new window.MouseEvent('mousemove', { bubbles: true, clientX: -4900, clientY: -4920 }));
+  window.dispatchEvent(new window.MouseEvent('mouseup', { bubbles: true, button: 0, clientX: -4900, clientY: -4920 }));
+  canvas.dispatchEvent(new window.MouseEvent('click', { bubbles: true, button: 0, clientX: -4900, clientY: -4920 }));
+  assert.notStrictEqual(window.State.canvas.panX, panBefore, '拖动应改变画布视口');
+  assert.strictEqual(window.State.selectedClusterId, selected.id, '拖动结束后的 click 不应清空选中孔群');
+  assert.ok(box.classList.contains('active'), '拖动后检视浮窗不应消失');
+  if (!(selected.matchResult && selected.matchResult.pass)) {
+    assert.ok(window.getFanoutClusterIssueMarkers(selected).length > 0, '拖动后选中异常孔群仍应保留特殊问题标记');
+  }
+});
+
 // 9. 规律分析页渲染测试
 test('规律分析页 (Tab 5) 渲染测试', () => {
-  window.switchTab('tabAnalysis');
-  assert.strictEqual(window.State.activeTab, 'tabAnalysis', '应切换到规律分析页');
-  const pnlDefect = document.getElementById('pnlDefectRanking');
-  assert.ok(pnlDefect.textContent.includes('Padstack 不符') || pnlDefect.textContent.includes('中心距超差'));
+  const proto = window.HTMLCanvasElement.prototype;
+  const originalGetContext = proto.getContext;
+  let markerCount = 0;
+  proto.getContext = function () {
+    return {
+      clearRect() {}, fillRect() {}, strokeRect() {}, drawImage() {},
+      beginPath() {}, moveTo() {}, lineTo() {}, closePath() {}, stroke() {},
+      fill() { markerCount++; }, set fillStyle(value) {}, set strokeStyle(value) {}, set lineWidth(value) {}
+    };
+  };
+  try {
+    window.switchTab('tabAnalysis');
+    assert.strictEqual(window.State.activeTab, 'tabAnalysis', '应切换到规律分析页');
+    const pnlDefect = document.getElementById('pnlDefectRanking');
+    assert.ok(pnlDefect.textContent.includes('Padstack 不符') || pnlDefect.textContent.includes('中心距超差'));
+    const headers = [...document.querySelectorAll('#tabAnalysis table thead th')].map(th => th.textContent.trim());
+    assert.strictEqual(headers[headers.length - 1], '板上位置', '规律分析表最后一列应为板上位置');
+    const boardButton = document.querySelector('#tblDiffAnalysisBody .fanout-analysis-board-open');
+    const boardCanvas = boardButton && boardButton.querySelector('.fanout-analysis-board');
+    assert.ok(boardButton && boardCanvas, '每条规律分析记录应显示板上位置缩略图');
+    assert.ok(boardButton.parentElement.textContent.includes('孔群 [') && boardButton.parentElement.textContent.includes('#'),
+      '板上位置应显示孔群中心坐标与信号孔编号');
+    boardButton.click();
+    const zoom = document.getElementById('fanoutAnalysisBoardZoom');
+    assert.ok(zoom && !zoom.hidden && zoom.style.display === 'flex', '板上位置应支持放大查看');
+    assert.strictEqual(zoom.querySelector('canvas').width, 960, '放大位置图应使用高清画布');
+    assert.ok(markerCount > 0, '放大位置图应在全板过孔背景上绘制当前孔群标记');
+    zoom.querySelector('.fanout-analysis-board-close').click();
+    assert.ok(zoom.hidden, '板上位置放大窗口应可关闭');
+    window.exportDiffAnalysisCSV();
+    const analysisCsv = document.getElementById('exportModalText').value;
+    assert.ok(analysisCsv.split('\n')[0].endsWith(',板上位置') && analysisCsv.includes('孔群 ['),
+      '导出的规律分析 CSV 应同步包含可追溯的板上位置');
+    window.closeExportBox();
+  } finally {
+    proto.getContext = originalGetContext;
+  }
 });
 
 // 10. 导出方案库与导出弹窗测试
 test('导出方案库 (JSON) 与通用导出弹窗', () => {
+  const dataUnit = document.getElementById('selFanoutDataUnit');
+  dataUnit.value = 'mm';
+  window.onFanoutDataUnitChange();
   window.exportLibraryJSON();
   const modal = document.getElementById('modalExport');
   assert.ok(modal.classList.contains('open'), '导出弹窗应已打开');
@@ -208,9 +264,15 @@ test('导出方案库 (JSON) 与通用导出弹窗', () => {
   assert.ok(txtArea.value.length > 20, '导出文本框应包含有效 JSON 内容');
   const parsed = JSON.parse(txtArea.value);
   assert.ok(Array.isArray(parsed) && parsed.length >= 6, '导出 JSON 应包含方案数组');
+  assert.ok(parsed.every(scheme => scheme.unit === 'mm'), '方案导出单位应跟随当前统一数据单位');
+  const preset = parsed.find(scheme => scheme.id === 'preset_sma_bot_l19_5via');
+  assert.ok(preset && Math.abs(preset.vias[1].y - 0.508) < 1e-9, '方案坐标应按 Millimeter 导出');
+  assert.ok(!/\d\s*mil\b/i.test(preset.description), '方案描述中的尺寸也不得保留第二种单位');
 
   window.closeExportBox();
   assert.ok(!modal.classList.contains('open'), '关闭后弹窗应隐藏');
+  dataUnit.value = 'mil';
+  window.onFanoutDataUnitChange();
 });
 
 // 11. 标准预设方案库「查看」按钮与放大效果图 Padstack 标注全量验证
@@ -365,6 +427,45 @@ test('检查结果明细定位到空间几何视图后复核并自动同步勾�
   assert.strictEqual(rowReset.querySelectorAll('input[type="checkbox"]')[1].checked, false, '取消复核后明细表也应同步取消勾选');
 });
 
+test('结果定位标记具体问题点，返回后恢复原条目并特别框选', () => {
+  const exactMarkers = window.getFanoutClusterIssueMarkers({
+    vias: [{ id: 88, x: 10, y: 20 }], signalVias: [], centroid: { x: 0, y: 0 },
+    matchResult: {
+      pass: false,
+      padMismatchList: [{ viaId: 88 }],
+      missingVias: [{ expectedX: 30, expectedY: 40 }],
+      viaAudit: []
+    }
+  });
+  assert.deepStrictEqual(Array.from(exactMarkers, marker => marker.kind), ['padstack', 'missing'],
+    'Padstack 异常孔和缺失补孔建议坐标应生成独立问题点标记');
+  assert.deepStrictEqual(Array.from(exactMarkers, marker => [marker.x, marker.y]), [[10, 20], [30, 40]]);
+  const canvasViewerSource = fs.readFileSync(path.join(CHECKER_DIR, 'packages/pages/fanout/fanout-canvas-viewer.js'), 'utf8');
+  assert.ok(canvasViewerSource.includes('drawFanoutClusterIssueMarkers'), '几何视图渲染流程必须实际绘制问题点标记');
+
+  window.setResultFilter('all');
+  const abnormal = window.State.filteredClusters.find(c => !(c.matchResult && c.matchResult.pass));
+  assert.ok(abnormal, '应存在可定位的异常孔群');
+  window.State.page = Math.floor(window.State.filteredClusters.indexOf(abnormal) / window.State.pageSize) + 1;
+  window.renderResultsTable();
+  const sourceRow = document.getElementById(`row_${abnormal.id}`);
+  sourceRow.getBoundingClientRect = () => ({ top: 240 });
+  const locateButton = [...sourceRow.querySelectorAll('button')].find(button => button.textContent.trim() === '定位');
+  assert.ok(locateButton, '检查结果条目应提供定位按钮');
+  locateButton.click();
+
+  assert.strictEqual(window.State.activeTab, 'tabCanvas', '定位后应切换到空间几何视图');
+  assert.strictEqual(window.State.selectedClusterId, abnormal.id);
+  assert.ok(window.getFanoutClusterIssueMarkers(abnormal).length > 0, '异常孔群应至少生成一个问题点标记');
+  assert.notStrictEqual(document.getElementById('btnReturnFanoutResults').style.display, 'none', '定位后应显示返回检查结果按钮');
+  assert.ok(document.getElementById('infoBoxContent').textContent.includes('返回检查结果明细'), '孔群详情应提供返回入口');
+
+  window.returnToFanoutResults();
+  assert.strictEqual(window.State.activeTab, 'tabResults', '返回后应切回检查结果明细');
+  const returnedRow = document.getElementById(`row_${abnormal.id}`);
+  assert.ok(returnedRow.classList.contains('fanout-located-flash'), '返回的原定位条目应显示特别框选');
+});
+
 // 14. 扇出方案库快捷改名：预设关键词完备性、按顺序下划线拼接、同一关键词点选两次及新增自定义关键词测试
 test('扇出方案快捷改名：关键词点选顺序拼接、同一词点选两次与新增关键词', () => {
   const requiredKws = ['BGA', 'SMA', 'TZ', 'top', 'L2', 'L4', 'L3', 'L12', 'L11', 'L13', 'diff', 'single', '05pitch', '06pitch', '07pitch', '08pitch'];
@@ -436,7 +537,7 @@ test('放大查看扇出方案效果图：多 Padstack 不同颜色区分与孔�
   const legendHtml = document.getElementById('viewSchemePadLegend').innerHTML;
   assert.ok(legendHtml.includes('PAD_SIG_L1_L12') && legendHtml.includes('PAD_GND_BLIND_L1_L3') && legendHtml.includes('PAD_GND_THRU_ALL'), '工具栏图例应展示各 Padstack 专属色标');
 
-  // 开启测孔中心距功能，依次点选 #1 (0,0) 与 #2 (30,40)，中心距应精确为 50.00 mil (1.270 mm)
+  // 开启测孔中心距功能，依次点选 #1 (0,0) 与 #2 (30,40)，仅按统一单位显示 50 mil
   window.toggleViewSchemeMeasureMode(true);
   assert.strictEqual(window.ViewSchemeState.measureMode, true, '测孔中心距模式应开启');
 
@@ -449,8 +550,8 @@ test('放大查看扇出方案效果图：多 Padstack 不同颜色区分与孔�
   assert.strictEqual(window.ViewSchemeState.measuredPairs.length, 1, '应生成 1 条孔到孔中心距记录');
 
   const measurePanelText = document.getElementById('viewSchemeMeasurePanel').textContent;
-  assert.ok(measurePanelText.includes('50.00 mil'), '中心距应精确显示 50.00 mil');
-  assert.ok(measurePanelText.includes('1.270 mm'), '中心距应同时换算显示 1.270 mm');
+  assert.ok(measurePanelText.includes('50 mil'), '中心距应按当前统一单位显示 50 mil');
+  assert.ok(!measurePanelText.includes(' mm'), '测量结果不得混入第二种尺寸单位');
 
   window.clearViewSchemeMeasurements();
   assert.strictEqual(window.ViewSchemeState.measuredPairs.length, 0, '清除测量后记录应清空');
@@ -559,20 +660,20 @@ test('顶栏全局显示控制：铺满宽屏可用，全屏工作台与独立�
   assert.strictEqual(document.documentElement.classList.contains('pcb-global-wide'), false, '再次点击应关闭全宽模式');
 });
 
-test('方案库 Padstack 色卡已移到本页尾部（main 末尾，不在方案库卡片内）', () => {
+test('方案库 Padstack 色卡仅位于①方案库页尾，其他页不显示', () => {
   const legend = document.getElementById('libraryPadstackLegendBar');
-  const main = document.querySelector('main');
+  const libraryTab = document.getElementById('tabLibrary');
   assert.ok(legend, '色卡容器应存在');
-  assert.strictEqual(legend.parentElement, main, '色卡应直接挂在 main 下（页面尾部）');
-  assert.strictEqual(main.lastElementChild, legend, '色卡应是页面最后一个区块');
-  assert.ok(!legend.closest('#tabLibrary'), '色卡不应再出现在方案库卡片里');
-  const tabSections = Array.from(main.querySelectorAll('section.tab'));
-  assert.ok(tabSections.length >= 5, '五个页签区块仍完整');
-  assert.ok(tabSections[0].compareDocumentPosition(legend) & window.Node.DOCUMENT_POSITION_FOLLOWING,
-    '色卡应排在所有页签区块之后');
-  assert.ok(legend.innerHTML.trim().length > 0, '色卡内容仍应正常渲染（移动位置不能把渲染打断）');
-  assert.ok(legend.textContent.includes('Padstack') || legend.querySelector('span,div'),
-    legend.textContent.slice(0, 60));
+  assert.strictEqual(legend.parentElement, libraryTab, '色卡必须属于①扇出方案库页');
+  assert.strictEqual(libraryTab.lastElementChild, legend, '色卡应位于①扇出方案库页尾');
+  assert.ok(!legend.closest('.card'), '色卡不应混入方案卡片网格');
+  assert.ok(legend.innerHTML.trim().length > 0, '色卡内容仍应正常渲染');
+  ['tabImport', 'tabResults', 'tabCanvas', 'tabAnalysis'].forEach(tabId => {
+    window.switchTab(tabId);
+    assert.ok(!legend.closest('.tab.active'), `${tabId} 不得显示方案库全局色卡`);
+  });
+  window.switchTab('tabLibrary');
+  assert.strictEqual(legend.closest('.tab.active'), libraryTab, '返回方案库页后色卡应随页签显示');
 });
 
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);

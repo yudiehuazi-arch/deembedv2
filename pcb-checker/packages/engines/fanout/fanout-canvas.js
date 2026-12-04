@@ -50,6 +50,9 @@
     const monoStack = '"JetBrains Mono", Consolas, Monaco, "Courier New", monospace';
     const sansStack = '-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif';
 
+    const formatDimension = typeof options.formatDimension === 'function'
+      ? options.formatDimension
+      : value => `${Number(value || 0).toFixed(1)} mil`;
     const layout = computeSchemeViewLayout(scheme, cssW, cssH, {
       ...options,
       measureText: (str, px, isMono) => {
@@ -87,7 +90,7 @@
       return layout;
     }
 
-    // 2. 拓扑虚线按孔心距分色：距离按 0.1 mil 归类，同距同色、不同距尽量使用不同色相。
+    // 2. 拓扑虚线按 canonical mil 距离归类，同距同色、不同距尽量使用不同色相。
     const distanceColors = buildConnectorDistanceColorMap(layout.connectors);
     ctx.save();
     ctx.lineWidth = 1.8;
@@ -104,7 +107,7 @@
     ctx.globalAlpha = 1;
     ctx.restore();
 
-    // 可选：孔心距标注 (mil)
+    // 可选：孔心距标注（显示单位由调用方统一传入）
     if (options.showDistances) {
       ctx.save();
       ctx.font = `600 10.5px ${monoStack}`;
@@ -113,7 +116,7 @@
       layout.connectors.filter(c => c.isPrimaryPitch).forEach(c => {
         const mx = (c.x1 + c.x2) / 2;
         const my = (c.y1 + c.y2) / 2;
-        const txt = `${c.dist.toFixed(1)} mil`;
+        const txt = formatDimension(c.dist);
         const tw = ctx.measureText(txt).width + 10;
         drawRoundedRectPath(ctx, mx - tw / 2, my - 9, tw, 18, 4);
         ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
@@ -292,7 +295,7 @@
       // 中点距离胶囊标签
       const mx = (v1.sx + v2.sx) / 2;
       const my = (v1.sy + v2.sy) / 2 + (slotOffsetIdx ? slotOffsetIdx * 24 : 0);
-      const labelTxt = `${isPreview ? '预览 ' : ''}#${m.v1Label} - #${m.v2Label}: ${m.distMil.toFixed(2)} mil (${m.distMm.toFixed(3)} mm)`;
+      const labelTxt = `${isPreview ? '预览 ' : ''}#${m.v1Label} - #${m.v2Label}: ${formatDimension(m.distMil)}`;
       ctx.font = `700 11.5px ${monoStack}`;
       const tw = ctx.measureText(labelTxt).width + 16;
       const th = 22;

@@ -11,6 +11,7 @@
   var $ = App.$;
   var escHtml = App.escHtml;
   var State = App.State;
+  var Units = App.Units;
   var Popover = App.PatternFilterPopover;
 
   var TABLES = { line: 'tblPatViaTraceModes', pad: 'tblPatViaViaModes' };
@@ -18,7 +19,7 @@
   var EMPTY_PAD = '<tr><td colspan="6" class="hint empty-cell">暂无孔到孔不满足项</td></tr>';
 
   function PS() { return root.PatternState; }
-  function fmt(n) { return Number.isFinite(Number(n)) ? Number(n).toFixed(2) : '未知'; }
+  function fmt(n) { return Number.isFinite(Number(n)) ? Units.number(Number(n), 2) : '未知'; }
   function ids(set, n) { return Array.from(set).slice(0, n || 5).map(escHtml).join(', '); }
   var MODE_LABELS = {
     pad_to_trace: '孔盘-线边',
@@ -30,15 +31,15 @@
   function lineRowHtml(g) {
     var modeText = MODE_LABELS[g.mode] || g.mode;
     var desc = g.viaKind + ' · ' + g.padstack + ' · 焊盘 ' + fmt(g.padDiameter) + ' / 一钻 ' + fmt(g.firstDrill) +
-      ' mil · ' + g.layer + ' · 线宽 ' + fmt(g.width) + ' mil · ' + modeText;
-    return '<tr><td>' + escHtml(desc) + '</td><td>≥ ' + fmt(g.threshold) + ' mil</td><td>' + fmt(g.measured) + ' mil</td><td>' +
-      fmt(g.maxDeficit) + ' mil</td><td><b>' + g.count.toLocaleString() + '</b></td><td>Via ' + ids(g.vias) + ' / Trace ' + ids(g.traces) + '</td></tr>';
+      ' ' + Units.label() + ' · ' + g.layer + ' · 线宽 ' + Units.text(g.width, 2) + ' · ' + modeText;
+    return '<tr><td>' + escHtml(desc) + '</td><td>≥ ' + Units.text(g.threshold, 2) + '</td><td>' + Units.text(g.measured, 2) + '</td><td>' +
+      Units.text(g.maxDeficit, 2) + '</td><td><b>' + g.count.toLocaleString() + '</b></td><td>Via ' + ids(g.vias) + ' / Trace ' + ids(g.traces) + '</td></tr>';
   }
 
   function padRowHtml(g) {
-    var desc = g.gndStack + ' ' + fmt(g.gndDia) + ' mil × ' + g.sigStack + ' ' + fmt(g.sigDia) + ' mil';
-    return '<tr><td>' + escHtml(desc) + '</td><td>≥ ' + fmt(g.threshold) + ' mil</td><td>' + fmt(g.measured) + ' mil</td><td>' +
-      fmt(g.maxDeficit) + ' mil</td><td><b>' + g.count.toLocaleString() + '</b></td><td>' + ids(g.pairs) + '</td></tr>';
+    var desc = (g.relation ? g.relation + ' · ' : '') + g.gndStack + ' ' + Units.text(g.gndDia, 2) + ' × ' + g.sigStack + ' ' + Units.text(g.sigDia, 2);
+    return '<tr><td>' + escHtml(desc) + '</td><td>≥ ' + Units.text(g.threshold, 2) + '</td><td>' + Units.text(g.measured, 2) + '</td><td>' +
+      Units.text(g.maxDeficit, 2) + '</td><td><b>' + g.count.toLocaleString() + '</b></td><td>' + ids(g.pairs) + '</td></tr>';
   }
 
   /** 隐藏不在已选值内的行，并按是否有筛选点亮表头按钮。 */

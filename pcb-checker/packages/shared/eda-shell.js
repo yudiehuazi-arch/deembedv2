@@ -3,7 +3,7 @@
  * 负责：
  *   1. 左侧模块/工序栏折叠记忆、右侧功能/检视工具栏折叠记忆
  *   2. 铺满宽屏 / 标准宽度跨页面同步（toggleGlobalWideMode / setGlobalWideMode）
- *   3. 顶部渐进式工序状态条（当前工序面包屑 + 下一步快捷推进）与 nav#tabs 联动
+ *   3. 顶部渐进式工序状态条（当前工序面包屑 + 上一步/下一步快捷切换）与 nav#tabs 联动
  *   4. 右侧实时工程检视面板（Telemetry）与页面统计卡片自动同步
  *   5. 键盘快捷键：Alt+1..9 快速切换工序页签
  * ========================================================================== */
@@ -94,6 +94,19 @@
       stageEl.textContent = String(raw || '').trim();
     }
 
+    var prevBtn = document.getElementById('btnEdaPrevStage');
+    if (prevBtn) {
+      if (activeIdx > 0) {
+        var prevRaw = btns[activeIdx - 1].childNodes[0]
+          ? btns[activeIdx - 1].childNodes[0].textContent
+          : btns[activeIdx - 1].textContent;
+        prevBtn.hidden = false;
+        prevBtn.textContent = '← 上一工序：' + String(prevRaw || '').trim();
+      } else {
+        prevBtn.hidden = true;
+      }
+    }
+
     var nextBtn = document.getElementById('btnEdaNextStage');
     if (nextBtn) {
       if (activeIdx < btns.length - 1) {
@@ -105,6 +118,16 @@
       } else {
         nextBtn.style.display = 'none';
       }
+    }
+  }
+
+  function stepPreviousStage() {
+    var btns = getTabButtons();
+    if (!btns.length) return;
+    var idx = btns.findIndex(function (b) { return b.classList.contains('active'); });
+    if (idx > 0) {
+      btns[idx - 1].click();
+      syncStageBar();
     }
   }
 
@@ -199,6 +222,9 @@
     var btnDock = document.getElementById('btnToggleRightDock');
     if (btnDock) btnDock.addEventListener('click', toggleRightDock);
 
+    var btnPrev = document.getElementById('btnEdaPrevStage');
+    if (btnPrev) btnPrev.addEventListener('click', stepPreviousStage);
+
     var btnNext = document.getElementById('btnEdaNextStage');
     if (btnNext) btnNext.addEventListener('click', stepNextStage);
 
@@ -225,6 +251,7 @@
     setWide: setGlobalWideMode,
     toggleLeftRail: toggleLeftRail,
     toggleRightDock: toggleRightDock,
+    stepPreviousStage: stepPreviousStage,
     stepNextStage: stepNextStage,
     syncStageBar: syncStageBar,
     syncTelemetry: syncTelemetry

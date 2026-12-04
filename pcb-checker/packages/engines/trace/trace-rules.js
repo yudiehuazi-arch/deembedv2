@@ -14,14 +14,73 @@
   var calcSegLen = parser.calcSegLen;
   var extractWidthSeq = parser.extractWidthSeq;
 /* ---------- 规则与检查 ---------- */
+/* Allegro 层名的开头数字才是物理层号；后续 G/IS/P 编码不参与规则归属。 */
+function physicalLayerAlias(layer){
+  const key=String(layer||'').trim().toUpperCase();
+  if(!key)return '';
+  if(key==='TOP')return 'L1';
+  const logical=key.match(/^L\s*0*(\d{1,3})$/);
+  const numeric=key.match(/^0*(\d{1,3})$/);
+  const allegro=key.match(/^0*(\d{1,3})(?=[A-Z])/);
+  const match=logical||numeric||allegro;
+  return match?`L${parseInt(match[1],10)}`:key;
+}
+function samePhysicalLayer(left,right){
+  const a=physicalLayerAlias(left),b=physicalLayerAlias(right);
+  return Boolean(a&&b&&a===b);
+}
 function findRule(layer,rules,defaultRule){
-  const L=(layer||'').toLowerCase();
-  for(const r of rules){
-    if(r.enabled&&(r.layer||'').trim().toLowerCase()===L)return r;
+  const list=Array.isArray(rules)?rules:[];
+  const exact=String(layer||'').trim().toLowerCase();
+  for(const r of list){
+    if(r.enabled&&String(r.layer||'').trim().toLowerCase()===exact)return r;
   }
+  const aliases=list.filter(r=>r.enabled&&samePhysicalLayer(layer,r.layer));
+  if(aliases.length===1)return aliases[0];
+  // 同一物理层配置了多条不同规则且没有字符精确命中时，不能任意挑选其中一条。
   return (defaultRule&&defaultRule.enabled)?defaultRule:null;
 }
 function inList(v,list,tol){return list.some(a=>Math.abs(a-v)<=tol);}
+function parseMixedLengthCriteria(text){
+  const list=[],ranges=[];
+  const num='([+]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?)';
+  const re=new RegExp(num+'(?:\\s*(?:-|~|～|至|到)\\s*'+num+')?','g');
+  let m;
+  while((m=re.exec(String(text||'')))){
+    const a=parseFloat(m[1]),b=m[2]==null?NaN:parseFloat(m[2]);
+    if(isNaN(b)){
+      if(list.indexOf(a)<0)list.push(a);
+    }else{
+      const min=Math.min(a,b),max=Math.max(a,b);
+      if(!ranges.some(r=>r.min===min&&r.max===max))ranges.push({min:min,max:max});
+    }
+  }
+  return {list:list,ranges:ranges};
+}
+function mixedLengthCriteria(rule){
+  const list=Array.isArray(rule&&rule.lengths)?rule.lengths.slice():[];
+  const ranges=Array.isArray(rule&&rule.lenRanges)?rule.lenRanges.map(r=>({min:+r.min,max:+r.max})).filter(r=>!isNaN(r.min)&&!isNaN(r.max)):[];
+  if(list.length||ranges.length)return {list:list,ranges:ranges};
+  return parseMixedLengthCriteria(rule&&rule.lenText);
+}
+function inMixedLength(v,criteria,tol){
+  return inList(v,criteria.list||[],tol)||(criteria.ranges||[]).some(r=>v>=r.min-tol&&v<=r.max+tol);
+}
+function formatMixedLengthCriteria(criteria){
+  return (criteria.list||[]).map(fmt).concat((criteria.ranges||[]).map(r=>fmt(r.min)+'~'+fmt(r.max))).join(' / ');
+}
+function lengthFailureReasons(length,rule,tol){
+  if(isNaN(length))return ['总线长缺失'];
+  if(rule.lenMode==='list'&&!inList(length,rule.lengths,tol))return ['总线长 '+fmt(length)+' 不在允许列表 {'+rule.lengths.join(', ')+'}'];
+  if(rule.lenMode==='mixed'){
+    const criteria=mixedLengthCriteria(rule);
+    return inMixedLength(length,criteria,tol)?[]:['总线长 '+fmt(length)+' 不在综合允许值 {'+formatMixedLengthCriteria(criteria)+'}'];
+  }
+  const reasons=[];
+  if(rule.lenMode==='range'&&!isNaN(rule.lenMin)&&length<rule.lenMin-tol)reasons.push('总线长 '+fmt(length)+' < 下限 '+fmt(rule.lenMin));
+  if(rule.lenMode==='range'&&!isNaN(rule.lenMax)&&length>rule.lenMax+tol)reasons.push('总线长 '+fmt(length)+' > 上限 '+fmt(rule.lenMax));
+  return reasons;
+}
 function recordRadii(r){
   if(r.radiiArr&&r.radiiArr.length)return r.radiiArr;
   if(r.segs&&r.segs.length)return r.segs.filter(s=>s.type==='arc'&&!isNaN(s.radius)).map(s=>s.radius);
@@ -274,6 +333,10 @@ function wantLen(rule,opts){
   if(!opts||!opts.checkLen||!rule||rule.checkLen===false)return false;
   if(rule.lenMode==='list'&&rule.lengths&&rule.lengths.length)return true;
   if(rule.lenMode==='range'&&(!isNaN(rule.lenMin)||!isNaN(rule.lenMax)))return true;
+  if(rule.lenMode==='mixed'){
+    const criteria=mixedLengthCriteria(rule);
+    return !!(criteria.list.length||criteria.ranges.length);
+  }
   return false;
 }
 function wantWidthLen(rule,opts){
@@ -322,13 +385,8 @@ function runChecks(records,rules,defaultRule,opts){
       }
     }
     if(wantLen(rule,opts)){
-      if(isNaN(r.length)){reasons.push('总线长缺失');badLen=true;}
-      else if(rule.lenMode==='list'){
-        if(!inList(r.length,rule.lengths,tol)){reasons.push('总线长 '+fmt(r.length)+' 不在允许列表 {'+rule.lengths.join(', ')+'}');badLen=true;}
-      }else if(rule.lenMode==='range'){
-        if(!isNaN(rule.lenMin)&&r.length<rule.lenMin-tol){reasons.push('总线长 '+fmt(r.length)+' < 下限 '+fmt(rule.lenMin));badLen=true;}
-        if(!isNaN(rule.lenMax)&&r.length>rule.lenMax+tol){reasons.push('总线长 '+fmt(r.length)+' > 上限 '+fmt(rule.lenMax));badLen=true;}
-      }
+      const lengthReasons=lengthFailureReasons(r.length,rule,tol);
+      if(lengthReasons.length){reasons.push(...lengthReasons);badLen=true;}
     }
     let badWidthLen=false;
     const badWidthLens=[];
@@ -480,12 +538,18 @@ function toCSV(headers,rows){
     parseNumList: parseNumList,
     calcSegLen: calcSegLen,
     inList: inList,
+    parseMixedLengthCriteria: parseMixedLengthCriteria,
+    mixedLengthCriteria: mixedLengthCriteria,
+    inMixedLength: inMixedLength,
+    formatMixedLengthCriteria: formatMixedLengthCriteria,
     recordRadii: recordRadii,
     parseWidthCombos: parseWidthCombos,
     extractWidthSeq: extractWidthSeq,
     matchWidthCombo: matchWidthCombo,
     checkWidthCombos: checkWidthCombos,
     parseWidthLengthRules: parseWidthLengthRules,
+    physicalLayerAlias: physicalLayerAlias,
+    samePhysicalLayer: samePhysicalLayer,
     findRule: findRule,
     wantWidth: wantWidth,
     wantLen: wantLen,

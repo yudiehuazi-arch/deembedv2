@@ -289,7 +289,7 @@ test('非圆焊盘性能：2300 组对偶的矩形焊盘检查 < 2s', () => {
   console.log(`        ${res.totalChecked.toLocaleString()} 对偶 / ${ms} ms`);
 });
 
-test('叠层编号与 Padstack Defined 解析：精准识别通孔 / 顶底盲孔 / 内层埋孔', () => {
+test('叠层编号与 Padstack Defined 解析：精准识别通孔 / 顶底盲孔 / 内层埋孔 / 单层焊盘', () => {
   if (DfmCheck.parseLayerIndex('Top') !== 1) throw new Error('Top 层号应为 1');
   if (DfmCheck.parseLayerIndex('Bottom') !== DfmCheck.BOTTOM_LAYER_INDEX) throw new Error('Bottom 层号应为 BOTTOM_LAYER_INDEX');
   if (DfmCheck.parseLayerIndex('10G07P') !== 10) throw new Error('10G07P 层号应为 10');
@@ -315,6 +315,48 @@ test('叠层编号与 Padstack Defined 解析：精准识别通孔 / 顶底盲�
   const botBlind = DfmCheck.parseViaLayerSpan('  Padstack Defined from 18IS08 to Bottom\n');
   if (botBlind.viaSpanType !== 'blind' || botBlind.minLayerNum !== 18 || botBlind.maxLayerNum !== DfmCheck.BOTTOM_LAYER_INDEX) {
     throw new Error('18IS08 to Bottom 应识别为底层盲孔');
+  }
+
+  const topOnly = DfmCheck.parseViaLayerSpan('  Padstack Defined only on Top\n');
+  if (topOnly.viaSpanType !== 'surface' || topOnly.minLayerNum !== 1 || topOnly.maxLayerNum !== 1 || !topOnly.hasDefinedSpan) {
+    throw new Error('only on Top 应识别为仅存在 L1 的单层焊盘，实际 ' + JSON.stringify(topOnly));
+  }
+});
+
+test('SMD Pin only on Top 与 L2-L5 埋孔不重叠，不应产生孔间距缺陷', () => {
+  const txt = `Total 2 Item
+
+Item 8372                < Via >
+  Origin-xy:          [19224.1296, 27580.8800]
+  Net:                GND
+  Padstack Name:      BGA-HDI-GND-045drill-ring3_L2_L5
+  Usage:              BBVia
+  Circle Drill:       4.5000 Plated
+  Padstack Defined from 02G01P to 05G02P
+  Connections:
+    Shape:            2 (03IS01 05G02P)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Item 26176                < Via >
+  Origin-xy:          [19217.5691, 27580.3748]
+  Net:                28_N
+  Padstack Name:      via2_8-top
+  Usage:              SMD Pin
+  Padstack Defined only on Top
+  Connections:
+    Shape:            2 (Top)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~`;
+  const parsed = DfmCheck.parseDfmItems(txt, { gndPadDiameter: 7.906, signalPadDiameter: 12 });
+  const smd = parsed.vias.find(v => v.id === 26176);
+  const buried = parsed.vias.find(v => v.id === 8372);
+  if (!smd || smd.minLayerNum !== 1 || smd.maxLayerNum !== 1 || smd.viaSpanType !== 'surface') {
+    throw new Error('via2_8-top 层信息解析错误：' + JSON.stringify(smd));
+  }
+  if (!buried || buried.minLayerNum !== 2 || buried.maxLayerNum !== 5) {
+    throw new Error('L2-L5 埋孔层信息解析错误：' + JSON.stringify(buried));
+  }
+  const r = DfmCheck.runDfmCheck(parsed.vias, [], { minClearancePadPair: 20, diffNetOnly: true });
+  if (r.padPairStats.total !== 0 || r.padPairStats.fail !== 0 || r.padPairDefects.length !== 0) {
+    throw new Error('Top 与 L2-L5 没有公共层，不应执行孔间距检查：' + JSON.stringify(r.padPairStats));
   }
 });
 
@@ -505,6 +547,9 @@ test('孔盘到孔盘：97 项样本阈值 6 mil 时 22 对全部满足', () => 
   if (!r.padPairStats.enabled) throw new Error('没启用');
   if (r.padPairStats.total !== 22) throw new Error('应核对 22 对，实际 ' + r.padPairStats.total);
   if (r.padPairStats.fail !== 0) throw new Error('不应有超标，实际 ' + r.padPairStats.fail);
+  if (r.padPairs.length !== 22 || r.padPairs.some(p => p.status !== '满足')) {
+    throw new Error('padPairs 应保留全部 22 对满足记录，实际 ' + r.padPairs.length);
+  }
   if (Math.abs(r.padPairStats.minDist - 7.7558) > 0.001) throw new Error('最小间距应为 7.756，实际 ' + r.padPairStats.minDist);
 });
 
@@ -513,6 +558,12 @@ test('孔盘到孔盘：阈值调到 10 mil 时 8 对不满足，且按间距从
   const res = DfmCheck.parseDfmItems(txt, { gndPadDiameter: 7.906, signalPadDiameter: 12.0, gndFirstDrill: 6.0, signalFirstDrill: 6.0 });
   const r = DfmCheck.runDfmCheck(res.vias, res.traces, { minClearanceGnd: 4.01575, minClearanceSignal: 5.04725, minClearancePadPair: 10, gndPadDiameter: 7.906, signalPadDiameter: 12.0 });
   if (r.padPairStats.fail !== 8) throw new Error('应 8 对不满足，实际 ' + r.padPairStats.fail);
+  if (r.padPairs.length !== r.padPairStats.total || r.padPairs.length !== 34) {
+    throw new Error('padPairs 应保留全部满足和不满足孔对，实际 ' + r.padPairs.length);
+  }
+  if (r.padPairs.filter(p => p.status === '不满足').length !== 8 || r.padPairs.filter(p => p.status === '满足').length !== 26) {
+    throw new Error('padPairs 状态分布不正确');
+  }
   if (r.padPairDefects.length !== 8) throw new Error('明细条数不对：' + r.padPairDefects.length);
   for (let i = 1; i < r.padPairDefects.length; i++) {
     if (r.padPairDefects[i].padAirgap < r.padPairDefects[i - 1].padAirgap - 1e-9) throw new Error('没有按间距排序');
@@ -560,6 +611,40 @@ test('孔盘到孔盘：同网络对偶在「仅检查异网络」下跳过', ()
   if (skip.padPairStats.total !== 0) throw new Error('同网络应跳过');
   const keep = DfmCheck.runDfmCheck([v1, v2], [], { minClearancePadPair: 20, diffNetOnly: false });
   if (keep.padPairStats.total !== 1) throw new Error('包含同网络时应算 1 对');
+});
+
+console.log('== 同网络孔 / 不同网络孔中心距规则 ==');
+
+test('孔中心距：同网络与不同网络使用独立阈值，且不受异网线孔筛选开关影响', () => {
+  const a = mkVia(1, false, 0, 0, 1, 6); a.net = 'BUS';
+  const b = mkVia(2, false, 8, 0, 1, 6); b.net = 'BUS';
+  const c = mkVia(3, false, 20, 0, 1, 6); c.net = 'OTHER';
+  const r = DfmCheck.runDfmCheck([a, b, c], [], {
+    minCenterDistanceSameNet: 10, minCenterDistanceDiffNet: 15, diffNetOnly: true
+  });
+  if (r.sameNetCenterStats.total !== 1 || r.sameNetCenterStats.fail !== 1) throw new Error('同网络中心距统计不对：' + JSON.stringify(r.sameNetCenterStats));
+  if (r.diffNetCenterStats.total !== 2 || r.diffNetCenterStats.fail !== 1) throw new Error('不同网络中心距统计不对：' + JSON.stringify(r.diffNetCenterStats));
+  const same = r.viaCenterDefects.find(p => p.sameNet);
+  const diff = r.viaCenterDefects.find(p => !p.sameNet);
+  if (!same || same.type !== 'via_center_same_net' || same.evalDist !== 8 || same.threshold !== 10) throw new Error('同网络缺陷记录不完整');
+  if (!diff || diff.type !== 'via_center_diff_net' || diff.evalDist !== 12 || diff.threshold !== 15) throw new Error('不同网络缺陷记录不完整');
+  if (r.viaPairs.length !== 3 || r.viaPairDefects.length !== 2) throw new Error('统一孔对结果未合并中心距规则');
+});
+
+test('孔中心距：实测等于阈值判满足，两个规则可分别关闭', () => {
+  const a = mkVia(1, true, 0, 0, 1, 6); a.net = 'A';
+  const b = mkVia(2, false, 12, 0, 1, 6); b.net = 'B';
+  const r = DfmCheck.runDfmCheck([a, b], [], { minCenterDistanceSameNet: 0, minCenterDistanceDiffNet: 12 });
+  if (r.sameNetCenterStats.enabled || !r.diffNetCenterStats.enabled) throw new Error('独立启停状态不对');
+  if (r.diffNetCenterStats.total !== 1 || r.diffNetCenterStats.fail !== 0) throw new Error('中心距等于阈值应满足');
+  if (r.viaCenterPairs[0].status !== '满足' || r.viaCenterPairs[0].diff !== 0) throw new Error('等值明细判定不对');
+});
+
+test('孔中心距：跨层范围不重叠的孔对不参与判定', () => {
+  const a = mkVia(1, true, 0, 0, 1, 2); a.net = 'A';
+  const b = mkVia(2, true, 3, 0, 5, 6); b.net = 'A';
+  const r = DfmCheck.runDfmCheck([a, b], [], { minCenterDistanceSameNet: 10, minCenterDistanceDiffNet: 10 });
+  if (r.sameNetCenterStats.total !== 0 || r.diffNetCenterStats.total !== 0 || r.viaCenterPairs.length) throw new Error('不重叠孔对不应检查');
 });
 
 console.log('== 分层规则（按层覆盖阈值）==');

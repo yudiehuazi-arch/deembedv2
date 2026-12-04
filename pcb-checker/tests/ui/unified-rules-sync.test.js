@@ -40,7 +40,7 @@ function assert(cond, msg) { if (!cond) throw new Error(msg); }
     const txt = fs.readFileSync(path.join(CHECKER_DIR, 'sample/约束示例_表格型.txt'), 'utf8');
     const sets = w.parseConstraintText(txt, '表格示例.txt');
     assert(sets.length === 22, '应拆成 22 条，实际 ' + sets.length);
-    assert(sets[0].title === 'SMA-Top-L2' && sets.some(s => s.title === 'BGA-L2-L4-0.5mm'), '表格解析命名与单项页不一致');
+    assert(sets[0].title === 'SMA-TOP-L2' && sets.some(s => s.title === 'BGA-L2-L4-0.5mm'), '表格解析命名与单项页不一致');
     w.State.rules.constraintSets = sets;
     w.renderJump();
     w.renderConstraintSets();

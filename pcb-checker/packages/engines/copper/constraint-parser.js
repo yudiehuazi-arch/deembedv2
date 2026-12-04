@@ -3,12 +3,13 @@
  * 统一供 copper.html 与 unified.html 复用，消除跨页复制粘贴
  * ========================================================================== */
 (function (root, factory) {
-  var api = factory();
-  if (typeof module === 'object' && module.exports) {
-    module.exports = api;
-  }
+  var tableParser = typeof module === 'object' && module.exports
+    ? require('./layer-table-reader.js')
+    : root.LayerTableReader;
+  var api = factory(tableParser);
+  if (typeof module === 'object' && module.exports) module.exports = api;
   root.ConstraintParser = api;
-})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (TableParser) {
   'use strict';
 
   function detectKind(filename, text) {
@@ -66,9 +67,9 @@
   }
 
   function lineValue(line) {
-    var m = String(line || '').match(/^(.*?)([0-9]+(?:\.[0-9]+)?)\s*(mil|mm|um|μm)\s*$/i)
-      || String(line || '').match(/^(.+?)[\s:：|｜\t]+([0-9]+(?:\.[0-9]+)?)\s*(mil|mm|um|μm)?\s*$/i)
-      || String(line || '').match(/(.{2,80}半径)\s*([0-9]+(?:\.[0-9]+)?)\s*(mil|mm|um|μm)?/i);
+    var m = String(line || '').match(/^(.*?)([0-9]+(?:\.[0-9]+)?)\s*(mil|mm|um|μm|µm|micron|micrometer)\s*$/i)
+      || String(line || '').match(/^(.+?)[\s:：|｜\t]+([0-9]+(?:\.[0-9]+)?)\s*(mil|mm|um|μm|µm|micron|micrometer)?\s*$/i)
+      || String(line || '').match(/(.{2,80}半径)\s*([0-9]+(?:\.[0-9]+)?)\s*(mil|mm|um|μm|µm|micron|micrometer)?/i);
     if (!m) return null;
     var name = m[1].replace(/[|｜]/g, '').trim();
     if (name.length < 2 || /^(参数|尺寸|类别)$/.test(name)) return null;
@@ -180,98 +181,6 @@
     return sets;
   }
 
-  function tableKindOf(text) {
-    var s = String(text || '');
-    if (/BGA/i.test(s)) return 'BGA';
-    if (/SMA/i.test(s)) return 'SMA';
-    return '';
-  }
-
-  function sideWordOf(s) {
-    var t = String(s || '').trim();
-    if (/^(top|表层|顶层|正面)$/i.test(t)) return 'Top';
-    if (/^(bot|bottom|底层|背面)$/i.test(t)) return 'Bot';
-    var m = t.match(/^L\s*(\d+)$/i);
-    if (m) return 'L' + m[1];
-    if (/^\d+$/.test(t)) return 'L' + t;
-    return '';
-  }
-
-  function connRangeOf(text) {
-    var m = String(text || '').match(/连接层\s*(L\s*\d+|Top|Bot|表层|顶层|底层)?\s*至\s*L?\s*(\d+)/i);
-    if (m) return { start: sideWordOf(m[1] || ''), end: 'L' + m[2] };
-    var only = String(text || '').match(/连接层\s*(L\s*\d+|Top|Bot)\b/i);
-    if (only) return { start: sideWordOf(only[1]), end: '' };
-    return { start: '', end: '' };
-  }
-
-  function antiNum(v) {
-    var m = String(v == null ? '' : v).match(/-?[0-9]+(?:\.[0-9]+)?/);
-    return m ? parseFloat(m[0]) : null;
-  }
-
-  function tryLayerTable(raw, filename) {
-    var src = String(raw || '').replace(/^\uFEFF/, '');
-    if (!/反焊盘/.test(src)) return null;
-    var lines = src.split(/\r?\n/);
-    var group = '', item = '', padName = '焊盘半径', rows = [], used = {}, out = [], headerSeen = false;
-
-    function flush() {
-      if (!item || !rows.length) return;
-      var it = item, grp = group;
-      var kind = tableKindOf(grp + ' ' + it) || detectKind(grp || it, grp);
-      var ci = connRangeOf(it), cg = connRangeOf(grp);
-      var start = ci.start || cg.start;
-      var titleEnd = (ci.end || cg.end || '').replace(/^L/i, '');
-      var nums = rows.map(function (r) { return antiNum(r.anti); });
-      var maxAnti = -Infinity, endLayer = 0;
-      nums.forEach(function (v, i) {
-        if (v == null) return;
-        if (v > maxAnti) { maxAnti = v; endLayer = rows[i].layer; }
-        else if (v === maxAnti && rows[i].layer > endLayer) endLayer = rows[i].layer;
-      });
-      if (titleEnd && nums.every(function (v) { return v === maxAnti; })) endLayer = +titleEnd;
-      if (!endLayer) endLayer = +titleEnd || 0;
-      var pitch = (it.match(/间距\s*(?:为|=|：|:)?\s*([0-9]+(?:\.[0-9]+)?)\s*mm/i) || [])[1] || '';
-      var parts = [kind || '约束'];
-      if (start) parts.push(start);
-      if (endLayer) parts.push('L' + endLayer);
-      if (pitch) parts.push(pitch + 'mm');
-      var title = parts.join('-');
-      if (used[title]) { used[title]++; title += '(' + used[title] + ')'; }
-      else used[title] = 1;
-
-      var rules = [];
-      rows.forEach(function (r) {
-        var anti = String(r.anti || '').trim();
-        var pad = String(r.pad || '').trim();
-        if (anti) rules.push({ cat: '反焊盘尺寸', name: '反焊盘半径', scope: 'L' + r.layer, value: anti, unit: 'mil', raw: 'L' + r.layer + ' 反焊盘 ' + anti + 'mil' });
-        if (pad) rules.push({ cat: '焊盘尺寸', name: padName, scope: 'L' + r.layer, value: pad, unit: 'mil', raw: 'L' + r.layer + ' 焊盘 ' + pad });
-      });
-      if (!rules.length) return;
-      out.push({ kind: kind, title: title, group: grp, item: it, txtHead: it, source: filename || '导入文本', sourceType: 'text', image: '', rules: rules });
-    }
-
-    lines.forEach(function (line0) {
-      var line = String(line0 || '').trim();
-      if (!line) return;
-      var cols = line.indexOf('\t') >= 0 ? line.split('\t').map(function (s) { return s.trim(); }) : [];
-      if (cols.length >= 2 && /^层$/.test(cols[0]) && /反焊盘/.test(line)) {
-        padName = /直径/.test(cols[2] || '') ? '焊盘直径' : '焊盘半径';
-        headerSeen = true;
-        return;
-      }
-      if (headerSeen && cols.length >= 2 && /^L?\s*\d+$/i.test(cols[0]) && /[0-9]|无/.test(cols[1] || '')) {
-        rows.push({ layer: +String(cols[0]).replace(/^L/i, ''), anti: cols[1], pad: cols[2] || '' });
-        return;
-      }
-      if (/^[一二三四五六七八九十]+\s*[、.．]/.test(line) && line.length <= 80) { flush(); group = line; item = ''; rows = []; return; }
-      if (/^\d+\s*[.、．]\s*\S/.test(line) && line.length <= 80) { flush(); item = line; rows = []; return; }
-    });
-    flush();
-    return out.length ? out : null;
-  }
-
   function tryMatrix(raw, filename) {
     var rows = String(raw || '').split(/\r?\n/).map(function (s) { return s.replace(/\u0000/g, '').trim(); }).filter(Boolean);
     if (rows.length < 2) return null;
@@ -298,7 +207,7 @@
       if (!label) return;
       for (var ci = 1; ci < width; ci++) {
         var cell = row[ci] || '';
-        var m = String(cell).match(/([0-9]+(?:\.[0-9]+)?)\s*(mil|mm|um|μm)?/i);
+        var m = String(cell).match(/([0-9]+(?:\.[0-9]+)?)\s*(mil|mm|um|μm|µm|micron|micrometer)?/i);
         if (!m) continue;
         sets[ci - 1].rules.push({
           cat: typeOf(label, ''),
@@ -316,7 +225,7 @@
 
   function parseConstraintText(text, filename) {
     var raw = String(text || '').replace(/\u0000/g, '').replace(/[ \t]+\n/g, '\n');
-    var table = tryLayerTable(raw, filename);
+    var table = TableParser && TableParser.tryLayerTable(raw, filename);
     if (table) return table;
     var matrix = tryMatrix(raw, filename);
     if (matrix) return matrix;
@@ -347,7 +256,10 @@
   function fanLayerOf(set) {
     var title = String(set && set.title || '');
     var head = String(set && (set.txtHead || set.item) || '');
-    var m = title.match(/-L(\d+)(?:-|$)/i);
+    if (/^L\s*\d+\s*-\s*L\s*\d+$/i.test(title.trim())) return 0;
+    var m = title.match(/FanL\s*(\d+)/i);
+    if (m) return +m[1];
+    m = title.match(/-L(\d+)(?:-|$)/i);
     if (m) return +m[1];
     m = (head + ' ' + title).match(/L\s*(\d+)\s*层?\s*扇出/i);
     if (m) return +m[1];
@@ -402,7 +314,7 @@
     ordered.forEach(function (row) {
       var sc = row.sc;
       var layers = layersForScope(sc.scope, n, fan);
-      var src = sc.raw || ((sc.scope ? sc.scope + ' ' : '') + (sc.value || '') + (sc.unit || 'mil'));
+      var src = sc.raw || ((sc.scope ? sc.scope + ' ' : '') + (sc.value || '') + (sc.unit == null ? 'mil' : sc.unit));
       if (!layers.length) {
         if (!sc.scope) return;
         var key = 'X:' + sc.scope;
@@ -439,7 +351,7 @@
       var scope = sp.scope || ((r.scope && r.scope !== r.name) ? r.scope : '');
       var key = (r.cat || '') + '\n' + name;
       if (!index[key]) {
-        index[key] = { name: name, cat: r.cat || '', unit: r.unit || 'mil', scopes: [], values: {}, auto: {}, extras: [], unscoped: '' };
+        index[key] = { name: name, cat: r.cat || '', unit: r.unit == null ? 'mil' : r.unit, scopes: [], values: {}, auto: {}, extras: [], unscoped: '' };
         list.push(index[key]);
       }
       var c = index[key];
@@ -448,8 +360,8 @@
         c.scopes.push({
           scope: scope,
           value: r.value,
-          unit: r.unit || c.unit,
-          raw: r.raw || ((scope + ' ' + name + ' ' + r.value + (r.unit || 'mil')).trim())
+          unit: r.unit == null ? c.unit : r.unit,
+          raw: r.raw || ((scope + ' ' + name + ' ' + r.value + (r.unit == null ? 'mil' : r.unit)).trim())
         });
       } else {
         c.unscoped = r.value;
@@ -515,8 +427,8 @@
   function chipMeta(name) {
     var s = String(name || '');
     var kind = /BGA/i.test(s) ? 'BGA' : (/SMA/i.test(s) ? 'SMA' : '其他');
-    var side = /^Bot/i.test(s) ? 'Bot' : (/^Top/i.test(s) ? 'Top' : '');
-    var lm = s.match(/L(\d+)/i);
+    var side = /(?:^|-)Bot(?:tom)?(?:-|$)/i.test(s) ? 'Bot' : (/(?:^|-)Top(?:-|$)/i.test(s) ? 'Top' : '');
+    var lm = s.match(/FanL\s*(\d+)/i) || s.match(/L(\d+)/i);
     var layer = lm ? +lm[1] : 0;
     var dm = s.match(/D2M\s*([0-9.]+)/i);
     var d2m = dm ? parseFloat(dm[1]) : 0;

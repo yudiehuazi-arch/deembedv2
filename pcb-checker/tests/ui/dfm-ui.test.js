@@ -30,7 +30,7 @@ test('三栏 EDA 壳层完整、悬浮 Tips 正常、静态标题/标签无括�
   if (!d.querySelector('aside.eda-left-rail nav#tabs')) throw new Error('工序条不在左列导轨');
   if (!d.querySelector('aside.eda-right-dock .global-display-ctrl')) throw new Error('显示控制区不在右工具栏');
   const tabs = d.querySelectorAll('nav#tabs button');
-  if (tabs.length !== 5) throw new Error('页签数量应为 5，实际 ' + tabs.length);
+  if (tabs.length !== 6) throw new Error('五个工序与检查说明页签应为 6，实际 ' + tabs.length);
   [...d.querySelectorAll('h1, h2, nav#tabs button, .form-item label')].forEach(el => {
     if (/[（(].+[)）]/.test(el.textContent)) {
       throw new Error('静态文案仍含括号解释：' + el.textContent.trim());
@@ -40,6 +40,17 @@ test('三栏 EDA 壳层完整、悬浮 Tips 正常、静态标题/标签无括�
   w.EdaTooltip.show(tipCarrier);
   if ($('edaFloatingTooltip').style.display !== 'block') throw new Error('悬浮气泡未显示');
   w.EdaTooltip.hide();
+});
+
+test('孔到孔和孔到线共用对象与全部明细搜索栏', () => {
+  const search = $('inpSearch');
+  if (!search || !search.placeholder.includes('孔') || !search.placeholder.includes('走线') || !search.placeholder.includes('网络')) {
+    throw new Error('结果搜索栏未提示对象搜索范围');
+  }
+  if (!search.dataset.tip.includes('孔到孔') || !search.dataset.tip.includes('孔到线') ||
+      !search.dataset.tip.includes('全部明细') || !search.dataset.tip.includes('不区分大小写')) {
+    throw new Error('结果搜索栏未说明两种对象视图的全文匹配范围');
+  }
 });
 
 test('空间几何视图可按不显示、全显示、线到孔和孔到孔筛选不满足位置', () => {
@@ -110,20 +121,29 @@ test('独立修改信号孔与 GND 孔阈值并验证筛选、一钻更新、标
   $('inpThresholdSignal').value = '6.0';
   $('btnRunCheck').click();
 
-  const firstCk = d.querySelector('#resTableBody .ck-rev');
+  $('btnViewPairList').click();
+  const firstCk = d.querySelector('#resTableBody .ck-object-review');
   if (firstCk) {
     firstCk.click();
-    if (!d.querySelector('#resTableBody tr').classList.contains('reviewed')) throw new Error('复核勾选后未置灰');
+    $('btnFilterBad').click();
+    if (![...d.querySelectorAll('#resTableBody .ck-object-review')].some(ck => ck.checked)) {
+      throw new Error('走线对象复核状态未保留');
+    }
   }
 });
 
-test('出线层×网络聚合视图展开、XSS 防护与不可解析层名保守告警', () => {
+test('孔与走线对象视图展开、XSS 防护与不可解析层名保守告警', () => {
   $('btnViewNetGroup').click();
-  const toggleBtn = d.querySelector('.btn-toggle-net-defects');
-  if (!toggleBtn) throw new Error('缺少展开明细按钮');
+  $('btnFilterAll').click();
+  const toggleBtn = d.querySelector('#netGroupTableBody .btn-toggle-object');
+  if (!toggleBtn) throw new Error('孔对象缺少展开明细按钮');
   toggleBtn.click();
-  if (!d.querySelector('.net-defects-table')) throw new Error('子表未展开');
+  if (!d.querySelector('#netGroupTableBody > tr.dfm-object-detail')) throw new Error('孔对象逐项明细未展开');
   $('btnViewPairList').click();
+  const traceToggle = d.querySelector('#resTableBody .btn-toggle-object');
+  if (!traceToggle) throw new Error('走线对象缺少展开明细按钮');
+  traceToggle.click();
+  if (!d.querySelector('#resTableBody > tr.dfm-object-detail')) throw new Error('走线对象逐项明细未展开');
 
   const evil = '<img src=x onerror="window.__pwn=1">';
   const txt = `Total 2 Items\n\nItem 1 < Via >\n  Origin-xy: [100, 100]\n  Net: ${evil}\n  Padstack Name: P\n  Padstack Defined from <L2> to <L5>\n  Circle Drill: 3.94\n~~~~~~~~~~~~\nItem 2 < Trace >\n  Subset: SIGA\n  Net: SIG${evil}\n  Type: Seg\n  Seg Length: 100\n  Seg: xy [100, 103] xy [200, 103] Width (6.0)\n`;
@@ -190,11 +210,37 @@ test('GND 孔盘到信号孔盘间距、分层规则覆盖与规则 JSON 快照�
   w.DfmRuleConfig.loadFromObject({
     kind: 'pcb-dfm-rule-config',
     version: 1,
-    fields: { selMode: 'pad_to_trace', inpGndPadDiam: '7.906', selPadShape: 'circle', inpThresholdPadPair: '6.25' },
+    fields: { selMode: 'pad_to_trace', inpGndPadDiam: '7.906', selPadShape: 'circle', inpThresholdPadPair: '6.25', inpThresholdViaCenterSameNet: '9.5', inpThresholdViaCenterDiffNet: '11.5' },
     layerRules: [{ layers: 'Top、Bot', gnd: 4.5, sig: 5.5, pad: 6.5 }]
   });
-  if ($('inpThresholdPadPair').value !== '6.25' || $('layerRuleBody').querySelectorAll('tr[data-row]').length !== 1) {
+  if ($('inpThresholdPadPair').value !== '6.25' || $('inpThresholdViaCenterSameNet').value !== '9.5' ||
+      $('inpThresholdViaCenterDiffNet').value !== '11.5' || $('layerRuleBody').querySelectorAll('tr[data-row]').length !== 1) {
     throw new Error('JSON 规则快照恢复失败');
+  }
+});
+
+test('同网络孔与不同网络孔中心距规则进入孔到孔结果、统计卡和运行提示', () => {
+  const via = (id, x, net) => `Item ${id} < Via >\n  Origin-xy: [${x}, 0]\n  Net: ${net}\n  Padstack Name: P${id}\n  Circle Drill: 4\n`;
+  const txt = `Total 3 Items\n\n${via(1, 0, 'BUS')}\n~~~~~~~~~~~~\n${via(2, 8, 'BUS')}\n~~~~~~~~~~~~\n${via(3, 20, 'OTHER')}`;
+  $('inpThresholdPadPair').value = '0';
+  $('inpThresholdViaCenterSameNet').value = '10';
+  $('inpThresholdViaCenterDiffNet').value = '15';
+  w.loadTextData(txt, 'center-distance.txt');
+  if (w.State.checkResult !== null) throw new Error('导入中心距样本后不应自动检查');
+  w.runCheck(true);
+  const r = w.State.checkResult;
+  if (r.sameNetCenterStats.fail !== 1 || r.diffNetCenterStats.fail !== 1) throw new Error('中心距规则统计不正确');
+  if ($('statSameNetCenterBadCount').textContent !== '1 / 1' || $('statDiffNetCenterBadCount').textContent !== '1 / 2') {
+    throw new Error('中心距统计卡未渲染');
+  }
+  w.showDfmResultView('via_object'); w.State.activeFilter = 'all';
+  const mixed = w.DfmObjectViews.viaObjects(r).find(item => new Set(item.links.map(link => link.pair.targetType)).size === 2);
+  if (!mixed) throw new Error('中心距记录未归入孔对象');
+  w.State.expandedNetKeys['via:' + mixed.key] = true; w.renderResults();
+  const text = $('netGroupTableBody').textContent;
+  if (!text.includes('同网络孔中心距') || !text.includes('不同网络孔中心距')) throw new Error('孔到孔明细缺少中心距规则类型');
+  if (!/同网络孔中心距核对 1 对/.test($('runHint').textContent) || !/不同网络孔中心距核对 2 对/.test($('runHint').textContent)) {
+    throw new Error('运行提示缺少中心距核对汇总');
   }
 });
 
