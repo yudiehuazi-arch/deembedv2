@@ -16,6 +16,13 @@
     return [];
   }
 
+  function headerUnit(text) {
+    var s = String(text || '');
+    if (/micron|micrometer|(?:^|[^a-z])(?:um|μm|µm)(?:[^a-z]|$)/i.test(s)) return 'micron';
+    if (/(?:^|[^a-z])mm(?:[^a-z]|$)/i.test(s)) return 'mm';
+    return 'mil';
+  }
+
   function layerTableHeader(rawLine) {
     var cols = tableColumns(rawLine);
     if (cols.length < 2 || !/反焊盘/.test(cols.join(' ')) || !/^(?:层)?$/.test(cols[0])) return null;
@@ -27,6 +34,8 @@
       antiCol: antiCol,
       shapeCol: shapeCol,
       padCol: padCol,
+      antiUnit: headerUnit(cols[antiCol]),
+      padUnit: headerUnit(cols[padCol]),
       padName: /直径/.test(cols[padCol] || '') ? '焊盘直径' : '焊盘半径'
     };
   }
@@ -63,8 +72,8 @@
     var face = faceMatch ? canonicalFace(faceMatch[1]) : '';
     if (!face && connStart) face = canonicalFace(connStart);
     var fan = lastRegexMatch(src, /L\s*(\d+)\s*层?\s*(?:扇出|出线)|(?:扇出层|出线层|扇出走线层|扇出)\s*(?:为|是|=|＝|:|：)?\s*L?\s*(\d+)/ig);
-    var pitch = lastRegexMatch(src, /信号孔(?:中心|孔心)?(?:间距|中心距|孔距)\s*(?:为|是|=|＝|:|：)?\s*([0-9]+(?:\.[0-9]+)?)\s*(mm|mil|um|μm)/ig);
-    var d2m = lastRegexMatch(src, /D2M\s*(?:为|是|=|＝|:|：)?\s*([0-9]+(?:\.[0-9]+)?)\s*(mm|mil|um|μm)?/ig);
+    var pitch = lastRegexMatch(src, /信号孔(?:中心|孔心)?(?:间距|中心距|孔距)\s*(?:为|是|=|＝|:|：)?\s*([0-9]+(?:\.[0-9]+)?)\s*(mm|mil|um|μm|µm|micron)/ig);
+    var d2m = lastRegexMatch(src, /D2M\s*(?:为|是|=|＝|:|：)?\s*([0-9]+(?:\.[0-9]+)?)\s*(mm|mil|um|μm|µm|micron)?/ig);
     return {
       kind: kind,
       face: face,
@@ -153,9 +162,9 @@
     var rules = [];
     block.rows.forEach(function (r) {
       var anti = tableCell(r.anti, false), pad = tableCell(r.pad, false), shape = tableCell(r.shape, true);
-      if (anti) rules.push({ cat: '反焊盘尺寸', name: '反焊盘半径', scope: 'L' + r.layer, value: anti, unit: 'mil', raw: 'L' + r.layer + ' 反焊盘 ' + anti + 'mil' });
+      if (anti) rules.push({ cat: '反焊盘尺寸', name: '反焊盘半径', scope: 'L' + r.layer, value: anti, unit: block.header.antiUnit, raw: 'L' + r.layer + ' 反焊盘 ' + anti + block.header.antiUnit });
       if (shape) rules.push({ cat: '反焊盘形状', name: '反焊盘形状', scope: 'L' + r.layer, value: shape, unit: '', raw: 'L' + r.layer + ' 反焊盘形状 ' + shape });
-      if (pad) rules.push({ cat: '焊盘尺寸', name: block.header.padName, scope: 'L' + r.layer, value: pad, unit: 'mil', raw: 'L' + r.layer + ' 焊盘 ' + pad });
+      if (pad) rules.push({ cat: '焊盘尺寸', name: block.header.padName, scope: 'L' + r.layer, value: pad, unit: block.header.padUnit, raw: 'L' + r.layer + ' 焊盘 ' + pad + block.header.padUnit });
     });
     return rules;
   }

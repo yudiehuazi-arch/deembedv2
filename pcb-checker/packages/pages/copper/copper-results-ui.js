@@ -58,12 +58,12 @@
       if ($('checkHint')) $('checkHint').textContent = '请先导入数据 TXT。';
       return false;
     }
-    var pos = parseFloat($('posTol').value), val = parseFloat($('valTol').value);
+    var pos = App.inputMil('posTol', 'posTolUnit', 0.05), val = App.inputMil('valTol', 'valTolUnit', 0.01);
     var t0 = App.nowMs(), selectedSets = App.activeSets();
     UI.result = CC.runCopperCheck(UI.items, selectedSets, {
       layerCount: App.layerCount(),
-      posTol: isNaN(pos) ? 0.05 : pos,
-      valTol: isNaN(val) ? 0.01 : val,
+      posTol: pos,
+      valTol: val,
       enabled: checkEnabled(), productMode: S.scheme === 'product'
     });
     var r = UI.result;
@@ -80,7 +80,7 @@
     var bad = r.groups.reduce(function (n, g) { return n + (g.failCount || 0); }, 0);
     var bigNote = gcount > 800 ? (' 数据量 ' + gcount + ' 个过孔，默认渲染前 ' + UI.resLimit + ' 组。') : '';
     if ($('checkHint')) {
-      $('checkHint').textContent = '方案 ' + App.schemeName() + '，过孔段 ' + r.viaCount + '，信号孔组 ' + (r.signalGroupCount || 0) + '，Route Keepout ' + (r.routeKeepoutCount == null ? r.circleCount : r.routeKeepoutCount) + (r.productMode ? ('，Set=Shape 非功能焊盘 ' + (r.nonFunctionalPadCount || 0)) : '') + '，不符合 ' + bad + '。' +
+      $('checkHint').textContent = '方案 ' + App.schemeName() + '，数据单位' + App.dataUnitSummary() + '，过孔段 ' + r.viaCount + '，信号孔组 ' + (r.signalGroupCount || 0) + '，Route Keepout ' + (r.routeKeepoutCount == null ? r.circleCount : r.routeKeepoutCount) + (r.productMode ? ('，Set=Shape 非功能焊盘 ' + (r.nonFunctionalPadCount || 0)) : '') + '，不符合 ' + bad + '。' +
         '检查耗时 ' + UI.chkMs + ' ms。' + bigNote +
         (!selectedSets.length ? ' 当前检查方案没有可用规则，请在 ① 规则约束 导入对应 TXT 或切换方案。' : '') +
         (r.maxLayer > App.layerCount() ? (' 数据写到 L' + r.maxLayer + '，当前叠层按 L' + App.layerCount() + ' 比对。') : '');
@@ -537,7 +537,7 @@
             '<td class="via-source" data-tip="' + esc(sourceVia) + '">' + esc(sourceVia) + '</td>' +
             '<td class="padstack-source" data-tip="' + esc(sourcePadstack) + '">' + esc(sourcePadstack) + '</td>' +
             '<td>' + esc(row.checkType) + '</td>' +
-            '<td class="' + (fail ? 'bad' : '') + '"' + reasonTooltip + '>' + esc(row.actualText || row.actual) + '</td><td' + reasonTooltip + '>' + esc((row.expect || '无') + (row.expectedShape ? (' · ' + row.expectedShape) : '')) + '</td>' +
+            '<td class="' + (fail ? 'bad' : '') + '"' + reasonTooltip + '>' + esc(row.actualText || row.actual) + '</td><td' + reasonTooltip + '>' + esc((row.expect || '无') + (row.expectUnit && row.expectUnit !== 'mil' ? (' ' + row.expectUnit) : '') + (row.expectedShape ? (' · ' + row.expectedShape) : '')) + '</td>' +
             '<td class="' + (fail ? 'bad' : (row.status === '符合' ? 'ok' : 'muted')) + '"' + reasonTooltip + '><span class="resTxt">' + esc(row.status) + '</span>' +
             (fail ? '<span class="rvTag"' + (rvd ? '' : ' style="display:none"') + '>已复核</span>' : '') + '</td></tr>';
         });

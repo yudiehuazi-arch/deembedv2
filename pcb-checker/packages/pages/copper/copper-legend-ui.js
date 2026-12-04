@@ -42,8 +42,10 @@
       return;
     }
     box.dataset.ver = UI.runSeq + '|' + UI.viewVer;
-    var pos = ($('posTol') && !isNaN(parseFloat($('posTol').value))) ? parseFloat($('posTol').value) : 0.05;
-    var val = ($('valTol') && !isNaN(parseFloat($('valTol').value))) ? parseFloat($('valTol').value) : 0.01;
+    var pos = App.inputMil('posTol', 'posTolUnit', 0.05);
+    var val = App.inputMil('valTol', 'valTolUnit', 0.01);
+    var posLabel = ($('posTol') ? $('posTol').value : '0.05') + ' ' + ($('posTolUnit') ? $('posTolUnit').value : 'mil');
+    var valLabel = ($('valTol') ? $('valTol').value : '0.01') + ' ' + ($('valTolUnit') ? $('valTolUnit').value : 'mil');
 
     function renderReasonNetBadges(byNet) {
       var keys = Object.keys(byNet || {});
@@ -80,13 +82,13 @@
         var reasonTxt = '';
         var actualVal = row.actual, expectVal = row.expect;
         if (isMiss) {
-          reasonTxt = '<b class="bad">' + esc(row.actual) + '</b>（缺失该层' + (row.checkType === '非功能焊盘尺寸' ? '非功能焊盘' : '铜皮') + '，规则要求 ' + esc(row.expect) + ' mil）';
+          reasonTxt = '<b class="bad">' + esc(row.actual) + '</b>（缺失该层' + (row.checkType === '非功能焊盘尺寸' ? '非功能焊盘' : '铜皮') + '，规则要求 ' + esc(row.expect) + ' ' + esc(row.expectUnit || 'mil') + '）';
         } else if (row.reason) {
           reasonTxt = esc(row.reason);
-        } else if (row.actual != null && row.expect != null && !isNaN(row.actual) && !isNaN(row.expect)) {
-          var diff = row.actual - row.expect;
+        } else if (row.actual != null && row.expectMil != null && !isNaN(row.actual) && !isNaN(row.expectMil)) {
+          var diff = row.actual - row.expectMil;
           var diffStr = (diff > 0 ? '+' : '') + diff.toFixed(2);
-          reasonTxt = '实测 ' + esc(row.actual) + ' mil ≠ 规则 ' + esc(row.expect) + ' mil（偏差 ' + diffStr + ' mil）';
+          reasonTxt = '实测 ' + esc((row.expectUnit && row.expectUnit !== 'mil') ? row.actualText : (row.actual + ' mil')) + ' ≠ 规则 ' + esc(row.expect) + ' ' + esc(row.expectUnit || 'mil') + '（偏差 ' + diffStr + ' mil）';
         } else {
           reasonTxt = '实测 ' + esc(row.actual) + ' ≠ 规则 ' + esc(row.expect);
         }
@@ -177,18 +179,18 @@
       h += '</tbody></table>';
     }
 
-    h += '<div class="hint" style="margin-top:20px;padding-top:12px;border-top:1px solid var(--line)">当前比对参数：位置容差 ' + pos + ' mil，数值容差 ' + val + ' mil。</div>' +
+    h += '<div class="hint" style="margin-top:20px;padding-top:12px;border-top:1px solid var(--line)">当前比对参数：位置容差 ' + posLabel + '，数值容差 ' + valLabel + '。</div>' +
       '<h3>1. 圆弧 Shape × 完整信号孔怎么配对</h3><ol class="rules">' +
       '<li>差分网络中，与 SIG 孔段按离散孔心距相邻的 GND 命名孔段会并入同一完整孔并参与约束推算；同时单独报告 Padstack 命名不符合。网络名为 GND 的过孔不参与信号约束推算，即使 Padstack 名称包含 SIG；其他独立非 SIG 过孔也不推算尺寸约束。</li>' +
       '<li>同网络孔段中心距命中 0 / 0.025 / 0.075 / 0.125 / 0.175 mm（允许 ±0.005 mm）时组成一个完整孔。</li>' +
-      '<li>完整孔读取圆心或长圆形任一端圆弧中心距离 ≤ ' + pos + ' mil 的 Route Keepout；只纳入完整圆形或由两条等半径半圆弧与两条平行直线组成的标准长圆形，半圆允许由同心同半径且首尾连续的多条 Arc seg 拼成。</li>' +
+      '<li>完整孔读取圆心或长圆形任一端圆弧中心距离 ≤ ' + posLabel + ' 的 Route Keepout；只纳入完整圆形或由两条等半径半圆弧与两条平行直线组成的标准长圆形，半圆允许由同心同半径且首尾连续的多条 Arc seg 拼成。</li>' +
       '<li>同一物理层且几何中心一致的同类 Shape，如果大轮廓完整包住小轮廓，则合并为一项并取最大圆弧半径；不同 Set、不同层、不同中心或未完全包围时不合并。</li>' +
       '<li>产品板检查还读取 Set=Shape 作为非功能焊盘；Set=Route Keepout 与 Set=Shape 分开归组，不会互相合并。</li>' +
       '</ol>' +
       '<h3>2. 怎么推算该用哪条约束</h3><ol class="rules">' +
       '<li>从孔组 Padstack 提取 SIG、SMA/BGA 与各段连接层，Top 按 L1、Bottom 按当前叠层末层，合并得到完整层跨。</li>' +
       '<li>按常见 P/N 后缀寻找同完整层跨的差分网络孔组。配对两侧都含 HDI 或 SLP 时，只保留 Padstack 名含 HDI 或 SLP 的激光孔段，PTH 孔段不参与孔距计算。</li>' +
-      '<li>分别对 P、N 孔组内的 HDI/SLP 孔心坐标取平均，得到两个激光孔参考中心；中心距 = √(ΔX² + ΔY²)，原始 mil 值乘 0.0254 换算为 mm。</li>' +
+      '<li>导入时先依据 sq mil、sq um/μm/µm 或 sq mm 将 Via、Shape 和 Trace 几何统一换算为 mil；再分别对 P、N 孔组内 Padstack 名含 HDI 或 SLP 的孔心坐标取平均，中心距 = √(ΔX² + ΔY²)，最后换算为 mm；偏移的 PTH 孔段不参与。</li>' +
       '<li>仅当任一侧没有 HDI/SLP 孔段时，才回退到完整孔全部孔段的平均中心，保证非 HDI/SLP 信号孔仍可推算。</li>' +
       '<li>先把同一完整孔的全部原始孔段打包，严格按封装类型与打包后的完整层跨选择一条约束，再按 0.5mm / 0.6mm 等标称孔距选最近规则；不会用某个孔段层跨外的 Route Keepout 补长该孔段。</li>' +
       '</ol>' +
@@ -242,19 +244,13 @@
       var t0 = App.nowMs();
       var dec = CP.decodeBuffer(fr.result);
       var t1 = App.nowMs();
-      UI.items = CC.parseBoardItems(dec.text);
-      UI.dataVer++;
-      UI.viewVer++;
-      var t2 = App.nowMs();
-      var via = UI.items.filter(function (it) { return it.type === 'via'; }).length;
-      var sh = UI.items.filter(function (it) { return it.type === 'shape'; }).length;
-      var tr = UI.items.filter(function (it) { return it.type === 'trace'; }).length;
+      UI.dataText = dec.text; UI.dataFileName = file.name; UI.dataEncoding = dec.enc;
+      App.parseBoardText(dec.text);
+      var counts = UI.counts || {};
       UI.decMs = Math.round(t1 - t0);
-      UI.parseMsN = Math.round(t2 - t1);
       UI.fileKB = Math.round(dec.text.length / 1024);
-      UI.counts = { shape: sh, via: via, trace: tr };
       if ($('checkHint')) {
-        $('checkHint').textContent = '已读入 ' + file.name + ' · ' + dec.enc + '：Item ' + UI.items.length + '，Shape ' + sh + '，Via ' + via + '，Trace ' + tr;
+        $('checkHint').textContent = '已读入 ' + file.name + ' · ' + dec.enc + ' · ' + App.dataUnitSummary() + '：Item ' + UI.items.length + '，Shape ' + (counts.shape || 0) + '，Via ' + (counts.via || 0) + '，Trace ' + (counts.trace || 0);
       }
       runCheck();
       renderVisible();
@@ -373,7 +369,7 @@
         lines.push([
           (row.mergedShapeIds || [row.shapeId]).join(' + '), g.via.id, g.via.net || '', g.via.padstack || '', g.rule ? g.rule.title : '',
           layerDisplay, row.subset, row.sourceViaSpans || (row.sourceViaIds || []).join('/'), row.sourcePadstack || '',
-          row.checkType, row.actualText || row.actual, (row.expect || '') + (row.expectedShape ? (' · ' + row.expectedShape) : ''), row.status, (UI.reviewed[reviewKey(g, row)] ? '已复核' : '')
+          row.checkType, row.actualText || row.actual, (row.expect || '') + (row.expectUnit && row.expectUnit !== 'mil' ? (' ' + row.expectUnit) : '') + (row.expectedShape ? (' · ' + row.expectedShape) : ''), row.status, (UI.reviewed[reviewKey(g, row)] ? '已复核' : '')
         ].map(function (x) {
           return '"' + String(x == null ? '' : x).replace(/"/g, '""') + '"';
         }).join(','));
@@ -434,6 +430,16 @@
       var el = $(id);
       if (el) el.oninput = recheckSoon;
     });
+    ['posTolUnit', 'valTolUnit'].forEach(function (id) {
+      var el = $(id);
+      if (el) el.onchange = recheckSoon;
+    });
+    if ($('dataUnit')) $('dataUnit').onchange = function () {
+      if (!UI.dataText) return;
+      App.parseBoardText(UI.dataText); var c = UI.counts || {};
+      if ($('checkHint')) $('checkHint').textContent = '已' + App.dataUnitSummary() + '并重新解析：Item ' + UI.items.length + '，Shape ' + (c.shape || 0) + '，Via ' + (c.via || 0) + '，Trace ' + (c.trace || 0);
+      runCheck(); renderVisible();
+    };
 
     if ($('btnOnlyBad')) $('btnOnlyBad').onclick = function () { setResFilter('bad'); };
     if ($('btnOnlyMatched')) $('btnOnlyMatched').onclick = function () { setResFilter('matched'); };

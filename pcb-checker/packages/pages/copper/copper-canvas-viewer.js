@@ -357,7 +357,7 @@
     var layer = typeof row.layer === 'number' ? ('L' + row.layer) : String(row.layer || '—');
     var source = (row.sourceViaIds || []).map(function (id) { return 'Via ' + id; }).join('/') + ' · ' + (row.sourcePadstack || '无 Padstack');
     text.textContent = 'Via ' + g.via.id + ' · ' + (g.via.net || '无网络') + ' · L' + g.startLayer + '-L' + g.endLayer +
-      ' · ' + layer + ' ' + row.checkType + ' · 来源 ' + source + ' · 实测 ' + (row.actualText || row.actual) + ' / 规则 ' + (row.expect || '无') + (row.expectedShape ? (' · ' + row.expectedShape) : '') + ' · ' + row.status;
+      ' · ' + layer + ' ' + row.checkType + ' · 来源 ' + source + ' · 实测 ' + (row.actualText || row.actual) + ' / 规则 ' + (row.expect || '无') + (row.expectUnit && row.expectUnit !== 'mil' ? (' ' + row.expectUnit) : '') + (row.expectedShape ? (' · ' + row.expectedShape) : '') + ' · ' + row.status;
   }
 
   function visibilityStats() {

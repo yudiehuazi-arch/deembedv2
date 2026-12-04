@@ -20,20 +20,20 @@
     return pointDist(a, b) <= tol;
   }
 
-  function parseSegments(body) {
-    var out = [], re = new RegExp('(?:^|\\n)\\s*Seg:\\s*' + XY + '\\s*' + XY, 'gi'), m;
-    while ((m = re.exec(body))) out.push({ start: [+m[1], +m[2]], end: [+m[3], +m[4]] });
+  function parseSegments(body, scale) {
+    var out = [], re = new RegExp('(?:^|\\n)\\s*Seg:\\s*' + XY + '\\s*' + XY, 'gi'), m; scale = scale || 1;
+    while ((m = re.exec(body))) out.push({ start: [+m[1] * scale, +m[2] * scale], end: [+m[3] * scale, +m[4] * scale] });
     return out;
   }
 
-  function parseArcs(body) {
-    var out = [];
+  function parseArcs(body, scale) {
+    var out = []; scale = scale || 1;
     var re = new RegExp('Arc seg:\\s*' + XY + '\\s*' + XY + '[^\\n]*\\n\\s*Center-xy:\\s*\\[\\s*' + N + '\\s*,\\s*' + N + '\\s*\\]\\s*Radius\\s*\\(\\s*' + N + '\\s*\\)\\s*(CW|CCW)?', 'gi');
     var m;
     while ((m = re.exec(body))) {
       out.push({
-        start: [+m[1], +m[2]], end: [+m[3], +m[4]],
-        center: [+m[5], +m[6]], radius: +m[7], direction: String(m[8] || '').toUpperCase()
+        start: [+m[1] * scale, +m[2] * scale], end: [+m[3] * scale, +m[4] * scale],
+        center: [+m[5] * scale, +m[6] * scale], radius: +m[7] * scale, direction: String(m[8] || '').toUpperCase()
       });
     }
     return out;
@@ -134,8 +134,8 @@
     return isFinite(minX) ? { minX: minX, maxX: maxX, minY: minY, maxY: maxY } : null;
   }
 
-  function analyzeBoundary(body) {
-    var arcs = parseArcs(String(body || '')), segments = parseSegments(String(body || ''));
+  function analyzeBoundary(body, scale) {
+    var arcs = parseArcs(String(body || ''), scale), segments = parseSegments(String(body || ''), scale);
     var radii = arcs.map(function (arc) { return arc.radius; });
     var scale = radii.length ? Math.max.apply(null, radii) : 1;
     var tol = Math.max(0.01, scale * 0.002);

@@ -109,6 +109,8 @@ const sets = parseAndFill(sampleText);
     eq(micronSets.map(s => s.title), expected);
     eq(micronSets.map(s => [s.nameKeys.connectionStart, s.nameKeys.connectionEnd]),
       [['Top', 'L2'], ['Top', 'L4'], ['Bot', 'L8']]);
+    eq(micronSets.map(s => s.constraints.filter(c => /半径/.test(c.name)).map(c => c.unit)),
+      [['micron', 'micron'], ['micron', 'micron'], ['micron', 'micron']]);
     const changedValues = smaMicronText.replace(/381/g, '9999').replace(/203\.2/g, '1').replace(/152\.4/g, '8888');
     eq(parseAndFill(changedValues).map(s => s.title), expected, '仅修改表格规则值不应改变名称');
   });

@@ -67,9 +67,9 @@
   }
 
   function lineValue(line) {
-    var m = String(line || '').match(/^(.*?)([0-9]+(?:\.[0-9]+)?)\s*(mil|mm|um|μm)\s*$/i)
-      || String(line || '').match(/^(.+?)[\s:：|｜\t]+([0-9]+(?:\.[0-9]+)?)\s*(mil|mm|um|μm)?\s*$/i)
-      || String(line || '').match(/(.{2,80}半径)\s*([0-9]+(?:\.[0-9]+)?)\s*(mil|mm|um|μm)?/i);
+    var m = String(line || '').match(/^(.*?)([0-9]+(?:\.[0-9]+)?)\s*(mil|mm|um|μm|µm|micron|micrometer)\s*$/i)
+      || String(line || '').match(/^(.+?)[\s:：|｜\t]+([0-9]+(?:\.[0-9]+)?)\s*(mil|mm|um|μm|µm|micron|micrometer)?\s*$/i)
+      || String(line || '').match(/(.{2,80}半径)\s*([0-9]+(?:\.[0-9]+)?)\s*(mil|mm|um|μm|µm|micron|micrometer)?/i);
     if (!m) return null;
     var name = m[1].replace(/[|｜]/g, '').trim();
     if (name.length < 2 || /^(参数|尺寸|类别)$/.test(name)) return null;
@@ -207,7 +207,7 @@
       if (!label) return;
       for (var ci = 1; ci < width; ci++) {
         var cell = row[ci] || '';
-        var m = String(cell).match(/([0-9]+(?:\.[0-9]+)?)\s*(mil|mm|um|μm)?/i);
+        var m = String(cell).match(/([0-9]+(?:\.[0-9]+)?)\s*(mil|mm|um|μm|µm|micron|micrometer)?/i);
         if (!m) continue;
         sets[ci - 1].rules.push({
           cat: typeOf(label, ''),

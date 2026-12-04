@@ -7,6 +7,7 @@
 
   var CP = root.ConstraintParser;
   var CC = root.CopperCheck;
+  var VI = root.CopperViaInference;
 
   var S = { sets: [], queue: [], stack: 0, scheme: 'research' };
   var SCHEME_NAMES = { research: 'PCB/HDI/SLP预研板检查', product: '产品板检查' };
@@ -50,6 +51,32 @@
 
   function viewMs(t0) {
     return Math.round(nowMs() - t0);
+  }
+
+  function selectedUnit(id, fallback) {
+    var el = $(id);
+    return el && el.value ? el.value : fallback;
+  }
+
+  function inputMil(valueId, unitId, fallback) {
+    var el = $(valueId), value = el ? parseFloat(el.value) : NaN;
+    return isNaN(value) ? fallback : value * VI.coordinateScaleToMil(selectedUnit(unitId, 'mil'));
+  }
+
+  function parseBoardText(text) {
+    var t0 = nowMs(), selected = selectedUnit('dataUnit', 'auto');
+    UI.items = CC.parseBoardItems(text, selected);
+    UI.parseMsN = viewMs(t0); UI.dataVer++; UI.viewVer++;
+    UI.counts = ['shape', 'via', 'trace'].reduce(function (out, type) {
+      out[type] = UI.items.filter(function (item) { return item.type === type; }).length; return out;
+    }, {});
+    return UI.items;
+  }
+
+  function dataUnitSummary() {
+    var item = UI.items[0], selected = selectedUnit('dataUnit', 'auto');
+    var labels = { mil: 'mil', um: 'µm', mm: 'mm' }, used = item && item.sourceCoordUnit || 'mil';
+    return selected === 'auto' ? ('自动识别为 ' + labels[used]) : ('手动指定为 ' + labels[used]);
   }
 
   function schemeOfSet(set) {
@@ -388,6 +415,9 @@
     esc: esc,
     nowMs: nowMs,
     viewMs: viewMs,
+    inputMil: inputMil,
+    parseBoardText: parseBoardText,
+    dataUnitSummary: dataUnitSummary,
     layerCount: layerCount,
     updateStackHints: updateStackHints,
     reexpandAll: reexpandAll,

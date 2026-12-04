@@ -79,7 +79,8 @@ t('micron 坐标下相差 75um 的 PTH 孔段与同网络两段 SLP 打包为三
     viaBlock(57, 84910.158, '53_N', 'BGA-SLP-SIG-60drill-ring25_L1_L5', 'Top', '05IS04')
   ].join('\n');
   const vias = C.parseBoardItems(text);
-  assert(vias.length === 6 && vias.every(v => v.coordUnit === 'um'), JSON.stringify(vias));
+  assert(vias.length === 6 && vias.every(v => v.coordUnit === 'mil' && v.sourceCoordUnit === 'um'), JSON.stringify(vias));
+  near(vias[0].origin[1] - vias[1].origin[1], 75 / 25.4, 1e-9, '75um 解析为 mil');
   const units = C.attachDifferentialPitch(C.groupVias(vias, 10));
   const p = units.find(unit => unit.via.net === '53_P');
   const n = units.find(unit => unit.via.net === '53_N');
@@ -87,6 +88,32 @@ t('micron 坐标下相差 75um 的 PTH 孔段与同网络两段 SLP 打包为三
   assert(n && n.vias.length === 3 && n.via.id === '55/56/57', JSON.stringify(n && n.via));
   assert(p.startLayer === 1 && p.endLayer === 8, 'P完整层跨=' + p.startLayer + '-' + p.endLayer);
   near(p.pitchMm, 0.3, 1e-9, 'SLP差分孔距');
+});
+
+t('micron 报告的 Via、Shape 半径和 Trace 坐标统一转为 mil 后再执行检查', () => {
+  const text = [
+    'Area: 1 (sq µm)',
+    'Item 60 < Shape >', '  Set: Route Keepout', '  Subset: 05IS04',
+    '  Arc seg: xy [100160, 200000] xy [100160, 200000]',
+    '    Center-xy: [100000, 200000] Radius (160) CCW', '~~~~~~~~~~~~',
+    'Item 61 < Via >', '  Origin-xy: [100000, 200000]', '  Net: 61_P',
+    '  Padstack Name: BGA-SLP-SIG-L1-L8', '  Padstack Defined from Top to 08IS07', '~~~~~~~~~~~~',
+    'Item 62 < Trace >', '  Subset: 05IS04',
+    '  Seg: xy [100000, 200000] xy [100100, 200000]', '~~~~~~~~~~~~'
+  ].join('\n');
+  const items = C.parseBoardItems(text);
+  const shape = items.find(item => item.id === 60), trace = items.find(item => item.id === 62);
+  near(shape.radius, 160 / 25.4, 1e-9, 'Shape 半径');
+  near(shape.center[0], 100000 / 25.4, 1e-9, 'Shape 中心');
+  near(trace.pts[2] - trace.pts[0], 100 / 25.4, 1e-9, 'Trace 长度坐标');
+  const rule = { kind: 'BGA', title: 'BGA-L1-L8', constraints: [
+    { cat: '反焊盘尺寸', name: '反焊盘半径', unit: 'micron', values: { L5: '160' } }
+  ] };
+  const group = C.runCopperCheck(items, [rule], { layerCount: 10, posTol: 0.05, valTol: 0.001 }).groups[0];
+  const row = group.rows.find(item => item.shapeId === 60);
+  assert(row && row.status === '符合' && row.actualText.includes('160 micron'), JSON.stringify(group.rows));
+  near(row.expectMil, 160 / 25.4, 1e-9, '规则 micron 转 mil');
+  near(C.parseBoardItems(text, 'mil').find(item => item.id === 61).origin[0], 100000, 1e-9, '手动 mil 覆盖自动单位');
 });
 
 t('差分完整孔吸收相邻 GND 命名孔段，同时逐 Via 报 Padstack 命名不符合', () => {

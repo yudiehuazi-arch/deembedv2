@@ -14,9 +14,16 @@
 
   function coordinateUnitOf(text) {
     var s = String(text || '');
-    if (/\(\s*sq\s*(?:um|μm|micron|micrometer)s?\s*\)/i.test(s)) return 'um';
+    if (/\(\s*sq\s*(?:um|μm|µm|micron|micrometer)s?\s*\)/i.test(s)) return 'um';
     if (/\(\s*sq\s*mm\s*\)/i.test(s)) return 'mm';
     return 'mil';
+  }
+
+  function coordinateScaleToMil(unit) {
+    var normalized = String(unit || 'mil').trim().toLowerCase();
+    if (/^(?:um|μm|µm|microns?|micrometers?)$/.test(normalized)) return 1 / 25.4;
+    if (/^(?:mm|millimeters?)$/.test(normalized)) return 1 / MM_PER_MIL;
+    return 1;
   }
 
   function uniq(list) {
@@ -388,6 +395,7 @@
     SEGMENT_DISTANCES_MM: SEGMENT_DISTANCES_MM,
     SEGMENT_DISTANCE_TOL_MM: SEGMENT_DISTANCE_TOL_MM,
     coordinateUnitOf: coordinateUnitOf,
+    coordinateScaleToMil: coordinateScaleToMil,
     isSignalPadstack: isSignalPadstack,
     padstackNamingIssues: padstackNamingIssues,
     layerTokens: layerTokens,

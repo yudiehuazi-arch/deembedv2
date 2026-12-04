@@ -63,9 +63,9 @@
       addCauseScope(measured, group); return;
     }
     var dim = dimensionName(row.checkType), missing = !!row.missing || row.statusNote === '缺失层';
-    var key = [row.checkType, row.expect, missing ? 'missing' : 'value', dim ? '' : row.actual].join('|');
+    var key = [row.checkType, row.expect, missing ? 'missing' : 'value', dim ? '' : (row.actualText || row.actual)].join('|');
     var bucket = entry.causes[key] || (entry.causes[key] = newCauseBucket({
-      checkType: row.checkType || '检查项', dim: dim, expect: row.expect, actual: row.actual,
+      checkType: row.checkType || '检查项', dim: dim, expect: row.expect, actual: row.actualText || row.actual,
       missing: missing, layers: {}
     }));
     if (typeof row.layer === 'number' && row.layer > 0) bucket.layers[row.layer] = 1;

@@ -14,8 +14,8 @@
   }
   var HEAD_RE = /Item\s+(\d+)\s*<\s*(Shape|Via|Trace)\s*>/i;
   var XY_RE = /xy\s*\[\s*([+-]?[0-9.]+)\s*,\s*([+-]?[0-9.]+)\s*\]/gi;
-  function parseBoardItems(text) {
-    var raw = String(text || '').replace(/\u0000/g, ''), coordUnit = VI.coordinateUnitOf(raw);
+  function parseBoardItems(text, requestedUnit) {
+    var raw = String(text || '').replace(/\u0000/g, ''), detectedUnit = VI.coordinateUnitOf(raw), sourceUnit = requestedUnit && requestedUnit !== 'auto' ? requestedUnit : detectedUnit, coordScale = VI.coordinateScaleToMil(sourceUnit);
     var chunks = raw.split(/~{8,}/);
     var items = [];
     chunks.forEach(function (chunk) {
@@ -33,7 +33,7 @@
         subset: field('Subset'),
         net: /Not on a Net/i.test(body) ? '' : field('Net'),
         padstack: field('Padstack Name'),
-        usage: field('Usage'), coordUnit: coordUnit,
+        usage: field('Usage'), coordUnit: 'mil', sourceCoordUnit: sourceUnit, detectedCoordUnit: detectedUnit,
         radius: null,
         center: null,
         origin: null,
@@ -44,13 +44,13 @@
         head: body.slice(0, 200)
       };
       var origin = body.match(/Origin-xy:\s*\[\s*([+-]?[0-9.]+)\s*,\s*([+-]?[0-9.]+)\s*\]/i);
-      if (origin) item.origin = [+origin[1], +origin[2]];
-      if (item.type === 'shape') KS.applyGeometry(item, KS.analyzeBoundary(body));
+      if (origin) item.origin = [+origin[1] * coordScale, +origin[2] * coordScale];
+      if (item.type === 'shape') KS.applyGeometry(item, KS.analyzeBoundary(body, coordScale));
       if (item.type === 'trace') {
         var pts = [];
         XY_RE.lastIndex = 0;
         var pm;
-        while ((pm = XY_RE.exec(body))) pts.push(+pm[1], +pm[2]);
+        while ((pm = XY_RE.exec(body))) pts.push(+pm[1] * coordScale, +pm[2] * coordScale);
         item.pts = pts;
       }
       var conn = body.match(/Connections:\s*([\s\S]*?)(?:\n\s*Backdrill:|\n\s*BackDrill|$)/i);
@@ -350,7 +350,7 @@
         shapeOwners = VI.sourceOwnersForShape(shapeOwners.length ? shapeOwners : unit.vias, layer, n);
         var ownerPadstacks = shapeOwners.map(function (owner) { return owner.padstack || ''; });
         var on = inspectSignal && enabled[ctype] !== false;
-        var status = '未检查', expect = '', constraint = '', reason = '';
+        var status = '未检查', expect = '', expectMil = null, expectUnit = '', constraint = '', reason = '';
         var expectedShape = ctype === '反焊盘尺寸' && sel.rule && layer ? KS.ruleShape(sel.rule, layer, ownerPadstacks) : '';
         var actualText = (sh.shapeKind || '无法识别') + ' · 圆弧半径 ' + (sh.arcRadii || [sh.radius]).join(' / ') + ' mil';
         if (!inspectSignal || !on) status = '未检查';
@@ -361,15 +361,15 @@
           constraint = rv.constraint || '';
           if (rv.missing) { status = '无约束'; expect = rv.missing; }
           else {
-            var shapeEval = KS.evaluate(sh, rv.value, expectedShape || sh.shapeKind, valTol);
-            expect = rv.text; status = shapeEval.status; reason = shapeEval.reason; actualText = shapeEval.actualText;
+            var rvScale = VI.coordinateScaleToMil(rv.unit), shapeEval = KS.evaluate(sh, rv.value * rvScale, expectedShape || sh.shapeKind, valTol);
+            expect = rv.text; expectMil = rv.value * rvScale; expectUnit = rv.unit; status = shapeEval.status; reason = shapeEval.reason; actualText = rvScale === 1 ? shapeEval.actualText : ((sh.shapeKind || '无法识别') + ' · 圆弧半径 ' + shapeEval.actualRadii.map(function (r) { return +(r / rvScale).toFixed(6); }).join(' / ') + ' ' + rv.unit);
           }
         }
         if (mergedIds.length > 1) actualText += '（同层同心合并 ' + mergedIds.length + ' 个 ' + (ctype === '非功能焊盘尺寸' ? 'Set=Shape' : 'Route Keepout') + '，取最大半径）';
         return {
           shapeId: sh.id, mergedShapeIds: mergedIds, ownerViaIds: shapeOwners.map(function (owner) { return owner.id; }), subset: sh.subset, layer: layer, checkType: ctype,
           actual: sh.radius, actualText: actualText, shapeKind: sh.shapeKind, expectedShape: expectedShape,
-          expect: expect, status: status, constraint: constraint, reason: reason, enabled: on
+          expect: expect, expectMil: expectMil, expectUnit: expectUnit, status: status, constraint: constraint, reason: reason, enabled: on
         };
       });
       if (namingIssues.length) rows = namingIssues.map(function (issue) {
@@ -405,7 +405,7 @@
               present[ln + ':' + ctype] = 1;
               rows.push({
                 shapeId: 'none', subset: '—', layer: ln, checkType: ctype,
-                actual: ctype === '反焊盘尺寸' ? '无铜皮' : '无非功能焊盘', expect: String(v), expectedShape: ctype === '反焊盘尺寸' ? KS.ruleShape(sel.rule, ln) : '', status: '不符合',
+                actual: ctype === '反焊盘尺寸' ? '无铜皮' : '无非功能焊盘', expect: String(v), expectMil: num * VI.coordinateScaleToMil(c.unit), expectUnit: c.unit || 'mil', expectedShape: ctype === '反焊盘尺寸' ? KS.ruleShape(sel.rule, ln) : '', status: '不符合',
                 constraint: c.name || '', reason: ctype === '反焊盘尺寸' ? '规则要求检查该层，但没有匹配到同心 Route Keepout' : '规则配置了焊盘尺寸，但没有匹配到同层同心的 Set=Shape 非功能焊盘',
                 missing: true, enabled: true
               });

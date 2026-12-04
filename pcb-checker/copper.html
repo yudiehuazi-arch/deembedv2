@@ -157,14 +157,20 @@
         </div>
         <input type="file" id="dataFile" accept=".txt,text/plain" style="display:none">
         <div class="row" style="margin-top:12px">
+          <label class="fld" data-tip="自动模式读取 EDA 文本中的 sq mil、sq um、sq μm、sq µm 或 sq mm；标记缺失或不正确时可手动指定">导入数据单位
+            <select id="dataUnit"><option value="auto">自动识别</option><option value="mil">mil</option><option value="um">µm</option><option value="mm">mm</option></select>
+          </label>
+          <span class="hint">Via、Shape 和 Trace 会统一换算后再进行配对、尺寸检查与测量。</span>
+        </div>
+        <div class="row" style="margin-top:8px">
           <label class="chk" data-tip="核对 Set=Route Keepout 的圆形或长圆形 Shape；长圆形只检查形状及两端圆弧半径"><input type="checkbox" id="ckAnti" checked>检查Route Keepout反焊盘尺寸与形状</label>
           <label class="chk" data-tip="仅用于产品板检查；将 Set=Shape 作为非功能焊盘，实测圆弧半径与同层焊盘尺寸规则比较"><input type="checkbox" id="ckNfp" checked>检查Set=Shape非功能焊盘尺寸</label>
           <label class="chk" data-tip="仅用于 PCB/HDI/SLP预研板检查；产品板检查不判定 Padstack 名称"><input type="checkbox" id="ckPadstack" checked>检查Padstack层名</label>
           <span class="hint">其他 Set 和无法识别为完整圆形或标准长圆形的 Shape 不检查。</span>
         </div>
         <div class="row" style="margin-top:8px">
-          <label class="fld" data-tip="圆形圆心或长圆形任一端圆弧中心与过孔 Origin-xy 的最大配对欧氏距离">位置容差 mil <input type="number" id="posTol" value="0.05" step="0.01" min="0" style="width:74px"></label>
-          <label class="fld" data-tip="实测圆弧半径与规则标准值的最大允许绝对偏差">数值容差 mil <input type="number" id="valTol" value="0.01" step="0.001" min="0" style="width:74px"></label>
+          <label class="fld" data-tip="圆形圆心或长圆形任一端圆弧中心与过孔 Origin-xy 的最大配对欧氏距离">位置容差 <input type="number" id="posTol" value="0.05" step="0.01" min="0" style="width:74px"><select id="posTolUnit"><option value="mil">mil</option><option value="um">µm</option><option value="mm">mm</option></select></label>
+          <label class="fld" data-tip="实测圆弧半径与规则标准值的最大允许绝对偏差">数值容差 <input type="number" id="valTol" value="0.01" step="0.001" min="0" style="width:74px"><select id="valTolUnit"><option value="mil">mil</option><option value="um">µm</option><option value="mm">mm</option></select></label>
           <button type="button" class="btn" id="btnCheck">开始检查 →</button>
           <a class="btn ghost small" href="sample/铜皮数据示例.txt" download>下载数据示例</a>
           <span class="hint" id="checkHint">尚未导入数据。</span>
