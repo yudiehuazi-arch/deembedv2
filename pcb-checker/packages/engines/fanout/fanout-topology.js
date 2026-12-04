@@ -185,6 +185,45 @@
     });
     return { usedGndIndices, padMismatchList, missingVias, audit, matchedGndCount: usedGndIndices.size };
   }
+  function schemeViaIsSignal(via) {
+    const net = String(via && via.net || '').trim().toUpperCase();
+    if (net) return !net.includes('GND');
+    return /^(SIGNAL|SIG)$/i.test(String(via && via.type || '').trim());
+  }
+  function getSchemeMaximumSpan(scheme) {
+    const vias = scheme && Array.isArray(scheme.vias) ? scheme.vias : [];
+    let maximumSpan = 0;
+    for (let i = 0; i < vias.length; i++) {
+      for (let j = i + 1; j < vias.length; j++) {
+        const span = Math.hypot(vias[i].x - vias[j].x, vias[i].y - vias[j].y);
+        if (isFinite(span) && span > maximumSpan) maximumSpan = span;
+      }
+    }
+    return maximumSpan;
+  }
+  function getLibrarySchemes(library) {
+    return Array.isArray(library) ? library : (library && Array.isArray(library.schemes) ? library.schemes : []);
+  }
+  function getLibraryMaximumSchemeSpan(library) {
+    return getLibrarySchemes(library).reduce((maximumSpan, scheme) =>
+      Math.max(maximumSpan, getSchemeMaximumSpan(scheme)), 0);
+  }
+  function getLibraryMaximumSignalSpan(library) {
+    return getLibrarySchemes(library).reduce((maximumSpan, scheme) => {
+      const signalVias = (scheme && Array.isArray(scheme.vias) ? scheme.vias : []).filter(schemeViaIsSignal);
+      return Math.max(maximumSpan, getSchemeMaximumSpan({ vias: signalVias }));
+    }, 0);
+  }
+  function normalizedTolerance(distanceTolerance) {
+    const tolerance = Number(distanceTolerance);
+    return isFinite(tolerance) ? Math.max(0, tolerance) : 0;
+  }
+  function deriveFanoutLookupRadius(library, distanceTolerance = 2.0) {
+    return getLibraryMaximumSchemeSpan(library) + normalizedTolerance(distanceTolerance);
+  }
+  function deriveFanoutSignalGroupingRadius(library, distanceTolerance = 2.0) {
+    return getLibraryMaximumSignalSpan(library) + normalizedTolerance(distanceTolerance);
+  }
   function resolveSignalNetAlias(matchingVias, aliasCandidates, relativeSchemeVias, originVia, distanceTolerance, allowRecovery, missingCount) {
     const usedSignalIndices = new Set(), usedAliasIndices = new Set(), recoveries = [];
     const normalizedPadstack = via => String(via && via.padstack || '').trim().toLowerCase();
@@ -220,5 +259,7 @@
     return { resolvedSignalVias: matchingVias.concat(recoveredSignalVias), recoveredSignalVias, signalNetRecoveries: recoveries };
   }
   return { selectConnectedSignalVias, selectTraceConnectedSignalVias: selectConnectedSignalVias,
-    collapseSignalStacks, signalStackAudit, selectGndWithinSchemeFootprint, matchCompanionGnd, resolveSignalNetAlias };
+    collapseSignalStacks, signalStackAudit, selectGndWithinSchemeFootprint, matchCompanionGnd, resolveSignalNetAlias,
+    getSchemeMaximumSpan, getLibraryMaximumSchemeSpan, getLibraryMaximumSignalSpan,
+    deriveFanoutLookupRadius, deriveFanoutSignalGroupingRadius };
 });

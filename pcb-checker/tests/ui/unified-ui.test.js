@@ -59,6 +59,7 @@ async function test(name, fn) {
     tabs[0].click();
     if ($('edaActiveStageLabel').textContent.trim() !== '① 数据导入') throw new Error('面包屑未同步：' + $('edaActiveStageLabel').textContent);
     if (d.querySelectorAll('#tabRules .rule-acc').length !== 5) throw new Error('规则配置应含 5 个引擎手风琴');
+    if ($('cfgClusterDist')) throw new Error('综合页不应再显示孔连通聚类中心距阈值');
     if (d.querySelectorAll('#tabData .data-cat-box').length !== 4) throw new Error('数据导入应含 4 个数据框');
     if (!$('cfgCheckNfp') || !$('cfgCheckNfp').disabled || $('cfgCheckPadstackLayers').disabled) throw new Error('预研板约束检查开关状态错误');
   });

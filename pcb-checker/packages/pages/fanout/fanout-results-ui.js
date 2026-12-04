@@ -246,9 +246,7 @@
     var txt = (rawInMemory && taVal.indexOf('[ 已加载大型文件:') === 0) ? rawInMemory : taVal;
     if (!txt) { alert('请先上传或粘贴 PCB 过孔 / 走线数据 TXT'); return; }
 
-    syncClusterDistUnit();
     syncDistTolerance();
-    var clusterDistInMil = State.clusterDistMil;
     var distTol = State.distToleranceMil;
     var allowRot = document.getElementById('chkAllowRotation').checked;
     var allowMir = document.getElementById('chkAllowMirror').checked;
@@ -256,7 +254,6 @@
 
     var parsedInput = FC.parseFanoutInputData(txt, root.fanoutUnitToMil(1));
     var res = FC.runFanoutInspection({ vias: parsedInput.vias, traces: parsedInput.traces }, State.library, {
-      clusterThreshold: clusterDistInMil,
       distanceTolerance: distTol,
       allowRotation: allowRot,
       allowMirror: allowMir,

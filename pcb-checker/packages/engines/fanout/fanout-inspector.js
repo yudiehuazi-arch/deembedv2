@@ -11,9 +11,6 @@ var parser = (typeof module === "object" && module.exports) ? require("./fanout-
   root.FanoutChecker = Object.assign(root.FanoutChecker || {}, api);
 })(typeof globalThis !== "undefined" ? globalThis : this, function (parser, schemeMod, clusterMod, topologyMod) {
   "use strict";
-  var MM_PER_MIL = parser.MM_PER_MIL;
-  var MIL_PER_MM = parser.MIL_PER_MM;
-  var dist2D = parser.dist2D;
   var roundN = parser.roundN;
   var candidateRotations = parser.candidateRotations;
   var parseViaData = parser.parseViaData, parseTraceData = parser.parseTraceData,
@@ -24,7 +21,9 @@ var parser = (typeof module === "object" && module.exports) ? require("./fanout-
     matchCompanionGnd = topologyMod.matchCompanionGnd, resolveSignalNetAlias = topologyMod.resolveSignalNetAlias;
   var parseFanoutInputData = parser.parseFanoutInputData, summarizeTraceData = parser.summarizeTraceData,
     associateTracesWithClusters = parser.associateTracesWithClusters;
-  function buildGndSpatialIndex(gndVias, cellSize = 35) {
+  var deriveFanoutLookupRadius = topologyMod.deriveFanoutLookupRadius,
+    deriveFanoutSignalGroupingRadius = topologyMod.deriveFanoutSignalGroupingRadius;
+  function buildGndSpatialIndex(gndVias, cellSize = 1) {
     const grid = new Map();
     for (let i = 0; i < gndVias.length; i++) {
       const v = gndVias[i];
@@ -64,7 +63,7 @@ var parser = (typeof module === "object" && module.exports) ? require("./fanout-
     const match = String(net || '').trim().match(/_([PN])$/i);
     return match ? match[1].toUpperCase() : '';
   }
-  function groupSignalUnits(activeSignalVias, maxDiffDistMil = 35.0) {
+  function groupSignalUnits(activeSignalVias, maxDiffDistMil = 0) {
     const diffGroups = new Map();
     const singleVias = [];
     for (let i = 0; i < activeSignalVias.length; i++) {
@@ -211,13 +210,15 @@ var parser = (typeof module === "object" && module.exports) ? require("./fanout-
           signalNetFailCount: 0,
           noMatchCount: 0,
           schemeCoverage: {},
-          elapsedMs,
-          clusterThreshold: 80.0,
-          clusterThresholdMm: 80.0 * MM_PER_MIL
+          elapsedMs
         }
       };
     }
     const distTol = options.distanceTolerance != null ? options.distanceTolerance : 2.0;
+    // 全孔跨度保证候选 GND/顶层 Pin 不漏检；信号孔跨度单独约束差分编组，避免远端 GND 拉大编组范围。
+    const lookupRadius = deriveFanoutLookupRadius(library, distTol);
+    const signalGroupingRadius = deriveFanoutSignalGroupingRadius(library, distTol);
+    const spatialCellSize = Math.max(lookupRadius, 1.0);
     const allowRotation = options.allowRotation !== false;
     const allowMirror = options.allowMirror !== false;
     const gndVias = vias.filter(v => v.net && v.net.toUpperCase().includes('GND'));
@@ -231,9 +232,9 @@ var parser = (typeof module === "object" && module.exports) ? require("./fanout-
       ((via.hasShapeConnections && via.hasTopShapeConnection) || (!via.hasConnections && via.isTopOnlyPadstack)) &&
       /^SMD\s+Pin$/i.test(String(via.usage || '').trim()) &&
       !via.hasTraceConnections && !(via.connectedViaIds || []).length && Number(via.drill || 0) === 0);
-    const gndIndex = buildGndSpatialIndex(gndVias, 35);
-    const companionIndex = buildGndSpatialIndex(availableCompanionSignals, 35);
-    const signalUnits = groupSignalUnits(activeSignalVias, 35.0);
+    const gndIndex = buildGndSpatialIndex(gndVias, spatialCellSize);
+    const companionIndex = buildGndSpatialIndex(availableCompanionSignals, spatialCellSize);
+    const signalUnits = groupSignalUnits(activeSignalVias, signalGroupingRadius);
     let passCount = 0;
     let exactPassCount = 0;
     let padstackFailCount = 0;
@@ -252,13 +253,13 @@ var parser = (typeof module === "object" && module.exports) ? require("./fanout-
       const unitNets = new Set(unitSigVias.map(via => String(via.net || '').toUpperCase()));
       // Shape-only 或无 Connections 的零钻顶层 Pin 不独立触发检查，也不因同网络直接激活；仅作为局部候选，
       // 在 Padstack 与变换后的方案信号位置唯一对应时补入。异网候选仍只允许恢复一个对象。
-      const nearbyCompanionSignals = companionIndex.findGndNear(unit.centroid.x, unit.centroid.y, 80.0)
+      const nearbyCompanionSignals = companionIndex.findGndNear(unit.centroid.x, unit.centroid.y, lookupRadius)
         .map(item => item.via).filter(via => !usedCompanionSignalIds.has(String(via.id)));
       const companionSignalCandidates = nearbyCompanionSignals.filter(via => unitNets.has(String(via.net || '').toUpperCase()));
       const netAliasCandidates = nearbyCompanionSignals.filter(via => !unitNets.has(String(via.net || '').toUpperCase()));
       const netAliasCandidateIds = new Set(netAliasCandidates.map(via => String(via.id)));
       let matchingSignalVias = physicalSignalVias.slice();
-      const nearbyGnd = gndIndex.findGndNear(unit.centroid.x, unit.centroid.y, 80.0).map(item => item.via);
+      const nearbyGnd = gndIndex.findGndNear(unit.centroid.x, unit.centroid.y, lookupRadius).map(item => item.via);
       let candidateVias = [...matchingSignalVias, ...nearbyGnd];
       let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
       let spanX = 0, spanY = 0, maxSpan = 0;
@@ -560,9 +561,7 @@ var parser = (typeof module === "object" && module.exports) ? require("./fanout-
       signalNetFailCount,
       noMatchCount,
       schemeCoverage,
-      elapsedMs,
-      clusterThreshold: 80.0,
-      clusterThresholdMm: 80.0 * MM_PER_MIL
+      elapsedMs
     };
     return {
       success: true,

@@ -199,15 +199,16 @@ test('新建自定义扇出方案模态框与保存、全模块数据单位切�
 
   const dataUnit = document.getElementById('selFanoutDataUnit');
   assert.deepStrictEqual(Array.from(dataUnit.options, option => option.textContent), ['Mil', 'Inch', 'Micron', 'Millimeter', 'Centimeter']);
-  window.setClusterThresh(1.5, 'millimeter');
-  assert.ok(Math.abs(parseFloat(document.getElementById('inpClusterDist').value) - (1.5 / 0.0254)) < 0.1);
+  assert.strictEqual(document.getElementById('inpClusterDist'), null);
+  window.setDistTol(1.5, 'millimeter');
+  assert.ok(Math.abs(parseFloat(document.getElementById('inpDistTol').value) - (1.5 / 0.0254)) < 0.1);
   dataUnit.value = 'mm';
   window.onFanoutDataUnitChange();
-  assert.ok(Math.abs(parseFloat(document.getElementById('inpClusterDist').value) - 1.5) < 0.001);
+  assert.ok(Math.abs(parseFloat(document.getElementById('inpDistTol').value) - 1.5) < 0.001);
   assert.strictEqual(document.querySelector('[data-fanout-unit-label]').textContent, 'mm');
   dataUnit.value = 'mil';
   window.onFanoutDataUnitChange();
-  window.setClusterThresh(2.0, 'millimeter');
+  window.setDistTol(2.0, 'mil');
 });
 
 test('26 孔 + 71 段走线导入、聚类比对、结果筛选、2D 视口同步复核与规律页', () => {

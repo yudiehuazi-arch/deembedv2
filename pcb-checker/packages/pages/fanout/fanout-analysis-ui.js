@@ -331,8 +331,6 @@
     root.showExportBox('diff_fanout_analysis_' + Date.now() + '.csv', csv, '共 ' + data.length + ' 组记录。', 'text/csv');
   }
 
-  root.setClusterThresh = setClusterThresh;
-
   root.renderAnalysisTab = renderAnalysisTab;
   root.setAnalysisFilter = setAnalysisFilter;
   root.applyAnalysisFilters = applyAnalysisFilters;

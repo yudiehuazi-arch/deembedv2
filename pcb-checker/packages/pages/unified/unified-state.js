@@ -81,7 +81,6 @@ const State = {
     },
     // 4. Fanout Schemes Library
     fanout: {
-      clusterRadiusMm: 2.0,
       geomTolMil: 0.5,
       centerDistTolMil: 1.0
     },

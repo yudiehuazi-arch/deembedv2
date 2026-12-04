@@ -86,7 +86,6 @@ function exportMasterRules() {
       layerRules: UnifiedDfmLayerRules.rows
     },
     fanout: {
-      clusterRadius: parseFloat($('cfgClusterDist')?.value) || 2.0,
       geomTol: parseFloat($('cfgGeomTol')?.value) || 0.5,
       centerDistTol: parseFloat($('cfgCenterDistTol')?.value) || 1.0
     },
@@ -361,7 +360,6 @@ function handleFanoutRulesFile(e) {
       if (res.success && res.schemes && res.schemes.length > 0) {
         State.rules.fanoutSchemes = res.schemes;
         const meta = res.meta || {};
-        if (meta.clusterRadiusMm && $('cfgClusterDist')) $('cfgClusterDist').value = meta.clusterRadiusMm;
         if (meta.geomTolMil && $('cfgGeomTol')) $('cfgGeomTol').value = meta.geomTolMil;
         if (meta.centerDistTolMil && $('cfgCenterDistTol')) $('cfgCenterDistTol').value = meta.centerDistTolMil;
         renderFanoutSchemesGrid();

@@ -48,11 +48,8 @@
     inspectionDataUnit: '',
     unitResultsStale: false,
     dataUnit: 'mil',
-    clusterDistMil: 2.0 * FC.MIL_PER_MM,
     distToleranceMil: 2.0,
-    // Legacy aliases remain canonical mil for callers outside the page package.
-    clusterDist: 2.0 * FC.MIL_PER_MM,
-    clusterDistUnit: 'mil',
+    // Legacy alias remains canonical mil for callers outside the page package.
     distTolerance: 2.0,
     allowRotation: true,
     allowMirror: true,
@@ -141,7 +138,6 @@
   function onFanoutDataUnitChange() {
     var select = document.getElementById('selFanoutDataUnit');
     State.dataUnit = FC.normalizeFanoutDataUnit ? FC.normalizeFanoutDataUnit(select ? select.value : State.dataUnit) : (select ? select.value : State.dataUnit);
-    State.clusterDistUnit = State.dataUnit;
     State.unitResultsStale = Boolean(State.inspectionDataUnit && State.inspectionDataUnit !== State.dataUnit);
     var unitNotice = document.getElementById('fanoutUnitStaleNotice');
     if (unitNotice) unitNotice.hidden = !State.unitResultsStale;

@@ -19,7 +19,7 @@
       <a href="portal.html" class="eda-portal-link" data-tip="返回统一入口启动台">启动台</a>
     </div>
     <h1>PCB 扇出方案检查工具 <span class="tag">FAN</span></h1>
-    <span class="sub">统一数据单位 → 扇出模板库 → 连通聚类 → 刚体姿态不变匹配 → 星座图复核</span>
+    <span class="sub">统一数据单位 → 扇出模板库 → 出线信号孔筛选 → 刚体姿态不变匹配 → 星座图复核</span>
   </header>
 
   <div class="eda-rail-section">
@@ -28,7 +28,7 @@
       <a href="index.html" data-code="TRC" data-tip="网络走线线宽组合顺序、线长区间与差分对等长核对">走线检查</a>
       <a href="copper.html" data-code="CON" data-tip="叠层约束表解析、过孔配对与反焊盘逐层尺寸核对">约束检查</a>
       <a href="dfm.html" data-code="DFM" data-tip="孔-孔、线-孔及异网孔盘 Airgap 几何间距测量与分层判定">加工能力检查</a>
-      <a href="fanout.html" class="active" data-code="FAN" data-tip="过孔连通聚类、刚体变换方案匹配与孔心距分色预览">扇出方案检查</a>
+      <a href="fanout.html" class="active" data-code="FAN" data-tip="出线信号孔触发、刚体变换方案匹配与孔心距分色预览">扇出方案检查</a>
       <a href="pour.html" data-code="POR" data-tip="孔经过层铺铜、异型铜皮比对、参考层走线投影与两侧邻近铜、碎铜与圆弧半径核对">铜皮检查</a>
       <a href="unified.html" data-code="UNI" data-tip="四槽位数据输入与五大检查引擎联动汇总工作台">综合一体化检查</a>
     </div>
@@ -38,7 +38,7 @@
     <div class="eda-rail-label">工序流程 <span data-tip="支持快捷键 Alt+1..6 快速切换工序">Alt+1..6</span></div>
     <nav id="tabs">
       <button type="button" data-tab="tabLibrary" class="active" data-tip="定义、对比、预览、改名或批量导入标准扇出过孔拓扑模板"><span>① 扇出方案库</span><span class="badge" id="badgeSchemeCount">6</span></button>
-      <button type="button" data-tab="tabImport" data-tip="导入过孔与走线 TXT 并配置连通聚类阈值与旋转容差"><span>② 检查数据导入</span></button>
+      <button type="button" data-tab="tabImport" data-tip="导入过孔与走线 TXT 并配置几何匹配容差与允许姿态"><span>② 检查数据导入</span></button>
       <button type="button" data-tab="tabResults" data-tip="核对各孔群拓扑与 Padstack 匹配结论并执行人工复核"><span>③ 检查结果与异常分析</span><span class="badge" id="badgeClusterCount">0</span></button>
       <button type="button" data-tab="tabCanvas" data-tip="浏览 2D 孔群包络、扇出走线与缺失地孔坐标提示"><span>④ 空间几何 2D 视口</span></button>
       <button type="button" data-tab="tabAnalysis" data-tip="统计各方案命中覆盖率与差分网络扇出异常分布"><span>⑤ 方案覆盖率与规律分析</span></button><button type="button" data-tab="tabGuide" data-tip="查看本模块完整操作流程、检查方案与符合/不符合验证标准"><span>⑥ 检查说明</span></button>
@@ -73,7 +73,7 @@
         <div class="val"><span id="statTotalTraces">0</span> <span class="stat-unit-sub" id="statTraceMeta">段 · 0层/0网络</span></div>
       </div>
       <div class="stat-box">
-        <div class="lbl" data-tip="按空间中心距连通分量自动分割出的独立扇出孔群数">分割孔群数</div>
+        <div class="lbl" data-tip="由具备出线连接的信号孔触发并按方案拓扑形成的检查组数">检查孔群数</div>
         <div class="val"><span id="statTotalClusters">0</span></div>
       </div>
       <div class="stat-box ok">
@@ -127,17 +127,8 @@
     <!-- ================= ② 检查数据导入 ================= -->
     <section id="tabImport" class="tab">
       <div class="card">
-        <div class="row" style="justify-content:space-between;align-items:center"><h2>导入待检过孔与走线数据 <span class="eda-tip" tabindex="0" data-tip="同步解析 Via 与 Trace / Trace Seg 块，执行连通分量分割、刚体旋转/镜像比对并关联出线层走线">?</span></h2><span class="badge-tag purple">源数据单位：<b data-fanout-unit-name>Mil</b></span></div>
+        <div class="row" style="justify-content:space-between;align-items:center"><h2>导入待检过孔与走线数据 <span class="eda-tip" tabindex="0" data-tip="同步解析 Via 与 Trace / Trace Seg 块，由出线信号孔触发刚体旋转/镜像方案比对并关联出线层走线">?</span></h2><span class="badge-tag purple">源数据单位：<b data-fanout-unit-name>Mil</b></span></div>
         <div class="form-grid">
-          <div class="form-item">
-            <label data-tip="中心距小于等于该阈值的过孔归入同一扇出孔群">孔连通聚类中心距阈值</label>
-            <div style="display:flex;gap:6px;align-items:center">
-              <input type="number" id="inpClusterDist" value="78.7402" step="0.1" min="0.00001" style="flex:1" onchange="syncClusterDistUnit()">
-              <span class="badge-tag purple" data-fanout-unit-label>mil</span>
-            </div>
-            <div class="chip-bar" id="historyClusterChips"></div>
-          </div>
-
           <div class="form-item">
             <label data-tip="实测孔心距与模板标准孔心距允许的最大绝对偏差">几何中心距匹配容差 <span data-fanout-unit-label>mil</span></label>
             <input type="number" id="inpDistTol" value="2.0" step="0.1" min="0.00001" onchange="syncDistTolerance()">

@@ -374,7 +374,7 @@ function runDfmEngine(ctx) {
   return dfmChecks;
 }
 
-/** 扇出方案检查：孔群聚类与方案匹配。结果写入 State.results 并返回缺陷条目。 */
+/** 扇出方案检查：出线信号孔触发与方案拓扑匹配。结果写入 State.results 并返回缺陷条目。 */
 function runFanoutEngine(ctx) {
   const { tDfmFanout, parsedDfmFanout } = ctx;
   // ==========================================
@@ -383,8 +383,6 @@ function runFanoutEngine(ctx) {
   const fanoutChecks = [];
   const fanoutEngine = (typeof FanoutChecker !== 'undefined') ? FanoutChecker : null;
   if (tDfmFanout && fanoutEngine && parsedDfmFanout.vias.length > 0) {
-    const clusterDistMil = (parseFloat($('cfgClusterDist')?.value) || 2.0) * 39.37007874;
-    const geomTolMil = parseFloat($('cfgGeomTol')?.value) || 0.5;
     const centerDistTolMil = parseFloat($('cfgCenterDistTol')?.value) || 1.0;
 
     const fanoutLib = new fanoutEngine.FanoutLibrary();
@@ -399,7 +397,6 @@ function runFanoutEngine(ctx) {
 
     // 保留原始 Item 的 Connections 信息，确保仅有实际出线连接的信号孔参与扇出检查。
     const fRes = fanoutEngine.runFanoutInspection(tDfmFanout, fanoutLib, {
-      clusterThreshold: clusterDistMil,
       distanceTolerance: centerDistTolMil,
       allowRotation: true,
       allowMirror: true,

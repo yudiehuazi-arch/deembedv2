@@ -28,7 +28,7 @@
       <a href="index.html" data-code="TRC" data-tip="网络走线线宽组合顺序、线长区间与差分对等长核对">走线检查</a>
       <a href="copper.html" data-code="CON" data-tip="叠层约束表解析、过孔配对与反焊盘逐层尺寸核对">约束检查</a>
       <a href="dfm.html" data-code="DFM" data-tip="孔-孔、线-孔及异网孔盘 Airgap 几何间距测量与分层判定">加工能力检查</a>
-      <a href="fanout.html" data-code="FAN" data-tip="过孔连通聚类、刚体变换方案匹配与孔心距分色预览">扇出方案检查</a>
+      <a href="fanout.html" data-code="FAN" data-tip="出线信号孔触发、刚体变换方案匹配与孔心距分色预览">扇出方案检查</a>
       <a href="pour.html" data-code="POR" data-tip="孔经过层铺铜、异型铜皮比对、参考层走线投影与两侧邻近铜、碎铜与圆弧半径核对">铜皮检查</a>
       <a href="unified.html" class="active" data-code="UNI" data-tip="四槽位数据输入与五大检查引擎联动汇总工作台">综合一体化检查</a>
     </div>
@@ -350,7 +350,7 @@
 
                 <div class="rule-acc">
           <div class="rule-acc-header" onclick="toggleAcc(this)">
-            <h4>4. 扇出方案检查规则 <span class="eda-tip" tabindex="0" data-tip="空间连通聚类 + 刚体拓扑方案库比对">?</span></h4>
+            <h4>4. 扇出方案检查规则 <span class="eda-tip" tabindex="0" data-tip="出线信号孔触发 + 刚体拓扑方案库比对">?</span></h4>
             <div style="display:flex;gap:4px" onclick="event.stopPropagation()">
               <button class="btn sec small" style="padding:2px 6px" onclick="importFanoutRulesPrompt()">导入方案库 JSON</button>
               <button class="btn sec small" style="padding:2px 6px" onclick="exportFanoutRulesPrompt()">导出方案库 JSON</button>
@@ -381,19 +381,15 @@
               </div>
             </div>
 
-            <!-- Clustering & Matching Parameter Toolbar -->
+            <!-- Topology Matching Parameter Toolbar -->
             <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:12px;padding:8px 12px;background:#f8fafc;border:1px solid #e3e8ef;border-radius:6px;font-size:12px;color:#6b7280">
               <span style="font-weight:600;color:#111827">拓扑检查判据:</span>
-              <div style="display:flex;align-items:center;gap:4px">
-                <span>孔连通聚类分割判据:</span>
-                <input type="number" id="cfgClusterDist" value="2.0" step="0.1" min="0.1" style="width:60px"> mm
-              </div>
               <div style="display:flex;align-items:center;gap:4px">
                 <span>刚体比对容差:</span>
                 <input type="number" id="cfgGeomTol" value="0.5" step="0.1" style="width:55px"> mil
               </div>
               <div style="display:flex;align-items:center;gap:4px">
-                <span>中心距允许超差:</span>
+                <span>几何中心距匹配容差:</span>
                 <input type="number" id="cfgCenterDistTol" value="1.0" step="0.1" style="width:55px"> mil
               </div>
               <div style="display:flex;align-items:center;gap:4px">

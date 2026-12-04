@@ -17,6 +17,12 @@ var parser = (typeof module === "object" && module.exports) ? require("./fanout-
   var isSignalVia = parser.isSignalVia;
   var syncLibraryPadstackColors = palette.syncLibraryPadstackColors;
   var resetPadstackColorRegistry = palette.resetPadstackColorRegistry;
+  function normalizeSchemeNet(via) {
+    const net = String(via.net || '').trim();
+    if (net) return net;
+    const type = String(via.type || '').trim().toLowerCase();
+    return type === 'gnd' ? 'GND' : (type === 'signal' || type === 'sig' ? 'SIG' : '');
+  }
   class FanoutScheme {
     constructor(options = {}) {
       this.id = options.id || `scheme_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
@@ -31,7 +37,7 @@ var parser = (typeof module === "object" && module.exports) ? require("./fanout-
         x: (v.x || 0) * unitScale,
         y: (v.y || 0) * unitScale,
         padstack: (v.padstack || 'STANDARD_VIA').trim(),
-        net: (v.net || '').trim(),
+        net: normalizeSchemeNet(v),
         role: (v.role || '').trim(),
         drill: (v.drill || 0) * unitScale
       }));

@@ -57,9 +57,9 @@ test('新建自定义扇出方案模态框与保存', () => {
   assert.strictEqual(window.State.library.schemes.length, 7, '方案库应增加至 7 个方案');
 });
 
-// 3. 全模块统一数据单位与聚类阈值换算测试
-test('设置数据单位位于方案库前并统一换算聚类阈值', () => {
-  const inpCluster = document.getElementById('inpClusterDist');
+// 3. 全模块统一数据单位与几何中心距匹配容差换算测试
+test('设置数据单位位于方案库前并仅保留几何中心距匹配容差', () => {
+  const inpTolerance = document.getElementById('inpDistTol');
   const selUnit = document.getElementById('selFanoutDataUnit');
   const unitCard = document.getElementById('cardFanoutDataUnit');
   const libraryHeading = Array.from(document.querySelectorAll('#tabLibrary h2')).find(el => el.textContent.includes('扇出方案库管理'));
@@ -67,21 +67,23 @@ test('设置数据单位位于方案库前并统一换算聚类阈值', () => {
   assert.ok(unitCard.compareDocumentPosition(libraryHeading) & window.Node.DOCUMENT_POSITION_FOLLOWING, '数据单位设置必须位于方案库管理之前');
   assert.deepStrictEqual(Array.from(selUnit.options, option => option.textContent), ['Mil', 'Inch', 'Micron', 'Millimeter', 'Centimeter']);
   assert.strictEqual(selUnit.value, 'mil', '默认数据单位应为 Mil');
-  assert.ok(Math.abs(parseFloat(inpCluster.value) - (2 / 0.0254)) < 0.01, '默认聚类中心距应以 Mil 显示等值 2 mm');
+  assert.strictEqual(document.getElementById('inpClusterDist'), null, '不应再显示孔连通聚类中心距阈值');
+  assert.strictEqual(document.getElementById('historyClusterChips'), null, '不应再显示聚类阈值历史快捷值');
+  assert.strictEqual(Object.prototype.hasOwnProperty.call(window.State, 'clusterDistMil'), false, '页面状态不应再保留聚类阈值');
 
-  window.setClusterThresh(1.5, 'millimeter');
-  assert.ok(Math.abs(window.State.clusterDistMil - (1.5 / 0.0254)) < 0.001);
-  assert.ok(Math.abs(parseFloat(inpCluster.value) - (1.5 / 0.0254)) < 0.01);
+  window.setDistTol(1.5, 'millimeter');
+  assert.ok(Math.abs(window.State.distToleranceMil - (1.5 / 0.0254)) < 0.001);
+  assert.ok(Math.abs(parseFloat(inpTolerance.value) - (1.5 / 0.0254)) < 0.01);
 
   selUnit.value = 'mm';
   window.onFanoutDataUnitChange();
   assert.strictEqual(window.State.dataUnit, 'mm');
-  assert.ok(Math.abs(parseFloat(inpCluster.value) - 1.5) < 0.001, '切换统一单位后阈值应显示等值 Millimeter 数值');
+  assert.ok(Math.abs(parseFloat(inpTolerance.value) - 1.5) < 0.001, '切换统一单位后容差应显示等值 Millimeter 数值');
   assert.strictEqual(document.querySelector('[data-fanout-unit-label]').textContent, 'mm');
 
   selUnit.value = 'mil';
   window.onFanoutDataUnitChange();
-  window.setClusterThresh(2.0, 'millimeter');
+  window.setDistTol(2.0, 'mil');
 });
 
 // 4. 载入 26孔测试数据并执行检查测试
@@ -91,7 +93,6 @@ test('26孔测试数据导入、聚类与比对执行', () => {
 
   // Run synchronously for test; page state retains canonical mil for engine boundaries.
   const res = window.FanoutChecker.runFanoutInspection(sampleTxt, window.State.library, {
-    clusterThreshold: window.State.clusterDistMil,
     distanceTolerance: 2.0,
     allowRotation: true,
     allowMirror: true

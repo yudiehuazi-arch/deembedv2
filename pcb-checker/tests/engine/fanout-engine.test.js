@@ -16,6 +16,10 @@ const {
   matchClusterToLibrary,
   runFanoutInspection,
   getStandardPresetSchemes,
+  getLibraryMaximumSchemeSpan,
+  getLibraryMaximumSignalSpan,
+  deriveFanoutLookupRadius,
+  deriveFanoutSignalGroupingRadius,
   candidateRotations,
   buildConnectorDistanceColorMap,
   classifyGroundSymmetry,
@@ -132,6 +136,42 @@ Item 3                < Via >
   assert.strictEqual(clusters[1].viaCount, 2, '第二个孔整体包含 2 个孔');
   assert.strictEqual(clusters[2].viaCount, 1, '第三个孔整体为孤立单孔');
   console.log('  PASS  空间距离连通聚类算法 (2mm 连通分量)');
+}
+
+// 当前信号优先检查自动按“方案库最大孔群跨度 + 匹配容差”检索候选孔。
+{
+  const library = new FanoutLibrary();
+  library.addScheme(new FanoutScheme({
+    id: 'scheme_auto_lookup_120mil',
+    name: '自动检索半径测试方案',
+    vias: [
+      { id: 1, x: 0, y: 0, padstack: 'AUTO_SIG', net: 'AUTO_SIG', role: '信号孔' },
+      { id: 2, x: 120, y: 0, padstack: 'AUTO_GND', net: 'GND', role: '远端伴随地孔' }
+    ]
+  }));
+  library.addScheme(new FanoutScheme({
+    id: 'scheme_auto_signal_group_100mil',
+    name: '自动信号编组半径测试方案',
+    vias: [
+      { id: 1, x: 0, y: 0, padstack: 'DIFF_SIG', net: 'PAIR_P', role: '差分信号孔 P' },
+      { id: 2, x: 100, y: 0, padstack: 'DIFF_SIG', net: 'PAIR_N', role: '差分信号孔 N' }
+    ]
+  }));
+  assert.strictEqual(getLibraryMaximumSchemeSpan(library), 120, '方案库最大孔群跨度应为 120 mil');
+  assert.strictEqual(deriveFanoutLookupRadius(library, 2), 122, '候选检索半径应为最大跨度加匹配容差');
+  assert.strictEqual(getLibraryMaximumSignalSpan(library), 100, '差分信号编组应只使用方案信号孔的最大跨度');
+  assert.strictEqual(deriveFanoutSignalGroupingRadius(library, 2), 102, '差分信号编组范围应由信号孔跨度加匹配容差自动派生');
+
+  const result = runFanoutInspection([
+    { id: 1001, x: 0, y: 0, padstack: 'AUTO_SIG', net: 'AUTO_SIG', usage: 'Via', hasConnections: true, hasTraceConnections: true, connectedViaIds: [], connectedTraceLayers: ['L2'] },
+    { id: 1002, x: 120, y: 0, padstack: 'AUTO_GND', net: 'GND', usage: 'Via' }
+  ], library, { distanceTolerance: 2 });
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.clusters.length, 1);
+  assert.strictEqual(result.clusters[0].matchResult.pass, true, '距离超过旧固定 80 mil 的伴随地孔也应由自动半径检索并匹配');
+  assert.strictEqual(Object.prototype.hasOwnProperty.call(result.summary, 'clusterThreshold'), false, '结果摘要不应再输出聚类阈值');
+  assert.strictEqual(Object.prototype.hasOwnProperty.call(result.summary, 'clusterThresholdMm'), false, '结果摘要不应再输出聚类阈值毫米值');
+  console.log('  PASS  方案库最大跨度 + 几何中心距容差自动派生候选检索半径');
 }
 
 // 3. 扇出方案定义与旋转匹配测试
@@ -275,7 +315,6 @@ Item 3                < Via >
 
     const t0 = Date.now();
     const result = runFanoutInspection(text, library, {
-      clusterThreshold: 78.740157, // 2mm
       distanceTolerance: 2.0
     });
     const t1 = Date.now();
@@ -609,6 +648,13 @@ Item 3 < Via >
     viaBlock(10, 10, 20, 'GND', '')
   ].join('\n');
   const library = new FanoutChecker.FanoutLibrary();
+  library.addScheme(new FanoutChecker.FanoutScheme({
+    id: 'stacked_pair_20mil', name: '20mil 堆叠差分孔',
+    vias: [
+      { id: 1, x: 0, y: 0, padstack: 'STACK_SEG_L2_L5_3', net: 'STACK_P' },
+      { id: 2, x: 20, y: 0, padstack: 'STACK_SEG_L2_L5_6', net: 'STACK_N' }
+    ]
+  }));
   const res = FanoutChecker.runFanoutInspection(stackedGroups, library);
   assert.deepStrictEqual(res.vias.find(v => v.id === 3).connectedViaIds, [4], '应解析 Via Connections 引用');
   assert.strictEqual(res.summary.totalParsedSignalVias, 8);
