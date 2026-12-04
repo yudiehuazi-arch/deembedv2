@@ -96,18 +96,21 @@ const sets = parseAndFill(sampleText);
   });
   t('命名按 SMA-TOP-L2 / BGA-L2-L4-0.5mm 规则，顺序与原文一致', () => {
     eq(sets.map(s => s.title), [
-      'SMA-TOP-L2', 'SMA-TOP-L3', 'SMA-TOP-L4', 'SMA-BOT-L13', 'SMA-BOT-L12', 'SMA-BOT-L11',
+      'SMA-TOP-L2', 'SMA-TOP-L3', 'SMA-TOP-L3(2)', 'SMA-BOT-L13', 'SMA-BOT-L12', 'SMA-BOT-L11',
       'BGA-L2-L4-0.5mm', 'BGA-L2-L4-0.6mm', 'BGA-L2-L4-0.7mm', 'BGA-L2-L4-0.8mm',
       'BGA-L2-L12-0.5mm', 'BGA-L2-L12-0.6mm', 'BGA-L2-L12-0.7mm', 'BGA-L2-L12-0.8mm',
       'BGA-TOP-L4-0.5mm', 'BGA-TOP-L4-0.6mm', 'BGA-TOP-L4-0.7mm', 'BGA-TOP-L4-0.8mm',
       'BGA-TOP-L12-0.5mm', 'BGA-TOP-L12-0.6mm', 'BGA-TOP-L12-0.7mm', 'BGA-TOP-L12-0.8mm'
     ]);
   });
-  t('SMA micron 表按描述端点命名，不把范围外最大反焊盘层误当连接终点', () => {
+  t('SMA micron 表只按描述端点命名，反焊盘与焊盘规则值不得参与命名', () => {
     const micronSets = parseAndFill(smaMicronText);
-    eq(micronSets.map(s => s.title), ['SMA-TOP-L2', 'SMA-TOP-L4', 'SMA-BOT-L8']);
+    const expected = ['SMA-TOP-L2', 'SMA-TOP-L4', 'SMA-BOT-L8'];
+    eq(micronSets.map(s => s.title), expected);
     eq(micronSets.map(s => [s.nameKeys.connectionStart, s.nameKeys.connectionEnd]),
       [['Top', 'L2'], ['Top', 'L4'], ['Bot', 'L8']]);
+    const changedValues = smaMicronText.replace(/381/g, '9999').replace(/203\.2/g, '1').replace(/152\.4/g, '8888');
+    eq(parseAndFill(changedValues).map(s => s.title), expected, '仅修改表格规则值不应改变名称');
   });
   t('22 条名字不重复', () => {
     const seen = {};
@@ -135,11 +138,11 @@ const sets = parseAndFill(sampleText);
     eq(cellOf(s, '反焊盘半径', 14), '13', 'L14 反焊盘');
     eq(cellOf(s, '焊盘半径', 14), '6.5', 'L14 焊盘');
   });
-  t('标题写错的那张表（原文两次 Top至L3、数据写到 L4）→ 以表格为准生成 SMA-TOP-L4', () => {
-    const s = byName('SMA-TOP-L4');
-    eq(cellOf(s, '反焊盘半径', 4), '25', 'L4 反焊盘');
+  t('描述重复写 Top至L3 时保留 SMA-TOP-L3(2)，表格规则值不得改名为 L4', () => {
+    const s = byName('SMA-TOP-L3(2)');
+    eq(cellOf(s, '反焊盘半径', 4), '25', 'L4 反焊盘规则值仍保留');
     eq(cellOf(s, '焊盘半径', 3), '5.25', 'L3 焊盘');
-    if (byName('SMA-TOP-L3').constraints[0].values['L4']) throw new Error('SMA-TOP-L3 不该有 L4');
+    if (byName('SMA-TOP-L3').constraints[0].values['L4']) throw new Error('第一张 SMA-TOP-L3 不该有 L4');
   });
   t('BGA-L2-L12-0.5mm：L2/L12 反焊盘 50，L5 焊盘保留「激光孔 10.5；机械孔12」', () => {
     const s = byName('BGA-L2-L12-0.5mm');

@@ -89,32 +89,11 @@
     return /(?:BGA|BAG|SMA).*(?:封装方案|约束方案|规则方案)/i.test(s) && !/^\d+\s*[.、．]/.test(s);
   }
 
-  function antiNum(v) {
-    var m = String(v == null ? '' : v).match(/-?[0-9]+(?:\.[0-9]+)?/);
-    return m ? parseFloat(m[0]) : null;
-  }
-
-  function inferredTableEnd(rows, describedEnd, connectionStart) {
-    var nums = rows.map(function (r) { return antiNum(r.anti); });
-    var maxAnti = -Infinity, inferred = 0;
-    nums.forEach(function (v, i) {
-      if (v == null) return;
-      if (v > maxAnti) { maxAnti = v; inferred = rows[i].layer; }
-      else if (v === maxAnti && rows[i].layer > inferred) inferred = rows[i].layer;
-    });
-    var described = +String(describedEnd || '').replace(/^L/i, '') || 0;
-    if (!described) return inferred;
-    var face = canonicalFace(connectionStart);
-    if (face === 'Top' && inferred > described) return inferred;
-    if (face === 'Bot' && inferred && inferred < described) return inferred;
-    return described;
-  }
-
-  function tableConstraintTitle(keys, rows) {
+  function tableConstraintTitle(keys) {
     var parts = [];
     if (keys.kind) parts.push(keys.kind);
     var start = keys.connectionStart || keys.face;
-    var endLayer = inferredTableEnd(rows, keys.connectionEnd, start);
+    var endLayer = +String(keys.connectionEnd || '').replace(/^L/i, '') || 0;
     if (canonicalFace(start)) start = canonicalFace(start).toUpperCase();
     if (start) parts.push(start);
     if (endLayer) parts.push('L' + endLayer);
@@ -191,7 +170,7 @@
     var named = lastRegexMatch(description, /约束名称\s*[:：]\s*([^\n/]+)/ig);
     var explicitHead = named ? String(named[1] || '').trim() : '';
     var canonical = canonicalLayerRange(explicitHead);
-    var title = explicitHead ? (canonical || explicitHead) : tableConstraintTitle(keys, block.rows);
+    var title = explicitHead ? (canonical || explicitHead) : tableConstraintTitle(keys);
     if (state.used[title]) { state.used[title]++; title += '(' + state.used[title] + ')'; }
     else state.used[title] = 1;
     var itemLines = descLines.filter(function (line) { return !isConstraintContextLine(line) && !/^约束名称\s*[:：]/.test(line); });
