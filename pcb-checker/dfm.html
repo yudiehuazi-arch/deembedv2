@@ -67,10 +67,10 @@
     <!-- ================= ① 规则与数据导入 ================= -->
     <section class="tab active" id="tab-import">
       <div class="card">
-        <h2>1. 导入 PCB 坐标数据 <span class="eda-tip" tabindex="0" data-tip="支持包含 Via Origin-xy / Padstack Defined 与 Trace Seg / Arc seg 坐标信息的 EDA 报告 TXT">?</span></h2>
-        <div class="dropzone" id="dropArea" data-tip="支持 .txt / .log / .csv 文件拖拽或点击选择">
-          <div class="t1">点击选择坐标 TXT 报告，或拖拽至此处</div>
-          <div class="t2">自动解析通孔/盲埋孔跨层定义与直线/圆弧走线段</div>
+        <h2>1. 导入 PCB 坐标数据 <span class="eda-tip" tabindex="0" data-tip="支持包含 Via Origin-xy / Padstack Defined 与 Trace Seg / Arc seg 坐标信息的 EDA 报告 TXT">?</span></h2><div class="row" style="margin-bottom:12px"><label class="form-item" for="dfmDataUnit" data-tip="必须先按 EDA 导出设置选择单位，再导入坐标数据">数据单位<select id="dfmDataUnit" required><option value="">请选择单位</option><option value="mil">mil</option><option value="um">µm</option><option value="mm">mm</option></select></label><span class="hint">加工能力规则、结果、规律分析、视口测量与导出统一使用此单位。</span></div>
+        <div class="dropzone" id="dropArea" data-tip="先选择数据单位，再拖拽或点击选择 .txt / .log / .csv 文件">
+          <div class="t1">选择单位后，点击选择坐标 TXT 报告，或拖拽至此处</div>
+          <div class="t2">按所选单位解析通孔/盲埋孔与直线/圆弧走线段</div>
           <input type="file" id="fileInput" accept=".txt,.log,.csv" style="display:none">
         </div>
         <div class="row" style="margin-top:10px">
@@ -84,9 +84,9 @@
         <div class="row" style="justify-content:space-between;margin-bottom:8px">
           <h2 style="margin:0">2. 加工能力规则与间距配置 <span class="eda-tip" tabindex="0" data-tip="TXT 中的 Circle Drill 仅作完成孔径记录；空间间距严格按下方焊盘直径与一钻直径精确求距">?</span></h2>
           <div class="row" style="gap:6px">
-            <button type="button" class="btn sec small" onclick="applyPresetScheme('eda_project')" data-tip="GND 4.01575 / 信号 5.04725 / 孔盘 6.0 mil">EDA 工程预设</button>
-            <button type="button" class="btn sec small" onclick="applyPresetScheme('std_6mil')" data-tip="GND 6.0 / 信号 6.0 / 孔盘 6.0 mil">6.0 mil 预设</button>
-            <button type="button" class="btn sec small" onclick="applyPresetScheme('high_density_5mil')" data-tip="GND 5.0 / 信号 5.0 / 孔盘 5.0 mil">5.0 mil 高密预设</button>
+            <button type="button" class="btn sec small" onclick="applyPresetScheme('eda_project')" data-tip="按当前单位载入 EDA 工程默认加工能力参数">EDA 工程预设</button>
+            <button type="button" class="btn sec small" id="btnDfmPreset6" onclick="applyPresetScheme('std_6mil')" data-tip="标准间距预设，数值按当前单位显示">6.0 mil 预设</button>
+            <button type="button" class="btn sec small" id="btnDfmPreset5" onclick="applyPresetScheme('high_density_5mil')" data-tip="高密间距预设，数值按当前单位显示">5.0 mil 高密预设</button>
             <button type="button" class="btn sec small" id="btnSaveDfmRules" data-tip="下载当前完整加工能力参数与分层规则为 JSON">保存规则到本地</button>
             <button type="button" class="btn sec small" id="btnLoadDfmRules" data-tip="仅读取从本页“保存规则到本地”导出的加工能力规则 JSON；扇出方案库请到扇出页面导入">读取本地规则</button>
             <input type="file" id="fileDfmRules" accept=".json,application/json" style="display:none">
@@ -138,7 +138,7 @@
                 </select>
               </div>
               <div class="form-item">
-                <label for="inpGndPadW">GND 焊盘 长 × 宽 mil</label>
+                <label for="inpGndPadW">GND 焊盘 长 × 宽 <span class="dfm-unit-label">mil</span></label>
                 <div style="display:flex;gap:6px;align-items:center">
                   <input type="number" id="inpGndPadW" value="7.906" step="0.001" min="0.1" style="width:100%">
                   <span>×</span>
@@ -146,7 +146,7 @@
                 </div>
               </div>
               <div class="form-item">
-                <label for="inpSigPadW">信号焊盘 长 × 宽 mil</label>
+                <label for="inpSigPadW">信号焊盘 长 × 宽 <span class="dfm-unit-label">mil</span></label>
                 <div style="display:flex;gap:6px;align-items:center">
                   <input type="number" id="inpSigPadW" value="9.94" step="0.001" min="0.1" style="width:100%">
                   <span>×</span>
@@ -154,7 +154,7 @@
                 </div>
               </div>
               <div class="form-item">
-                <label for="inpPadCorner" data-tip="填 0 时圆角矩形按短边 1/4 自适应">圆角半径 mil</label>
+                <label for="inpPadCorner" data-tip="填 0 时圆角矩形按短边 1/4 自适应">圆角半径 <span class="dfm-unit-label">mil</span></label>
                 <input type="number" id="inpPadCorner" value="0" step="0.001" min="0">
               </div>
               <div class="form-item">
@@ -169,10 +169,10 @@
           <summary>Padstack 尺寸覆盖 <span class="eda-tip" tabindex="0" data-tip="按导入文件中的 Padstack Name 单独设置焊盘直径与一钻直径；未启用单独尺寸的 Padstack 使用 GND、信号默认尺寸；勾选多行后可批量应用同一组尺寸">?</span></summary>
           <div class="eda-fold-body">
             <div class="row dfm-padstack-bulk">
-              <label class="form-item" for="inpBulkPadDiameter">批量焊盘直径 mil
+              <label class="form-item" for="inpBulkPadDiameter">批量焊盘直径 <span class="dfm-unit-label">mil</span>
                 <input id="inpBulkPadDiameter" type="number" step="0.001" min="0.1" value="10.5" data-no-persist>
               </label>
-              <label class="form-item" for="inpBulkFirstDrill">批量一钻直径 mil
+              <label class="form-item" for="inpBulkFirstDrill">批量一钻直径 <span class="dfm-unit-label">mil</span>
                 <input id="inpBulkFirstDrill" type="number" step="0.001" min="0.1" value="4.5" data-no-persist>
               </label>
               <button type="button" class="btn sec small" id="btnApplyPadstackBulk" data-tip="把批量尺寸写入已勾选的 Padstack 行并启用单独尺寸">应用到勾选行</button>
@@ -186,8 +186,8 @@
                     <th>Padstack Name</th>
                     <th class="dfm-ps-col-kind">网络类型</th>
                     <th class="dfm-ps-col-en">单独尺寸</th>
-                    <th class="dfm-ps-col-num">焊盘直径 mil</th>
-                    <th class="dfm-ps-col-num">一钻直径 mil</th>
+                    <th class="dfm-ps-col-num">焊盘直径 <span class="dfm-unit-label">mil</span></th>
+                    <th class="dfm-ps-col-num">一钻直径 <span class="dfm-unit-label">mil</span></th>
                   </tr>
                 </thead>
                 <tbody id="padstackRuleBody"><tr><td colspan="6" class="hint dfm-ps-empty">导入数据后列出 Padstack</td></tr></tbody>
@@ -211,9 +211,9 @@
             <thead>
               <tr>
                 <th style="width:180px">适用层</th>
-                <th>线到 GND 孔 mil</th>
-                <th>线到信号孔 mil</th>
-                <th>GND 孔盘到信号孔盘 mil</th>
+                <th>线到 GND 孔 <span class="dfm-unit-label">mil</span></th>
+                <th>线到信号孔 <span class="dfm-unit-label">mil</span></th>
+                <th>GND 孔盘到信号孔盘 <span class="dfm-unit-label">mil</span></th>
                 <th style="width:110px">本次命中</th>
                 <th style="width:62px"></th>
               </tr>
@@ -338,7 +338,7 @@
         </div>
         <div class="stat-box">
           <div class="num" id="statMinDist">0.00</div>
-          <div class="lbl">最小实测间距 mil</div>
+          <div class="lbl">最小实测间距 <span class="dfm-unit-label">mil</span></div>
         </div>
         <div class="stat-box">
           <div class="num" id="statPadPairBadCount">未启用</div>
@@ -500,11 +500,11 @@
         </div>
         <div class="stat-box">
           <div class="num" id="patKpiMinDist">-</div>
-          <div class="lbl">最小实测间距 mil</div>
+          <div class="lbl">最小实测间距 <span class="dfm-unit-label">mil</span></div>
         </div>
         <div class="stat-box warn">
           <div class="num" id="patKpiMaxDeficit">-</div>
-          <div class="lbl">最大亏欠量 mil</div>
+          <div class="lbl">最大亏欠量 <span class="dfm-unit-label">mil</span></div>
         </div>
         <div class="stat-box">
           <div class="num" id="patKpiConcentration">-</div>
@@ -562,7 +562,7 @@
 
         <h3>2. 非圆焊盘与圆弧精确几何模型</h3>
         <ul class="hint" style="margin-left:20px">
-          <li><b>凸多边形闵可夫斯基和</b>：圆形、长圆、圆角矩形及任意旋转矩形焊盘统一建模为凸核与圆角半径之和，几何求距精度优于 0.01 mil，重叠必判 ≤ 0。</li>
+          <li><b>凸多边形闵可夫斯基和</b>：圆形、长圆、圆角矩形及任意旋转矩形焊盘统一建模为凸核与圆角半径之和，几何求距精度优于 <span data-dfm-length-mil="0.01">0.01 mil</span>，重叠必判 ≤ 0。</li>
           <li><b>圆弧扫掠角求距</b>：基于起止点与 CW/CCW 方向精确限定弧段角度区间并经黄金分割收敛，杜绝弧背缺口误判。</li>
         </ul>
 
@@ -618,7 +618,7 @@
 <script src="packages/engines/dfm/dfm-parser.js?v=95"></script>
 <script src="packages/engines/dfm/dfm-engine.js?v=95"></script>
 <script src="packages/engines/dfm/dfm-pattern.js?v=95"></script>
-<script src="packages/pages/dfm/dfm-config.js?v=95"></script>
+<script src="packages/pages/dfm/dfm-units.js?v=95"></script><script src="packages/pages/dfm/dfm-config.js?v=95"></script>
 <script src="packages/pages/dfm/dfm-padstack-rules.js?v=95"></script>
 <script src="packages/pages/dfm/dfm-rule-export.js?v=95"></script>
 <script src="packages/pages/dfm/dfm-rules-io.js?v=95"></script>

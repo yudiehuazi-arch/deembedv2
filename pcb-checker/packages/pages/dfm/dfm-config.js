@@ -12,6 +12,7 @@
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   };
   root.escHtml = escHtml;
+  var Units = root.DfmUnits;
 
   var NET_COLORS = {
     'GND': '#475569',
@@ -23,6 +24,7 @@
 
   var State = {
     rawText: '',
+    sourceName: '',
     vias: [],
     traces: [],
     layers: [],
@@ -78,14 +80,15 @@
     get: function (metric) {
       try {
         if (typeof localStorage !== 'undefined') {
-          var stored = localStorage.getItem(this.keys[metric]);
+          var stored = localStorage.getItem(this.keys[metric] + '_' + Units.selected());
+          if (!stored && Units.selected() === 'mil') stored = localStorage.getItem(this.keys[metric]);
           if (stored) {
             var arr = JSON.parse(stored);
             if (Array.isArray(arr) && arr.length > 0) return arr;
           }
         }
       } catch (e) {}
-      return this.defaults[metric] || [];
+      return (this.defaults[metric] || []).map(function (value) { return +Units.fromMil(value).toFixed(7); });
     },
     add: function (metric, value) {
       if (typeof value !== 'number' || isNaN(value) || value <= 0) return;
@@ -94,7 +97,7 @@
       var next = [valClean].concat(cur.filter(function (x) { return Math.abs(x - valClean) > 1e-4; })).slice(0, 6);
       try {
         if (typeof localStorage !== 'undefined') {
-          localStorage.setItem(this.keys[metric], JSON.stringify(next));
+          localStorage.setItem(this.keys[metric] + '_' + Units.selected(), JSON.stringify(next));
         }
       } catch (e) {}
       this.renderBar(metric);
@@ -142,34 +145,12 @@
   };
 
   function applyPresetScheme(schemeName) {
-    if (schemeName === 'eda_project') {
-      if ($('inpThresholdGnd')) $('inpThresholdGnd').value = '4.01575';
-      if ($('inpThresholdSignal')) $('inpThresholdSignal').value = '5.04725';
-      if ($('inpGndPadDiam')) $('inpGndPadDiam').value = '7.906';
-      if ($('inpSignalPadDiam')) $('inpSignalPadDiam').value = '12.0';
-      if ($('inpGndFirstDrill')) $('inpGndFirstDrill').value = '6.0';
-      if ($('inpSignalFirstDrill')) $('inpSignalFirstDrill').value = '6.0';
-      if ($('inpThresholdPadPair')) $('inpThresholdPadPair').value = '6.0';
-      if ($('selMode')) $('selMode').value = 'pad_to_trace';
-    } else if (schemeName === 'std_6mil') {
-      if ($('inpThresholdGnd')) $('inpThresholdGnd').value = '6.0';
-      if ($('inpThresholdSignal')) $('inpThresholdSignal').value = '6.0';
-      if ($('inpGndPadDiam')) $('inpGndPadDiam').value = '7.906';
-      if ($('inpSignalPadDiam')) $('inpSignalPadDiam').value = '9.94';
-      if ($('inpGndFirstDrill')) $('inpGndFirstDrill').value = '5.54';
-      if ($('inpSignalFirstDrill')) $('inpSignalFirstDrill').value = '5.54';
-      if ($('inpThresholdPadPair')) $('inpThresholdPadPair').value = '6.0';
-      if ($('selMode')) $('selMode').value = 'pad_to_trace';
-    } else if (schemeName === 'high_density_5mil') {
-      if ($('inpThresholdGnd')) $('inpThresholdGnd').value = '5.0';
-      if ($('inpThresholdSignal')) $('inpThresholdSignal').value = '5.0';
-      if ($('inpGndPadDiam')) $('inpGndPadDiam').value = '7.0';
-      if ($('inpSignalPadDiam')) $('inpSignalPadDiam').value = '9.0';
-      if ($('inpGndFirstDrill')) $('inpGndFirstDrill').value = '5.0';
-      if ($('inpSignalFirstDrill')) $('inpSignalFirstDrill').value = '5.0';
-      if ($('inpThresholdPadPair')) $('inpThresholdPadPair').value = '5.0';
-      if ($('selMode')) $('selMode').value = 'pad_to_trace';
-    }
+    var values = schemeName === 'eda_project'
+      ? [4.01575, 5.04725, 7.906, 12, 6, 6, 6]
+      : (schemeName === 'std_6mil' ? [6, 6, 7.906, 9.94, 5.54, 5.54, 6] : [5, 5, 7, 9, 5, 5, 5]);
+    ['inpThresholdGnd', 'inpThresholdSignal', 'inpGndPadDiam', 'inpSignalPadDiam', 'inpGndFirstDrill', 'inpSignalFirstDrill', 'inpThresholdPadPair']
+      .forEach(function (id, index) { Units.setInputMil(id, values[index]); });
+    if ($('selMode')) $('selMode').value = 'pad_to_trace';
     HistoryManager.renderAll();
     if (State.vias.length && State.traces.length) runCheck();
   }
@@ -191,17 +172,17 @@
 
   function readPadShapes() {
     var kind = ($('selPadShape') && $('selPadShape').value) || 'circle';
-    var gndD = parseFloat($('inpGndPadDiam') ? $('inpGndPadDiam').value : 7.906) || 7.906;
-    var sigD = parseFloat($('inpSignalPadDiam') ? $('inpSignalPadDiam').value : 9.94) || 9.94;
+    var gndD = Units.inputMil('inpGndPadDiam', 7.906) || 7.906;
+    var sigD = Units.inputMil('inpSignalPadDiam', 9.94) || 9.94;
     if (kind === 'circle') {
       return { gndPad: { kind: 'circle', w: gndD }, signalPad: { kind: 'circle', w: sigD } };
     }
-    var corner = parseFloat($('inpPadCorner') ? $('inpPadCorner').value : 0) || 0;
+    var corner = Units.inputMil('inpPadCorner', 0) || 0;
     var rot = parseFloat($('inpPadRot') ? $('inpPadRot').value : 0) || 0;
-    var gndW = parseFloat($('inpGndPadW') ? $('inpGndPadW').value : gndD) || gndD;
-    var gndH = parseFloat($('inpGndPadH') ? $('inpGndPadH').value : gndD) || gndD;
-    var sigW = parseFloat($('inpSigPadW') ? $('inpSigPadW').value : sigD) || sigD;
-    var sigH = parseFloat($('inpSigPadH') ? $('inpSigPadH').value : sigD) || sigD;
+    var gndW = Units.inputMil('inpGndPadW', gndD) || gndD;
+    var gndH = Units.inputMil('inpGndPadH', gndD) || gndD;
+    var sigW = Units.inputMil('inpSigPadW', sigD) || sigD;
+    var sigH = Units.inputMil('inpSigPadH', sigD) || sigD;
     return {
       gndPad: { kind: kind, w: gndW, h: gndH, corner: corner, rot: rot },
       signalPad: { kind: kind, w: sigW, h: sigH, corner: corner, rot: rot }
@@ -233,17 +214,19 @@
 
   function loadTextData(text, sourceName) {
     State.rawText = text;
-    var gndPadDiam = parseFloat($('inpGndPadDiam') ? $('inpGndPadDiam').value : 7.906) || 7.906;
-    var sigPadDiam = parseFloat($('inpSignalPadDiam') ? $('inpSignalPadDiam').value : 9.94) || 9.94;
-    var gndFirstDrill = parseFloat($('inpGndFirstDrill') ? $('inpGndFirstDrill').value : 5.54) || 5.54;
-    var sigFirstDrill = parseFloat($('inpSignalFirstDrill') ? $('inpSignalFirstDrill').value : 5.54) || 5.54;
+    State.sourceName = sourceName || '已导入数据';
+    var gndPadDiam = Units.inputMil('inpGndPadDiam', 7.906) || 7.906;
+    var sigPadDiam = Units.inputMil('inpSignalPadDiam', 9.94) || 9.94;
+    var gndFirstDrill = Units.inputMil('inpGndFirstDrill', 5.54) || 5.54;
+    var sigFirstDrill = Units.inputMil('inpSignalFirstDrill', 5.54) || 5.54;
 
     var parsed = root.DfmCheck.parseDfmItems(text, Object.assign({
+      sourceScale: Units.scale(),
       gndPadDiameter: gndPadDiam,
       signalPadDiameter: sigPadDiam,
       gndFirstDrill: gndFirstDrill,
       signalFirstDrill: sigFirstDrill,
-      padstackRules: State.padstackRules
+      padstackRules: Units.rulesToMil(State.padstackRules)
     }, readPadShapes()));
     State.vias = parsed.vias;
     State.traces = parsed.traces;
@@ -260,7 +243,7 @@
     }
 
     if ($('fileStatus')) {
-      $('fileStatus').textContent = '已加载: ' + sourceName + ' · ' + State.vias.length + ' 个过孔 / ' + State.traces.length + ' 段走线';
+      $('fileStatus').textContent = '已加载: ' + sourceName + ' · 数据单位 ' + Units.label() + ' · ' + State.vias.length + ' 个过孔 / ' + State.traces.length + ' 段走线';
     }
 
     var thruCount = State.vias.filter(function (v) { return (v.viaSpanType || 'thru') === 'thru'; }).length;
@@ -302,38 +285,39 @@
     if ($('runHint')) $('runHint').textContent = '正在执行空间网格索引与几何求距...';
 
     var doCheck = function () {
-      var threshGnd = parseFloat($('inpThresholdGnd') ? $('inpThresholdGnd').value : 6.0) || 6.0;
-      var threshSig = parseFloat($('inpThresholdSignal') ? $('inpThresholdSignal').value : 6.0) || 6.0;
+      var threshGnd = Units.inputMil('inpThresholdGnd', 6) || 6;
+      var threshSig = Units.inputMil('inpThresholdSignal', 6) || 6;
       var mode = $('selMode').value;
-      var gndPadDiam = parseFloat($('inpGndPadDiam') ? $('inpGndPadDiam').value : 7.906) || 7.906;
-      var sigPadDiam = parseFloat($('inpSignalPadDiam') ? $('inpSignalPadDiam').value : 9.94) || 9.94;
-      var gndFirstDrill = parseFloat($('inpGndFirstDrill') ? $('inpGndFirstDrill').value : 5.54) || 5.54;
-      var sigFirstDrill = parseFloat($('inpSignalFirstDrill') ? $('inpSignalFirstDrill').value : 5.54) || 5.54;
-      var threshPadPair = parseFloat($('inpThresholdPadPair') ? $('inpThresholdPadPair').value : 0);
+      var gndPadDiam = Units.inputMil('inpGndPadDiam', 7.906) || 7.906;
+      var sigPadDiam = Units.inputMil('inpSignalPadDiam', 9.94) || 9.94;
+      var gndFirstDrill = Units.inputMil('inpGndFirstDrill', 5.54) || 5.54;
+      var sigFirstDrill = Units.inputMil('inpSignalFirstDrill', 5.54) || 5.54;
+      var threshPadPair = Units.inputMil('inpThresholdPadPair', 0);
       var diffNetOnly = $('selNetFilter').value === 'diff_only';
       var layerFilter = $('selLayerFilter') ? $('selLayerFilter').value : '';
 
       if (root.readPadstackRulesFromTable) State.padstackRules = root.readPadstackRulesFromTable();
       if (State.rawText) {
         var parsed = root.DfmCheck.parseDfmItems(State.rawText, Object.assign({
+          sourceScale: Units.scale(),
           gndPadDiameter: gndPadDiam,
           signalPadDiameter: sigPadDiam,
           gndFirstDrill: gndFirstDrill,
           signalFirstDrill: sigFirstDrill,
-          padstackRules: State.padstackRules
+          padstackRules: Units.rulesToMil(State.padstackRules)
         }, readPadShapes()));
         State.vias = parsed.vias;
         State.traces = parsed.traces;
         if (root.PadstackRules && root.PadstackRules.syncDefaults) root.PadstackRules.syncDefaults();
       }
 
-      HistoryManager.add('thresh_gnd', threshGnd);
-      HistoryManager.add('thresh_sig', threshSig);
-      HistoryManager.add('pad_gnd', gndPadDiam);
-      HistoryManager.add('pad_sig', sigPadDiam);
-      HistoryManager.add('drill_gnd', gndFirstDrill);
-      HistoryManager.add('drill_sig', sigFirstDrill);
-      if (!isNaN(threshPadPair)) HistoryManager.add('thresh_padpair', threshPadPair);
+      HistoryManager.add('thresh_gnd', Units.fromMil(threshGnd));
+      HistoryManager.add('thresh_sig', Units.fromMil(threshSig));
+      HistoryManager.add('pad_gnd', Units.fromMil(gndPadDiam));
+      HistoryManager.add('pad_sig', Units.fromMil(sigPadDiam));
+      HistoryManager.add('drill_gnd', Units.fromMil(gndFirstDrill));
+      HistoryManager.add('drill_sig', Units.fromMil(sigFirstDrill));
+      if (!isNaN(threshPadPair)) HistoryManager.add('thresh_padpair', Units.fromMil(threshPadPair));
       HistoryManager.renderAll();
 
       var t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
@@ -352,9 +336,9 @@
         layerRules: LayerRules.read().map(function (r) {
           return {
             layers: r.layers,
-            minClearanceGnd: isFinite(r.gnd) ? r.gnd : undefined,
-            minClearanceSignal: isFinite(r.sig) ? r.sig : undefined,
-            minClearancePadPair: isFinite(r.pad) ? r.pad : undefined
+            minClearanceGnd: isFinite(r.gnd) ? Units.toMil(r.gnd) : undefined,
+            minClearanceSignal: isFinite(r.sig) ? Units.toMil(r.sig) : undefined,
+            minClearancePadPair: isFinite(r.pad) ? Units.toMil(r.pad) : undefined
           };
         })
       });
@@ -376,7 +360,7 @@
         : ' 未设分层规则，使用默认阈值。';
       var pp = result.padPairStats || { enabled: false, total: 0, fail: 0 };
       var ppNote = pp.enabled
-        ? (' GND孔盘↔信号孔盘另查 ' + pp.total.toLocaleString() + ' 对，超标 ' + pp.fail + ' 对，阈值 ' + pp.threshold + ' mil。')
+        ? (' GND孔盘↔信号孔盘另查 ' + pp.total.toLocaleString() + ' 对，超标 ' + pp.fail + ' 对，阈值 ' + Units.text(pp.threshold, 3) + '。')
         : ' 孔盘到孔盘阈值填 0 未启用。';
       if ($('runHint')) {
         $('runHint').textContent = '检查完成 ' + duration + ' ms：共核对 ' + result.totalChecked.toLocaleString() + ' 处对偶' + skipNote +
@@ -491,6 +475,7 @@
     });
 
     var loadSampleNow = function (silent) {
+      if (!Units.requireSelection()) return;
       if (typeof root.fetch !== 'function') return;
       root.fetch('sample/via_trace_airgap_sample.txt')
         .then(function (res) {
@@ -513,6 +498,7 @@
     if ($('btnClearData')) {
       $('btnClearData').addEventListener('click', function () {
         State.rawText = '';
+        State.sourceName = '';
         State.vias = [];
         State.traces = [];
         State.checkResult = null;
@@ -528,19 +514,19 @@
 
     var dropArea = $('dropArea');
     if (dropArea) {
-      dropArea.addEventListener('click', function () { $('fileInput').click(); });
+      dropArea.addEventListener('click', function () { if (Units.requireSelection()) $('fileInput').click(); });
       dropArea.addEventListener('dragover', function (e) { e.preventDefault(); dropArea.classList.add('dragover'); });
       dropArea.addEventListener('dragleave', function () { dropArea.classList.remove('dragover'); });
       dropArea.addEventListener('drop', function (e) {
         e.preventDefault();
         dropArea.classList.remove('dragover');
         var file = e.dataTransfer && e.dataTransfer.files[0];
-        if (file) readFile(file);
+        if (file && Units.requireSelection()) readFile(file);
       });
     }
     if ($('fileInput')) {
       $('fileInput').addEventListener('change', function (e) {
-        if (e.target.files && e.target.files[0]) readFile(e.target.files[0]);
+        if (e.target.files && e.target.files[0] && Units.requireSelection()) readFile(e.target.files[0]);
       });
     }
     function readFile(file) {
@@ -564,9 +550,7 @@
 
     HistoryManager.renderAll();
 
-    root.addEventListener('DOMContentLoaded', function () {
-      if (!State.rawText) loadSampleNow(true);
-    });
+    root.addEventListener('DOMContentLoaded', function () { Units.syncLabels(); });
   }
 
   root.State = State;
@@ -583,6 +567,7 @@
     $: $,
     escHtml: escHtml,
     State: State,
+    Units: Units,
     NET_COLORS: NET_COLORS,
     HistoryManager: HistoryManager,
     readPadShapes: readPadShapes,

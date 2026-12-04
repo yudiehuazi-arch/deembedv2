@@ -22,7 +22,14 @@ function patDeficitOf(p) {
 }
 
 function buildDfmPatternAnalysis(result, opts) {
-  const o = Object.assign({ object: 'via', viaKind: 'all', dimension: 'layer', sortBy: 'failCount', topN: 10 }, opts || {});
+  const o = Object.assign({ object: 'via', viaKind: 'all', dimension: 'layer', sortBy: 'failCount', topN: 10, displayScale: 1, unitLabel: 'mil' }, opts || {});
+  const displayScale = Number(o.displayScale) > 0 ? Number(o.displayScale) : 1;
+  const unitLabel = o.unitLabel || 'mil';
+  const unitDigits = unitLabel === 'mm' ? 4 : (unitLabel === 'µm' ? 2 : 2);
+  const displayNumber = (value, digits) => (Number(value) * displayScale).toFixed(digits == null ? unitDigits : digits);
+  const displayCompact = value => String(+displayNumber(value));
+  const displayText = (value, digits) => displayNumber(value, digits) + ' ' + unitLabel;
+  const displayCompactText = value => displayCompact(value) + ' ' + unitLabel;
   const empty = {
     object: o.object, dimension: o.dimension, hasData: false,
     objects: [], dimensionRows: [], deficitBuckets: [],
@@ -111,7 +118,7 @@ function buildDfmPatternAnalysis(result, opts) {
     if (o.dimension === 'padstack') return o.object === 'via' ? (it.padstack || '未知 Padstack') : (it.net || '未知网络');
     if (o.dimension === 'width') return o.object === 'via'
       ? (it.padstack || '未知 Padstack')
-      : (it.width == null ? '未知线宽' : it.width.toFixed(2) + ' mil');
+      : (it.width == null ? '未知线宽' : displayText(it.width));
     return o.object === 'via' ? ((it.topLayer && it.topLayer[0]) || '未知层') : (it.layer || '未知层');
   };
   const dimMap = new Map();
@@ -127,10 +134,10 @@ function buildDfmPatternAnalysis(result, opts) {
 
   // 5. 亏欠量分档（问题严重程度分布）
   const bucketing = [
-    { label: '轻微 0–0.5 mil', min: 0, max: 0.5, count: 0 },
-    { label: '明显 0.5–1 mil', min: 0.5, max: 1, count: 0 },
-    { label: '严重 1–2 mil', min: 1, max: 2, count: 0 },
-    { label: '致命 > 2 mil', min: 2, max: Infinity, count: 0 }
+    { label: '轻微 0–' + displayCompactText(0.5), min: 0, max: 0.5, count: 0 },
+    { label: '明显 ' + displayCompact(0.5) + '–' + displayCompactText(1), min: 0.5, max: 1, count: 0 },
+    { label: '严重 ' + displayCompact(1) + '–' + displayCompactText(2), min: 1, max: 2, count: 0 },
+    { label: '致命 > ' + displayCompactText(2), min: 2, max: Infinity, count: 0 }
   ];
   pairs.forEach(p => {
     const d = patDeficitOf(p);
@@ -163,16 +170,16 @@ function buildDfmPatternAnalysis(result, opts) {
   if (topObj) {
     const where = o.object === 'via'
       ? (topObj.isGnd ? 'GND 孔' : '信号孔') + (topObj.padstack ? `（${topObj.padstack}）` : '')
-      : `走线（${topObj.layer || '未知层'} / ${topObj.net || '未知网络'}${topObj.width != null ? ' / ' + topObj.width.toFixed(2) + ' mil' : ''}）`;
-    bullets.push(`问题最集中的对象是 <b>${escHtml(o.object === 'via' ? 'Via #' + topObj.id : 'Trace #' + topObj.id)}</b> ${escHtml(where)}，一条对象上就有 <b>${topObj.failCount}</b> 处间距不足${topObj.minDist != null ? `，最小实测 ${topObj.minDist.toFixed(3)} mil` : ''}${topObj.maxDeficit > 0 ? `，最大亏欠 <span class="risk">${topObj.maxDeficit.toFixed(3)} mil</span>` : ''}。`);
+      : `走线（${topObj.layer || '未知层'} / ${topObj.net || '未知网络'}${topObj.width != null ? ' / ' + displayText(topObj.width) : ''}）`;
+    bullets.push(`问题最集中的对象是 <b>${escHtml(o.object === 'via' ? 'Via #' + topObj.id : 'Trace #' + topObj.id)}</b> ${escHtml(where)}，一条对象上就有 <b>${topObj.failCount}</b> 处间距不足${topObj.minDist != null ? `，最小实测 ${displayText(topObj.minDist, unitLabel === 'mm' ? 5 : 3)}` : ''}${topObj.maxDeficit > 0 ? `，最大亏欠 <span class="risk">${displayText(topObj.maxDeficit, unitLabel === 'mm' ? 5 : 3)}</span>` : ''}。`);
   }
   if (topDim) {
     bullets.push(`按「${escHtml(patDimLabel(o.dimension))}」归纳，问题最集中在 <b>${escHtml(topDim.key)}</b>（${topDim.count} 处，占 ${(topDim.pct * 100).toFixed(1)}%），前 3 名合计占 <b>${(concentration * 100).toFixed(1)}%</b>。`);
   }
   if (fatal.count > 0) {
-    bullets.push(`有 <b>${fatal.count}</b> 处亏欠量超过 2 mil（占 ${(fatal.pct * 100).toFixed(1)}%），属于优先返工对象。`);
+    bullets.push(`有 <b>${fatal.count}</b> 处亏欠量超过 ${displayCompactText(2)}（占 ${(fatal.pct * 100).toFixed(1)}%），属于优先返工对象。`);
   } else if (deficitBuckets[2].count + deficitBuckets[3].count > 0) {
-    bullets.push(`亏欠量集中在 1 mil 以上，共 ${deficitBuckets[2].count + deficitBuckets[3].count} 处，建议按对象集中返工。`);
+    bullets.push(`亏欠量集中在 ${displayCompactText(1)} 以上，共 ${deficitBuckets[2].count + deficitBuckets[3].count} 处，建议按对象集中返工。`);
   }
   if (o.object === 'via' && o.viaKind === 'all' && result.defectPairs.length === pairs.length) {
     const gndCnt = pairs.filter(p => p.via.isGnd).length;
@@ -186,7 +193,8 @@ function buildDfmPatternAnalysis(result, opts) {
     dimensionRows, deficitBuckets,
     kpis,
     summary: { headline, bullets },
-    viaKind: o.viaKind
+    viaKind: o.viaKind,
+    displayScale, unitLabel
   };
 }
 
@@ -199,14 +207,18 @@ function buildPatternCsv(analysis) {
   const esc = v => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
   const lines = [];
   const objLabel = analysis.object === 'via' ? '信号孔' : '走线';
-  lines.push([esc('规律分析 / 对象维度'), esc(objLabel), esc('缺陷处数'), esc('占比'), esc('最小间距(mil)'), esc('最大亏欠(mil)'), esc('对象信息')].join(','));
+  const scale = Number(analysis.displayScale) > 0 ? Number(analysis.displayScale) : 1;
+  const unit = analysis.unitLabel || 'mil';
+  const digits = unit === 'mm' ? 5 : 3;
+  const show = value => (Number(value) * scale).toFixed(digits);
+  lines.push([esc('规律分析 / 对象维度'), esc(objLabel), esc('缺陷处数'), esc('占比'), esc('最小间距(' + unit + ')'), esc('最大亏欠(' + unit + ')'), esc('对象信息')].join(','));
   const total = analysis.kpis.defectCount || 1;
   analysis.allObjects.forEach(it => {
     const info = analysis.object === 'via'
 	  ? `Via #${it.id} ${it.net} ${it.padstack} ${it.spanType}`
-	  : `Trace #${it.id} ${it.layer} ${it.net} ${it.width == null ? '' : it.width + ' mil'}`;
+	  : `Trace #${it.id} ${it.layer} ${it.net} ${it.width == null ? '' : show(it.width) + ' ' + unit}`;
     lines.push([esc(analysis.object === 'via' ? 'Via#' + it.id : 'Trace#' + it.id), esc(objLabel), it.failCount, (it.failCount / total * 100).toFixed(1) + '%',
-	  it.minDist == null ? '' : it.minDist.toFixed(3), it.maxDeficit ? it.maxDeficit.toFixed(3) : '0', esc(info)].join(','));
+	  it.minDist == null ? '' : show(it.minDist), it.maxDeficit ? show(it.maxDeficit) : '0', esc(info)].join(','));
   });
   lines.push('');
   lines.push([esc('维度分布'), esc(patDimLabel(analysis.dimension)), esc('缺陷处数'), esc('占比')].join(','));
@@ -231,7 +243,7 @@ function groupLineDefects(defects) {
     if (!g) {
       g = { viaKind: v.isGnd ? 'GND' : '信号', padstack: v.padstack || '未知 Padstack', padDiameter: v.padDiameter,
         firstDrill: v.firstDrill, layer: t.subset || '未知层', width: t.width, mode: p.mode || '焊盘 Airgap',
-        threshold: Number(p.threshold) || 0, measured: round2(p.evalDist), count: 0, maxDeficit: 0,
+        threshold: Number(p.threshold) || 0, measured: Number(p.evalDist) || 0, count: 0, maxDeficit: 0,
         vias: new Set(), traces: new Set(), nets: new Set() };
       groups.set(sig, g);
     }
@@ -253,7 +265,7 @@ function groupPadDefects(defects) {
     let g = groups.get(sig);
     if (!g) {
       g = { gndStack: gnd.padstack || '未知 Padstack', gndDia: p.gndPadDiameter, sigStack: sigVia.padstack || '未知 Padstack',
-        sigDia: p.sigPadDiameter, threshold: Number(p.threshold) || 0, measured: round2(p.padAirgap),
+        sigDia: p.sigPadDiameter, threshold: Number(p.threshold) || 0, measured: Number(p.padAirgap) || 0,
         count: 0, maxDeficit: 0, pairs: new Set(), layers: new Set() };
       groups.set(sig, g);
     }

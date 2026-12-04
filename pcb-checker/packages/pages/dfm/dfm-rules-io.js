@@ -8,6 +8,7 @@
   var $ = App.$;
   var escHtml = App.escHtml;
   var State = App.State;
+  var Units = App.Units;
   var HistoryManager = App.HistoryManager;
   var runCheck = function (s) { if (root.runCheck) root.runCheck(s); };
 
@@ -30,18 +31,18 @@
         if (!raw) return null;
         var arr = JSON.parse(raw);
         if (!Array.isArray(arr)) return null;
+        var storedUnit = root.localStorage.getItem(this.key + '.unit') || 'mil';
+        var convert = function (value) { return Units.fromMil((parseFloat(value) || 0) * Units.scale(storedUnit)); };
         return arr.filter(function (r) { return r && typeof r.layers === 'string'; }).map(function (r) {
-          return {
-            layers: r.layers,
-            gnd: parseFloat(r.gnd) || 0,
-            sig: parseFloat(r.sig) || 0,
-            pad: parseFloat(r.pad) || 0
-          };
+          return { layers: r.layers, gnd: convert(r.gnd), sig: convert(r.sig), pad: convert(r.pad) };
         });
       } catch (e) { return null; }
     },
     save: function () {
-      try { root.localStorage.setItem(this.key, JSON.stringify(this.read())); } catch (e) {}
+      try {
+        root.localStorage.setItem(this.key, JSON.stringify(this.read()));
+        root.localStorage.setItem(this.key + '.unit', Units.selected());
+      } catch (e) {}
     },
     read: function () {
       var body = $('layerRuleBody');
@@ -126,7 +127,7 @@
   var DfmRuleConfig = {
     kind: 'pcb-dfm-rule-config',
     version: 1,
-    fieldIds: ['selMode', 'inpGndPadDiam', 'inpSignalPadDiam', 'inpGndFirstDrill', 'inpSignalFirstDrill', 'selNetFilter', 'selPadShape', 'inpGndPadW', 'inpGndPadH', 'inpSigPadW', 'inpSigPadH', 'inpPadCorner', 'inpPadRot', 'inpThresholdGnd', 'inpThresholdSignal', 'inpThresholdPadPair'],
+    fieldIds: ['dfmDataUnit', 'selMode', 'inpGndPadDiam', 'inpSignalPadDiam', 'inpGndFirstDrill', 'inpSignalFirstDrill', 'selNetFilter', 'selPadShape', 'inpGndPadW', 'inpGndPadH', 'inpSigPadW', 'inpSigPadH', 'inpPadCorner', 'inpPadRot', 'inpThresholdGnd', 'inpThresholdSignal', 'inpThresholdPadPair'],
     snapshot: function () {
       var fields = {};
       this.fieldIds.forEach(function (id) { var el = $(id); if (el) fields[id] = el.value; });
@@ -143,6 +144,13 @@
       }
       if (!data || data.kind !== this.kind || data.version !== this.version || !data.fields || typeof data.fields !== 'object') {
         throw new Error('文件格式不正确。请读取从本页“保存规则到本地”导出的加工能力规则 JSON。');
+      }
+      var savedUnit = data.fields.dfmDataUnit;
+      if (/^(mil|um|mm)$/.test(savedUnit || '')) {
+        var oldUnit = Units.selected();
+        if (oldUnit !== savedUnit) Units.convertInputs(oldUnit, savedUnit);
+        $('dfmDataUnit').value = savedUnit;
+        Units.adopt(savedUnit, false);
       }
       this.fieldIds.forEach(function (id) {
         if (!Object.prototype.hasOwnProperty.call(data.fields, id)) return;

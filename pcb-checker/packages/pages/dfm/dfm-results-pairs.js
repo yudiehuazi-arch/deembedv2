@@ -11,6 +11,7 @@
   var $ = App.$;
   var escHtml = App.escHtml;
   var State = App.State;
+  var Units = App.Units;
 
   var BIG_PADPAIR_LIMIT = 1000;      // 孔盘对超过此数时禁止「全部显示」
   var BIG_PADPAIR_PAGE = '200';
@@ -20,10 +21,10 @@
   function padShapeNote(p) {
     var sh = p && p.via && p.via.padShape;
     if (!sh || !sh.kind || sh.kind === 'circle') return '';
-    var w = Number(sh.w || sh.width || 0).toFixed(2), h = Number(sh.h || sh.height || 0).toFixed(2);
-    var corner = sh.corner ? (' R' + Number(sh.corner).toFixed(2)) : '';
+    var w = Units.number(Number(sh.w || sh.width || 0), 2), h = Units.number(Number(sh.h || sh.height || 0), 2);
+    var corner = sh.corner ? (' R' + Units.number(Number(sh.corner), 2)) : '';
     var rot = sh.rot ? (' ' + Number(sh.rot).toFixed(1) + '°') : '';
-    return '<div class="hint" style="color:#2563eb">' + (PAD_SHAPE_LABEL[sh.kind] || sh.kind) + ' ' + w + '×' + h + corner + rot + '</div>';
+    return '<div class="hint" style="color:#2563eb">' + (PAD_SHAPE_LABEL[sh.kind] || sh.kind) + ' ' + w + '×' + h + ' ' + Units.label() + corner + rot + '</div>';
   }
 
   function modeLabel(mode) {
@@ -41,10 +42,6 @@
     return '<tr><td colspan="' + COLS + '" class="empty-cell">' + text + '</td></tr>';
   }
 
-  function rawObjectText(value) {
-    try { return JSON.stringify(value); } catch (e) { return ''; }
-  }
-
   function matchesKeyword(text, query) {
     if (!query) return true;
     text = String(text || '').toLowerCase();
@@ -59,24 +56,24 @@
   function pairSearchText(p, reviewed) {
     var v = p.via, t = p.trace;
     var shape = v.padShape || {};
-    return [rawObjectText(p), p.status, p.targetType,
+    return [p.status, p.targetType,
       p.isGndVia ? '线到 GND 孔 GND 孔超标' : '线到信号孔 信号孔超标',
       'Via ' + v.id, v.padstack, v.padstackName, v.net || '未命名网络', v.spanLabel || '通孔', v.definedRaw || 'Top to Bottom',
-      PAD_SHAPE_LABEL[shape.kind] || shape.kind, shape.w, shape.h, shape.corner, shape.rot,
-      'Trace ' + t.id, t.subset, t.net || '未命名网络', '线宽 ' + t.width + ' mil',
-      Number(p.evalDist).toFixed(2) + ' mil', modeLabel(p.mode), '≥ ' + Number(p.threshold).toFixed(2) + ' mil',
-      (p.diff >= 0 ? '+' : '') + Number(p.diff).toFixed(2) + ' mil', reviewed ? '已复核' : '', '定位图'].join(' ');
+      PAD_SHAPE_LABEL[shape.kind] || shape.kind, Units.text(shape.w, 2), Units.text(shape.h, 2), Units.text(shape.corner, 2), shape.rot == null ? '' : shape.rot + '°',
+      'Trace ' + t.id, t.subset, t.net || '未命名网络', '线宽 ' + Units.text(t.width, 2),
+      Units.text(p.evalDist, 2), modeLabel(p.mode), '≥ ' + Units.text(p.threshold, 2),
+      (p.diff >= 0 ? '+' : '') + Units.text(p.diff, 2), reviewed ? '已复核' : '', '定位图'].join(' ');
   }
 
   function padPairSearchText(d, reviewed) {
     var g = d.gndVia, s = d.sigVia;
     var gap = Number(d.padAirgap) || 0, threshold = Number(d.threshold) || 0;
     var deficit = Number(d.diff) || gap - threshold;
-    return [rawObjectText(d), d.status || '不满足', d.targetType, '孔到孔 孔盘到孔盘',
+    return [d.status || '不满足', d.targetType, '孔到孔 孔盘到孔盘',
       g.padstack, g.padstackName, g.net || 'GND', 'Via ' + g.id, 'GND 孔盘',
       s.padstack, s.padstackName, s.net || '未命名网络', 'Via ' + s.id, '信号孔盘', d.spanSig || s.viaTypeLabel || '孔盘对',
-      gap.toFixed(2) + ' mil', '孔盘 Airgap', '中心距 ' + Number(d.centerDist).toFixed(2) + ' mil',
-      '≥ ' + threshold.toFixed(2) + ' mil', d.ruleLayers || '全部层', deficit.toFixed(2) + ' mil',
+      Units.text(gap, 2), '孔盘 Airgap', '中心距 ' + Units.text(d.centerDist, 2),
+      '≥ ' + Units.text(threshold, 2), d.ruleLayers || '全部层', Units.text(deficit, 2),
       reviewed ? '已复核' : '', '定位孔对'].join(' ');
   }
 
@@ -127,7 +124,7 @@
     var isBad = p.status === '不满足';
     var key = pairKey(p);
     var isRev = !!State.reviewedKeys[key];
-    var diffStr = (p.diff >= 0 ? '+' : '') + p.diff.toFixed(2) + ' mil';
+    var diffStr = (p.diff >= 0 ? '+' : '') + Units.text(p.diff, 2);
     var typeBadge = p.isGndVia ? '<span class="tag-badge">线到 GND 孔</span>' : '<span class="tag-badge info">线到信号孔</span>';
     var spanBadge = '<span class="tag-badge" data-tip="Padstack Defined: ' + escHtml(p.via.definedRaw || 'Top to Bottom') + '">' + escHtml(p.via.spanLabel || '通孔') + '</span>';
     return '<tr class="' + (isBad ? 'fail-row' : '') + ' ' + (isRev ? 'reviewed' : '') + '" id="row-' + idx + '" data-via="' + p.via.id + '" data-trace="' + p.trace.id + '">' +
@@ -135,9 +132,9 @@
       reviewCell(key, '复核 Via ' + p.via.id + ' × Trace ' + p.trace.id, isRev) +
       '<td>' + typeBadge + '</td>' +
       '<td><b>' + escHtml(p.via.padstack || p.via.padstackName || '未标注 Padstack') + '</b> / ' + escHtml(p.via.net || '未命名网络') + ' / <b>Via ' + p.via.id + '</b><br>' + spanBadge + padShapeNote(p) + '</td>' +
-      '<td><b>Trace ' + p.trace.id + '</b><br>' + escHtml(p.trace.subset) + ' / ' + escHtml(p.trace.net || '未命名网络') + '<div class="hint">线宽 ' + p.trace.width + ' mil</div></td>' +
-      '<td><b class="tag-badge ' + (isBad ? 'bad' : 'ok') + '">' + p.evalDist.toFixed(2) + ' mil</b><div class="hint">' + modeLabel(p.mode) + '</div></td>' +
-      '<td>≥ ' + p.threshold.toFixed(2) + ' mil</td>' +
+      '<td><b>Trace ' + p.trace.id + '</b><br>' + escHtml(p.trace.subset) + ' / ' + escHtml(p.trace.net || '未命名网络') + '<div class="hint">线宽 ' + Units.text(p.trace.width, 2) + '</div></td>' +
+      '<td><b class="tag-badge ' + (isBad ? 'bad' : 'ok') + '">' + Units.text(p.evalDist, 2) + '</b><div class="hint">' + modeLabel(p.mode) + '</div></td>' +
+      '<td>≥ ' + Units.text(p.threshold, 2) + '</td>' +
       '<td class="num-cell ' + (isBad ? 'bad' : 'ok') + '">' + diffStr + '</td>' +
       '<td><button type="button" class="btn sec small btn-locate" data-via="' + p.via.id + '" data-trace="' + p.trace.id + '">定位图</button></td></tr>';
   }
@@ -156,9 +153,9 @@
       '<td><span class="tag-badge bad">孔到孔</span></td>' +
       '<td><b>' + escHtml(g.padstack || g.padstackName || '未标注 Padstack') + '</b> / ' + escHtml(g.net || 'GND') + ' / <b>Via ' + gid + '</b><div class="hint">GND 孔盘</div></td>' +
       '<td><b>' + escHtml(s.padstack || s.padstackName || '未标注 Padstack') + '</b> / ' + escHtml(s.net || '未命名网络') + ' / <b>Via ' + sid + '</b><div class="hint">' + escHtml(d.spanSig || s.viaTypeLabel || '孔盘对') + '</div></td>' +
-      '<td><b class="tag-badge bad">' + gap.toFixed(2) + ' mil</b><div class="hint">孔盘 Airgap，中心距 ' + Number(d.centerDist).toFixed(2) + ' mil</div></td>' +
-      '<td>≥ ' + threshold.toFixed(2) + ' mil<div class="hint">' + escHtml(d.ruleLayers || '全部层') + '</div></td>' +
-      '<td class="num-cell bad">' + deficit.toFixed(2) + ' mil</td>' +
+      '<td><b class="tag-badge bad">' + Units.text(gap, 2) + '</b><div class="hint">孔盘 Airgap，中心距 ' + Units.text(d.centerDist, 2) + '</div></td>' +
+      '<td>≥ ' + Units.text(threshold, 2) + '<div class="hint">' + escHtml(d.ruleLayers || '全部层') + '</div></td>' +
+      '<td class="num-cell bad">' + Units.text(deficit, 2) + '</td>' +
       '<td><button type="button" class="btn sec small btn-locate-padpair" data-gnd-via="' + gid + '" data-sig-via="' + sid + '">定位孔对</button></td></tr>';
   }
 

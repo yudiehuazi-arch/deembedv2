@@ -9,6 +9,7 @@
   var $ = App.$;
   var escHtml = App.escHtml;
   var State = App.State;
+  var Units = App.Units;
   var NET_COLORS = App.NET_COLORS;
 
   /** 统计卡：孔到孔超标数 / 检查数。缺陷行统一显示在视图二明细表，这里不再有独立卡片。 */
@@ -22,26 +23,22 @@
     }
   }
 
-  function rawObjectText(value) {
-    try { return JSON.stringify(value); } catch (e) { return ''; }
-  }
-
   /** 生成视图一整条聚合明细的全文索引，范围与行内可见汇总、孔号和展开明细一致。 */
   function netGroupSearchText(item) {
     var isBad = item.failCount > 0;
     var vias = (item.uniqueViaIds || []).map(function (id) { return 'Via ' + id; }).join(' ');
     var detail = (item.defects || []).map(function (p) {
       return ['Via ' + p.via.id, p.via.net, p.via.spanLabel || '通孔', p.targetType,
-        'Trace ' + p.trace.id, p.trace.width + ' mil', p.proj && p.proj.join(' '),
-        Number(p.evalDist).toFixed(2) + ' mil', '≥ ' + Number(p.threshold).toFixed(2) + ' mil',
-        Number(p.diff).toFixed(2) + ' mil'].join(' ');
+        'Trace ' + p.trace.id, Units.text(p.trace.width, 2), p.proj && p.proj.map(function (v) { return Units.number(v, 2); }).join(' '),
+        Units.text(p.evalDist, 2), '≥ ' + Units.text(p.threshold, 2),
+        Units.text(p.diff, 2)].join(' ');
     }).join(' ');
-    return [rawObjectText(item), '出线层', item.layer, '走线目标网络', item.net,
-      item.traceSegments + ' 段', Number(item.totalLength).toFixed(1) + ' mil', item.status,
+    return ['出线层', item.layer, '走线目标网络', item.net,
+      item.traceSegments + ' 段', Units.text(item.totalLength, 1), item.status,
       isBad ? '存在 ' + item.failCount + ' 处不满足' : '全部满足',
       '到GND孔 ' + item.gndFailCount + ' 处', '到信号孔 ' + item.signalFailCount + ' 处',
-      '涉及 ' + item.uniqueViaCount + ' 孔', Number(item.minDist).toFixed(2) + ' mil',
-      '-' + Number(item.maxDeviation).toFixed(2) + ' mil', vias, detail,
+      '涉及 ' + item.uniqueViaCount + ' 孔', Units.text(item.minDist, 2),
+      '-' + Units.text(item.maxDeviation, 2), vias, detail,
       isBad ? '展开明细 收起明细' : '', '画布高亮'].join(' ');
   }
 
@@ -102,16 +99,16 @@
       }
 
       var minClearanceHtml = item.minDist === Infinity ? '-' :
-        ('<b style="color:' + (isBad ? 'var(--bad)' : 'var(--ok)') + ';font-size:13px;font-family:var(--mono)">' + item.minDist.toFixed(2) + ' mil</b>');
+        ('<b style="color:' + (isBad ? 'var(--bad)' : 'var(--ok)') + ';font-size:13px;font-family:var(--mono)">' + Units.text(item.minDist, 2) + '</b>');
       var maxDevHtml = item.maxDeviation > 0
-        ? ('<b style="color:var(--bad);font-family:var(--mono)">-' + item.maxDeviation.toFixed(2) + ' mil</b>')
-        : '<span style="color:var(--ok);font-family:var(--mono)">0.00 mil</span>';
+        ? ('<b style="color:var(--bad);font-family:var(--mono)">-' + Units.text(item.maxDeviation, 2) + '</b>')
+        : '<span style="color:var(--ok);font-family:var(--mono)">' + Units.text(0, 2) + '</span>';
 
       html += '<tr class="' + (isBad ? 'fail-row' : '') + '">' +
         '<td style="font-weight:700">' + (idx + 1) + '</td>' +
         '<td><span class="tag-badge">' + escHtml(item.layer) + '</span></td>' +
         '<td><div style="display:flex;align-items:center;gap:6px"><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:' + netColor + '"></span><b>' + escHtml(item.net) + '</b></div></td>' +
-        '<td style="font-family:var(--mono);font-size:11px"><b>' + item.traceSegments + '</b> 段 · ' + item.totalLength.toFixed(1) + ' mil</td>' +
+        '<td style="font-family:var(--mono);font-size:11px"><b>' + item.traceSegments + '</b> 段 · ' + Units.text(item.totalLength, 1) + '</td>' +
         '<td>' + failSummaryBadge + '</td>' +
         '<td>' + minClearanceHtml + '</td>' +
         '<td>' + maxDevHtml + '</td>' +
@@ -129,11 +126,11 @@
             '<td>' + (dIdx + 1) + '</td>' +
             '<td><b>Via ' + p.via.id + '</b> · ' + escHtml(p.via.net) + ' · ' + escHtml(p.via.spanLabel || '通孔') + '</td>' +
             '<td>' + escHtml(p.targetType) + '</td>' +
-            '<td>Trace ' + p.trace.id + ' · ' + p.trace.width + ' mil</td>' +
-            '<td style="font-family:var(--mono)">[' + p.proj[0].toFixed(1) + ', ' + p.proj[1].toFixed(1) + ']</td>' +
-            '<td><b class="tag-badge bad">' + p.evalDist.toFixed(2) + ' mil</b></td>' +
-            '<td>≥ ' + p.threshold.toFixed(2) + ' mil</td>' +
-            '<td style="color:var(--bad);font-weight:700">' + p.diff.toFixed(2) + ' mil</td>' +
+            '<td>Trace ' + p.trace.id + ' · ' + Units.text(p.trace.width, 2) + '</td>' +
+            '<td style="font-family:var(--mono)">[' + Units.number(p.proj[0], 1) + ', ' + Units.number(p.proj[1], 1) + '] ' + Units.label() + '</td>' +
+            '<td><b class="tag-badge bad">' + Units.text(p.evalDist, 2) + '</b></td>' +
+            '<td>≥ ' + Units.text(p.threshold, 2) + '</td>' +
+            '<td style="color:var(--bad);font-weight:700">' + Units.text(p.diff, 2) + '</td>' +
             '<td><button type="button" class="btn sec small btn-locate" data-via="' + p.via.id + '" data-trace="' + p.trace.id + '">定位图</button></td></tr>';
         }).join('');
 
@@ -193,7 +190,7 @@
     if ($('statSigBadCount')) $('statSigBadCount').textContent = r.signalStats.fail.toLocaleString() + ' / ' + r.signalStats.total.toLocaleString();
     $('statPassCount').textContent = r.passCount.toLocaleString();
     $('statTotalCount').textContent = r.totalChecked.toLocaleString();
-    $('statMinDist').textContent = r.minObservedDist.toFixed(2);
+    $('statMinDist').textContent = Units.number(r.minObservedDist, 2);
 
     renderNetGroupView();
     renderPairListView();
@@ -206,29 +203,30 @@
 
   function exportDfmCsv() {
     if (!State.checkResult || !State.checkResult.pairs.length) { alert('暂无检查数据'); return; }
-    var headers = ['序号,状态,判定类型,过孔编号,过孔网络,过孔跨层类型,过孔连接起止层,过孔X,过孔Y,走线编号,走线层,走线网络,走线线宽,走线最近点X,走线最近点Y,实测间距(mil),规则要求(mil),偏差(mil),一钻孔径(mil),焊盘直径(mil)'];
+    var unit = Units.label();
+    var headers = ['序号,状态,判定类型,过孔编号,过孔网络,过孔跨层类型,过孔连接起止层,过孔X(' + unit + '),过孔Y(' + unit + '),走线编号,走线层,走线网络,走线线宽(' + unit + '),走线最近点X(' + unit + '),走线最近点Y(' + unit + '),实测间距(' + unit + '),规则要求(' + unit + '),偏差(' + unit + '),一钻孔径(' + unit + '),焊盘直径(' + unit + ')'];
     var rows = State.checkResult.pairs.map(function (p, idx) {
       return [
         idx + 1, p.status, '"' + p.targetType + '"', p.via.id, '"' + p.via.net + '"',
         '"' + (p.via.viaTypeLabel || '通孔') + '"', '"' + (p.via.definedRaw || 'Top to Bottom') + '"',
-        p.via.origin[0], p.via.origin[1], p.trace.id, '"' + p.trace.subset + '"', '"' + p.trace.net + '"',
-        p.trace.width, p.proj[0].toFixed(4), p.proj[1].toFixed(4), p.evalDist.toFixed(4),
-        p.threshold.toFixed(2), p.diff.toFixed(4), p.via.firstDrill.toFixed(2),
-        (p.via.padDiameter || p.via.padRadius * 2).toFixed(2)
+        Units.number(p.via.origin[0], 4), Units.number(p.via.origin[1], 4), p.trace.id, '"' + p.trace.subset + '"', '"' + p.trace.net + '"',
+        Units.number(p.trace.width, 4), Units.number(p.proj[0], 4), Units.number(p.proj[1], 4), Units.number(p.evalDist, 4),
+        Units.number(p.threshold, 4), Units.number(p.diff, 4), Units.number(p.via.firstDrill, 4),
+        Units.number(p.via.padDiameter || p.via.padRadius * 2, 4)
       ].join(',');
     });
     var ppDefects = State.checkResult.padPairDefects || [];
     var ppStats = State.checkResult.padPairStats || { enabled: false };
     if (ppStats.enabled && ppDefects.length) {
       rows.push('');
-      rows.push('"GND 孔盘到信号孔盘间距（阈值 ' + ppStats.threshold + ' mil，共 ' + ppDefects.length + ' 对不满足）"');
-      rows.push('序号,GND孔号,GND网络,GND跨层,信号孔号,信号网络,信号跨层,中心距(mil),孔盘间距实测(mil),规则阈值(mil),亏欠(mil),GND焊盘直径(mil),信号焊盘直径(mil)');
+      rows.push('"GND 孔盘到信号孔盘间距（阈值 ' + Units.text(ppStats.threshold, 4) + '，共 ' + ppDefects.length + ' 对不满足）"');
+      rows.push('序号,GND孔号,GND网络,GND跨层,信号孔号,信号网络,信号跨层,中心距(' + unit + '),孔盘间距实测(' + unit + '),规则阈值(' + unit + '),亏欠(' + unit + '),GND焊盘直径(' + unit + '),信号焊盘直径(' + unit + ')');
       ppDefects.forEach(function (d, i) {
         rows.push([
           i + 1, d.gndVia.id, '"' + d.gndVia.net + '"', '"' + (d.spanGnd || d.gndVia.viaTypeLabel || '通孔') + '"',
           d.sigVia.id, '"' + d.sigVia.net + '"', '"' + (d.spanSig || d.sigVia.viaTypeLabel || '通孔') + '"',
-          d.centerDist.toFixed(4), d.padAirgap.toFixed(4), d.threshold.toFixed(2), d.diff.toFixed(4),
-          d.gndPadDiameter.toFixed(2), d.sigPadDiameter.toFixed(2)
+          Units.number(d.centerDist, 4), Units.number(d.padAirgap, 4), Units.number(d.threshold, 4), Units.number(d.diff, 4),
+          Units.number(d.gndPadDiameter, 4), Units.number(d.sigPadDiameter, 4)
         ].join(','));
       });
     }

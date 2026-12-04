@@ -10,6 +10,7 @@
   var $ = App.$;
   var escHtml = App.escHtml;
   var State = App.State;
+  var Units = App.Units;
   var runCheck = function (s) { if (root.runCheck) root.runCheck(s); };
 
   var EMPTY_ROW = '<tr><td colspan="6" class="hint dfm-ps-empty">导入数据后列出 Padstack</td></tr>';
@@ -65,8 +66,8 @@
   }
 
   function rowHtml(name, via, saved) {
-    var pad = Number(saved && saved.padDiameter) > 0 ? Number(saved.padDiameter) : Number(via.padDiameter);
-    var drill = Number(saved && saved.firstDrill) > 0 ? Number(saved.firstDrill) : Number(via.firstDrill);
+    var pad = Number(saved && saved.padDiameter) > 0 ? Number(saved.padDiameter) : Units.fromMil(via.padDiameter);
+    var drill = Number(saved && saved.firstDrill) > 0 ? Number(saved.firstDrill) : Units.fromMil(via.firstDrill);
     var safe = escHtml(name);
     return '<tr data-padstack="' + safe + '">' +
       '<td><input class="ps-select" type="checkbox" data-no-persist aria-label="选择 ' + safe + '"></td>' +
@@ -109,8 +110,8 @@
       if (!via) return;
       var padInp = row.querySelector('.ps-pad-diameter');
       var drillInp = row.querySelector('.ps-first-drill');
-      if (padInp && Number.isFinite(Number(via.padDiameter))) padInp.value = Number(via.padDiameter);
-      if (drillInp && Number.isFinite(Number(via.firstDrill))) drillInp.value = Number(via.firstDrill);
+      if (padInp && Number.isFinite(Number(via.padDiameter))) padInp.value = Units.compact(via.padDiameter, 5);
+      if (drillInp && Number.isFinite(Number(via.firstDrill))) drillInp.value = Units.compact(via.firstDrill, 5);
     });
   }
 

@@ -9,6 +9,7 @@
   var $ = App.$;
   var escHtml = App.escHtml;
   var State = App.State;
+  var Units = App.Units;
   var NET_COLORS = App.NET_COLORS;
 
   var canvas = $('pcbCanvas');
@@ -105,10 +106,10 @@
     card.style.display = 'block';
     $('measureCardBody').innerHTML =
       '<div style="font-size:12px;margin-bottom:6px"><b>测量对象：</b>Via ' + m.v1.id + ' · ' + escHtml(m.v1.net) + ' ↔ Via ' + m.v2.id + ' · ' + escHtml(m.v2.net) + '</div>' +
-      '<div class="m-row"><span>孔中心到中心距：</span><b>' + m.centerDist.toFixed(3) + ' mil</b></div>' +
-      '<div class="m-row"><span>孔盘到孔盘 Airgap：</span><b style="color:#38bdf8">' + m.padAirgap.toFixed(3) + ' mil</b></div>' +
-      '<div class="m-row"><span>孔盘到一钻孔壁 Airgap：</span><b>' + m.padToDrillAirgap.toFixed(3) + ' mil</b></div>' +
-      '<div class="m-row"><span>一钻孔壁到孔壁 Airgap：</span><b>' + m.drillAirgap.toFixed(3) + ' mil</b></div>';
+      '<div class="m-row"><span>孔中心到中心距：</span><b>' + Units.text(m.centerDist, 3) + '</b></div>' +
+      '<div class="m-row"><span>孔盘到孔盘 Airgap：</span><b style="color:#38bdf8">' + Units.text(m.padAirgap, 3) + '</b></div>' +
+      '<div class="m-row"><span>孔盘到一钻孔壁 Airgap：</span><b>' + Units.text(m.padToDrillAirgap, 3) + '</b></div>' +
+      '<div class="m-row"><span>一钻孔壁到孔壁 Airgap：</span><b>' + Units.text(m.drillAirgap, 3) + '</b></div>';
   }
 
   function showMeasureCardTraceToVia(m) {
@@ -123,10 +124,10 @@
     $('measureCardBody').innerHTML =
       '<div style="font-size:12px;margin-bottom:6px"><b>测量对象：</b>Via ' + m.via.id + ' · ' + escHtml(m.via.net) + ' ↔ Trace ' + m.trace.id + ' · ' + escHtml(m.trace.subset) + '</div>' +
       spanNotice +
-      '<div class="m-row"><span>孔中心到走线中心距：</span><b>' + m.centerDist.toFixed(3) + ' mil</b></div>' +
-      '<div class="m-row"><span>孔盘到走线边缘 Airgap：</span><b style="color:#38bdf8">' + m.padAirgap.toFixed(3) + ' mil</b></div>' +
-      '<div class="m-row"><span>一钻孔壁到走线边缘 Airgap：</span><b>' + m.drillAirgap.toFixed(3) + ' mil</b></div>' +
-      '<div class="m-row"><span>走线最近点坐标：</span><b>[' + m.proj[0].toFixed(2) + ', ' + m.proj[1].toFixed(2) + ']</b></div>';
+      '<div class="m-row"><span>孔中心到走线中心距：</span><b>' + Units.text(m.centerDist, 3) + '</b></div>' +
+      '<div class="m-row"><span>孔盘到走线边缘 Airgap：</span><b style="color:#38bdf8">' + Units.text(m.padAirgap, 3) + '</b></div>' +
+      '<div class="m-row"><span>一钻孔壁到走线边缘 Airgap：</span><b>' + Units.text(m.drillAirgap, 3) + '</b></div>' +
+      '<div class="m-row"><span>走线最近点坐标：</span><b>[' + Units.number(m.proj[0], 2) + ', ' + Units.number(m.proj[1], 2) + '] ' + Units.label() + '</b></div>';
   }
 
   function updateMeasurements() {
@@ -312,7 +313,7 @@
           (isRev ? '取消复核' : '确认复核') + '</button></div>' +
       (p ? ('<div style="font-size:11px;color:#cbd5e1;line-height:1.5;margin-bottom:8px">' +
         '<div>走线: <strong>' + escHtml(p.trace.net) + '</strong> · ' + escHtml(p.trace.subset) + ' | 过孔: <strong>Via ' + p.via.id + '</strong> · ' + escHtml(p.via.net) + '</div>' +
-        '<div>实测: <strong style="color:' + (p.status === '不满足' ? '#f87171' : '#4ade80') + ';font-family:var(--mono)">' + p.evalDist.toFixed(2) + ' mil</strong> · 阈值 ≥ ' + p.threshold.toFixed(2) + ' mil</div></div>') : '') +
+        '<div>实测: <strong style="color:' + (p.status === '不满足' ? '#f87171' : '#4ade80') + ';font-family:var(--mono)">' + Units.text(p.evalDist, 2) + '</strong> · 阈值 ≥ ' + Units.text(p.threshold, 2) + '</div></div>') : '') +
       '<div style="display:flex;justify-content:flex-end"><button type="button" class="btn sec small" onclick="returnToDfmResults()">返回检查结果明细</button></div>';
     card.style.display = 'block';
   }
@@ -482,8 +483,8 @@
           tip.style.top = (e.clientY + 14) + 'px';
           tip.innerHTML = '<b>Via ' + nearestVia.id + '</b> · ' + escHtml(nearestVia.net) + '<br>' +
             '跨层: ' + escHtml(nearestVia.spanLabel || '通孔') + '<br>' +
-            '坐标: [' + nearestVia.origin[0].toFixed(2) + ', ' + nearestVia.origin[1].toFixed(2) + ']<br>' +
-            '一钻: ' + nearestVia.firstDrill.toFixed(2) + ' mil | 焊盘: ' + nearestVia.padDiameter.toFixed(2) + ' mil';
+            '坐标: [' + Units.number(nearestVia.origin[0], 2) + ', ' + Units.number(nearestVia.origin[1], 2) + '] ' + Units.label() + '<br>' +
+            '一钻: ' + Units.text(nearestVia.firstDrill, 2) + ' | 焊盘: ' + Units.text(nearestVia.padDiameter, 2);
         } else {
           tip.style.display = 'none';
         }

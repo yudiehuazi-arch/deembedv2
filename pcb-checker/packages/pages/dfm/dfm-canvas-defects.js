@@ -6,6 +6,7 @@
   if (typeof document === 'undefined') return;
 
   var App = root.DfmApp;
+  var Units = App.Units;
   var LINE_GND_COLOR = '#f59e0b';
   var LINE_SIGNAL_COLOR = '#fb7185';
   var PAD_PAIR_COLOR = '#a78bfa';
@@ -101,7 +102,7 @@
     if (o.showLabels && o.vp.zoom > 0.6) {
       ctx.fillStyle = color;
       ctx.font = 'bold 11px ui-monospace, sans-serif';
-      ctx.fillText((isGnd ? '线→GND ' : '线→信号 ') + Number(pair.evalDist).toFixed(2) + ' mil', tracePoint[0] + 8, tracePoint[1] - 8);
+      ctx.fillText((isGnd ? '线→GND ' : '线→信号 ') + Units.text(pair.evalDist, 2), tracePoint[0] + 8, tracePoint[1] - 8);
     }
     ctx.restore();
   }
@@ -129,7 +130,7 @@
     if (o.showLabels && o.vp.zoom > 0.6) {
       ctx.fillStyle = PAD_PAIR_COLOR;
       ctx.font = 'bold 11px ui-monospace, sans-serif';
-      ctx.fillText('孔→孔 ' + Number(defect.padAirgap).toFixed(2) + ' mil', midPoint[0] + 9, midPoint[1] - 9);
+      ctx.fillText('孔→孔 ' + Units.text(defect.padAirgap, 2), midPoint[0] + 9, midPoint[1] - 9);
     }
     ctx.restore();
   }

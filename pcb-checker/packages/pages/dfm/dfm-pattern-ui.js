@@ -8,6 +8,7 @@
   var $ = App.$;
   var escHtml = App.escHtml;
   var State = App.State;
+  var Units = App.Units;
   var renderResults = function () { if (root.renderResults) root.renderResults(); };
 
   var PatternState = {
@@ -34,9 +35,10 @@
   }
 
   function patTableHead(object) {
+    var unit = Units.label();
     var cols = object === 'via'
-      ? ['#', '对象', '网络', '孔型', 'Padstack', '缺陷处数', '占比', '最小间距 mil', '最大亏欠 mil', '操作']
-      : ['#', '对象', '出线层', '网络', '线宽 mil', '缺陷处数', '占比', '最小间距 mil', '最大亏欠 mil', '操作'];
+      ? ['#', '对象', '网络', '孔型', 'Padstack', '缺陷处数', '占比', '最小间距 ' + unit, '最大亏欠 ' + unit, '操作']
+      : ['#', '对象', '出线层', '网络', '线宽 ' + unit, '缺陷处数', '占比', '最小间距 ' + unit, '最大亏欠 ' + unit, '操作'];
     return '<tr>' + cols.map(function (c) { return '<th>' + c + '</th>'; }).join('') + '</tr>';
   }
 
@@ -49,7 +51,9 @@
       viaKind: PatternState.viaKind,
       dimension: PatternState.dimension,
       sortBy: PatternState.sortBy,
-      topN: PatternState.topN
+      topN: PatternState.topN,
+      displayScale: 1 / Units.scale(),
+      unitLabel: Units.label()
     });
     PatternState.last = analysis;
 
@@ -67,8 +71,8 @@
     if ($('patKpiObjectsLbl')) $('patKpiObjectsLbl').textContent = '问题对象数 · ' + objLbl;
     if ($('patKpiDefects')) $('patKpiDefects').textContent = k.defectCount;
     if ($('patKpiPairs')) $('patKpiPairs').textContent = hasResult ? (res.failCount || k.defectCount) : 0;
-    if ($('patKpiMinDist')) $('patKpiMinDist').textContent = k.minDist == null ? '-' : k.minDist.toFixed(3);
-    if ($('patKpiMaxDeficit')) $('patKpiMaxDeficit').textContent = k.maxDeficit ? k.maxDeficit.toFixed(3) : '-';
+    if ($('patKpiMinDist')) $('patKpiMinDist').textContent = k.minDist == null ? '-' : Units.number(k.minDist, 3);
+    if ($('patKpiMaxDeficit')) $('patKpiMaxDeficit').textContent = k.maxDeficit ? Units.number(k.maxDeficit, 3) : '-';
     if ($('patKpiConcentration')) $('patKpiConcentration').textContent = k.defectCount ? (k.concentration * 100).toFixed(1) + '%' : '-';
     if ($('patKpiConcentrationLbl')) $('patKpiConcentrationLbl').textContent = '前 3 名「' + root.DfmCheck.patDimLabel(PatternState.dimension) + '」集中度';
 
@@ -125,17 +129,17 @@
         tbody.innerHTML = analysis.objects.map(function (it, i) {
           var pct = (it.failCount / total * 100).toFixed(1);
           var objCell = PatternState.object === 'via'
-            ? ('<b>Via #' + escHtml(it.id) + '</b><div style="font-size:11px;color:var(--sub)">[' + (it.origin ? it.origin[0].toFixed(1) + ', ' + it.origin[1].toFixed(1) : '-') + ']</div>')
+            ? ('<b>Via #' + escHtml(it.id) + '</b><div style="font-size:11px;color:var(--sub)">[' + (it.origin ? Units.number(it.origin[0], 1) + ', ' + Units.number(it.origin[1], 1) + '] ' + Units.label() : '-') + '</div>')
             : ('<b>Trace #' + escHtml(it.id) + '</b><div style="font-size:11px;color:var(--sub)">' + escHtml(it.peerList.slice(0, 2).join(', ')) + (it.peerList.length > 2 ? ' 等' + it.peerList.length + ' 孔' : '') + '</div>');
           var col3 = PatternState.object === 'via'
             ? ('<span class="pat-chip ' + (it.isGnd ? 'muted' : '') + '">' + escHtml(it.spanType || '通孔') + '</span>')
             : ('<span class="pat-chip">' + escHtml(it.layer || '-') + '</span>');
           var col4 = PatternState.object === 'via' ? escHtml(it.padstack || '-') : escHtml(it.net || '-');
-          var col5 = PatternState.object === 'via' ? ('<span style="font-size:12px">' + escHtml(it.net || '-') + '</span>') : (it.width == null ? '-' : it.width.toFixed(2));
+          var col5 = PatternState.object === 'via' ? ('<span style="font-size:12px">' + escHtml(it.net || '-') + '</span>') : (it.width == null ? '-' : Units.number(it.width, 2));
           return '<tr><td style="color:var(--sub)">' + (i + 1) + '</td><td>' + objCell + '</td><td>' + col3 + '</td><td>' + col4 + '</td><td>' + col5 + '</td>' +
             '<td><b style="color:#be123c">' + it.failCount + '</b></td><td>' + pct + '%</td>' +
-            '<td>' + (it.minDist == null ? '-' : it.minDist.toFixed(3)) + '</td>' +
-            '<td>' + (it.maxDeficit ? ('<b style="color:#be123c">' + it.maxDeficit.toFixed(3) + '</b>') : '-') + '</td>' +
+            '<td>' + (it.minDist == null ? '-' : Units.number(it.minDist, 3)) + '</td>' +
+            '<td>' + (it.maxDeficit ? ('<b style="color:#be123c">' + Units.number(it.maxDeficit, 3) + '</b>') : '-') + '</td>' +
             '<td><button type="button" class="btn sec small pat-obj-btn" onclick="patJumpToDetailAt(' + i + ')">查看明细</button></td></tr>';
         }).join('');
       }
@@ -182,10 +186,11 @@
   function exportPatternCsv() {
     if (PatternState.defectMode === 'pad' && State.checkResult && (State.checkResult.padPairDefects || []).length > 0) {
       var modeRes = root.DfmCheck.buildDfmDefectPatternAnalysis(State.checkResult);
-      var rows = ['"GND孔Padstack×信号孔Padstack","规则阈值(mil)","实测间距(mil)","最大亏欠(mil)","不满足对数","代表孔对"'].concat(
+      var unit = Units.label();
+      var rows = [('"GND孔Padstack×信号孔Padstack","规则阈值(' + unit + ')","实测间距(' + unit + ')","最大亏欠(' + unit + ')","不满足对数","代表孔对"')].concat(
         modeRes.padRows.map(function (g) {
-          var desc = g.gndStack + ' ' + Number(g.gndDia).toFixed(2) + ' mil × ' + g.sigStack + ' ' + Number(g.sigDia).toFixed(2) + ' mil';
-          return [desc, Number(g.threshold).toFixed(2), Number(g.measured).toFixed(2), Number(g.maxDeficit).toFixed(2), g.count, Array.from(g.pairs).slice(0, 10).join('; ')]
+          var desc = g.gndStack + ' ' + Units.text(g.gndDia, 2) + ' × ' + g.sigStack + ' ' + Units.text(g.sigDia, 2);
+          return [desc, Units.number(g.threshold, 2), Units.number(g.measured, 2), Units.number(g.maxDeficit, 2), g.count, Array.from(g.pairs).slice(0, 10).join('; ')]
             .map(function (v) { return '"' + String(v).replace(/"/g, '""') + '"'; }).join(',');
         })
       );
