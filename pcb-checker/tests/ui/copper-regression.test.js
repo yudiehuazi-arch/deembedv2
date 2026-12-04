@@ -1366,7 +1366,7 @@ setTimeout(() => {
     w.eval('renderLegend(true)');
     const umLegend = $('legendOut').innerHTML;
     if (umLegend.indexOf('实测 266.7 µm ≠ 规则 289.306 µm（偏差 -22.606 µm）') < 0) throw new Error('规律分析未沿用 µm：' + umLegend);
-    if ($('copperBadSummary').textContent.indexOf('289.306 µm') < 0) throw new Error('归纳表未沿用 µm：' + $('copperBadSummary').textContent);
+    if ($('copperBadSummary').textContent.indexOf('实际反焊盘半径为 266.7 µm，应为 289.306 µm') < 0) throw new Error('归纳表未显示当前值并沿用 µm：' + $('copperBadSummary').textContent);
     if (umLegend.indexOf('偏差 -0.89 mil') >= 0) throw new Error('规律分析仍强制显示 mil');
     $('dataUnit').value = 'mm';
     w.eval('renderLegend(true)');

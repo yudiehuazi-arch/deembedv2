@@ -65,10 +65,13 @@
     }
     var shapeReason = row.expectedShape && row.shapeKind && row.expectedShape !== row.shapeKind
       ? ('反焊盘形状应为' + row.expectedShape + '，实际为' + row.shapeKind) : '';
-    var key = [row.checkType, row.expectMil, missing ? 'missing' : 'value', shapeReason, dim ? '' : (row.actualText || row.actual)].join('|');
+    var actualMilValues = (row.actualRadii || [row.actual]).map(Number).filter(isFinite);
+    var actualKey = dim && !missing ? actualMilValues.join('/') : '';
+    var key = [row.checkType, row.expectMil, missing ? 'missing' : 'value', shapeReason, actualKey, dim ? '' : (row.actualText || row.actual)].join('|');
     var bucket = entry.causes[key] || (entry.causes[key] = newCauseBucket({
       checkType: row.checkType || '检查项', dim: dim, expect: row.expect, expectMil: row.expectMil,
-      actual: row.actualText || row.actual, shapeReason: shapeReason, missing: missing, layers: {}
+      actual: row.actualText || row.actual, actualMilValues: actualMilValues,
+      shapeReason: shapeReason, missing: missing, layers: {}
     }));
     if (typeof row.layer === 'number' && row.layer > 0) bucket.layers[row.layer] = 1;
     addCauseScope(bucket, group);
@@ -87,9 +90,10 @@
     if (cause.text) return cause.text;
     var layers = layerText(cause.layers), where = layers ? (layers + ' ') : '';
     if (cause.dim) {
+      var actualValues = (cause.actualMilValues || []).map(function (value) { return App.dataLengthText(value); }).join(' / ');
       var dimensionRule = cause.missing
         ? ('缺' + cause.dim + '，规则值为 ' + expectedText(cause.expect, cause.expectMil))
-        : ('实际' + cause.dim + '应为 ' + expectedText(cause.expect, cause.expectMil));
+        : ('实际' + cause.dim + '为 ' + (actualValues || String(cause.actual)) + '，应为 ' + expectedText(cause.expect, cause.expectMil));
       return where + (cause.shapeReason ? (cause.shapeReason + '；') : '') + dimensionRule;
     }
     return where + cause.checkType + '不符合：实际 ' + String(cause.actual) + '，规则值 ' + String(cause.expect || '无');
