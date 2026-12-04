@@ -520,6 +520,11 @@ setTimeout(() => {
     if (h.indexOf('还差') < 0) throw new Error('没写差多少才配上');
     const near = w.eval('(function(){const u=UI.result.unmatchedCircles[0];return {d:u.nearest.dist, id:u.nearest.viaId};})()');
     if (Math.abs(near.d - Math.sqrt(80000)) > 1e-6) throw new Error('距离算错 ' + near.d);
+    $('dataUnit').value = 'um';
+    w.eval('renderLegend(true)');
+    const umTable = $('legendOut').innerHTML;
+    if (umTable.indexOf('距离 µm') < 0 || umTable.indexOf('圆形 · 228.6 µm') < 0 || !/还差 [\d.]+ µm/.test(umTable)) throw new Error('未配对表未沿用 µm：' + umTable);
+    $('dataUnit').value = 'mil';
   });
   t('没有未配对铜皮时给一句提示', () => {
     w.__sampleTxt = sampleTxt;
@@ -1356,10 +1361,23 @@ setTimeout(() => {
     // 4. 具体原因写明实测值、规则值与偏差
     if (h.indexOf('实测 10.5 mil ≠ 规则 11.39 mil（偏差 -0.89 mil）') < 0) throw new Error('未写明具体实测/规则/偏差：' + h);
 
-    // 5. 各异常层只来自对应 Padstack 的实际层跨
+    // 5. 数据单位不是 mil 时，规律分析的实测、规则和偏差均沿用用户选择的单位
+    $('dataUnit').value = 'um';
+    w.eval('renderLegend(true)');
+    const umLegend = $('legendOut').innerHTML;
+    if (umLegend.indexOf('实测 266.7 µm ≠ 规则 289.306 µm（偏差 -22.606 µm）') < 0) throw new Error('规律分析未沿用 µm：' + umLegend);
+    if ($('copperBadSummary').textContent.indexOf('289.306 µm') < 0) throw new Error('归纳表未沿用 µm：' + $('copperBadSummary').textContent);
+    if (umLegend.indexOf('偏差 -0.89 mil') >= 0) throw new Error('规律分析仍强制显示 mil');
+    $('dataUnit').value = 'mm';
+    w.eval('renderLegend(true)');
+    if ($('legendOut').innerHTML.indexOf('实测 0.2667 mm ≠ 规则 0.289306 mm（偏差 -0.022606 mm）') < 0) throw new Error('规律分析未沿用 mm：' + $('legendOut').innerHTML);
+    $('dataUnit').value = 'mil';
+    w.eval('renderLegend(true)');
+
+    // 6. 各异常层只来自对应 Padstack 的实际层跨
     if (h.indexOf('L8') < 0 || h.indexOf('L15') < 0 || h.indexOf('BGA-L2-L8') < 0) throw new Error('原因明细未包含对应约束');
 
-    // 6. 标注了有问题的孔的网络 (N1, N2)
+    // 7. 标注了有问题的孔的网络 (N1, N2)
     if (h.indexOf('<code>N1</code>') < 0 || h.indexOf('<code>N2</code>') < 0) throw new Error('未标注有问题的孔的网络：' + h);
     if (h.indexOf('对应孔的网络') < 0) throw new Error('缺少对应孔网络明细');
   });

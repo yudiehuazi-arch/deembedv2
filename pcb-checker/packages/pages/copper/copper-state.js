@@ -73,9 +73,29 @@
     return UI.items;
   }
 
+  function dataUnit() {
+    return selectedUnit('dataUnit', 'mil');
+  }
+
   function dataUnitSummary() {
     var unitEl = $('dataUnit'), selected = unitEl ? unitEl.value : '';
     return ({ mil: 'mil', um: 'µm', mm: 'mm' })[selected] || '未设置';
+  }
+
+  function dataValueFromMil(value) {
+    var numeric = Number(value), scale = VI.coordinateScaleToMil(dataUnit());
+    return isFinite(numeric) && scale ? numeric / scale : numeric;
+  }
+
+  function displayNumber(value) {
+    var numeric = Number(value);
+    if (!isFinite(numeric)) return String(value == null ? '' : value);
+    if (Math.abs(numeric) < 0.0000005) numeric = 0;
+    return String(+numeric.toFixed(6));
+  }
+
+  function dataLengthText(value) {
+    return displayNumber(dataValueFromMil(value)) + ' ' + ({ mil: 'mil', um: 'µm', mm: 'mm' })[dataUnit()];
   }
 
   function schemeOfSet(set) {
@@ -416,7 +436,11 @@
     viewMs: viewMs,
     inputMil: inputMil,
     parseBoardText: parseBoardText,
+    dataUnit: dataUnit,
     dataUnitSummary: dataUnitSummary,
+    dataValueFromMil: dataValueFromMil,
+    displayNumber: displayNumber,
+    dataLengthText: dataLengthText,
     layerCount: layerCount,
     updateStackHints: updateStackHints,
     reexpandAll: reexpandAll,

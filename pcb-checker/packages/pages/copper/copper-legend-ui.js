@@ -43,9 +43,9 @@
     }
     box.dataset.ver = UI.runSeq + '|' + UI.viewVer;
     var pos = App.inputMil('posTol', 'posTolUnit', 0.05);
-    var val = App.inputMil('valTol', 'valTolUnit', 0.01);
     var posLabel = ($('posTol') ? $('posTol').value : '0.05') + ' ' + ($('posTolUnit') ? $('posTolUnit').value : 'mil');
     var valLabel = ($('valTol') ? $('valTol').value : '0.01') + ' ' + ($('valTolUnit') ? $('valTolUnit').value : 'mil');
+    var dataUnitLabel = ({ mil: 'mil', um: 'µm', mm: 'mm' })[App.dataUnit()] || 'mil';
 
     function renderReasonNetBadges(byNet) {
       var keys = Object.keys(byNet || {});
@@ -82,13 +82,16 @@
         var reasonTxt = '';
         var actualVal = row.actual, expectVal = row.expect;
         if (isMiss) {
-          reasonTxt = '<b class="bad">' + esc(row.actual) + '</b>（缺失该层' + (row.checkType === '非功能焊盘尺寸' ? '非功能焊盘' : '铜皮') + '，规则要求 ' + esc(row.expect) + ' ' + esc(row.expectUnit || 'mil') + '）';
-        } else if (row.reason) {
-          reasonTxt = esc(row.reason);
+          var missingRule = row.expectMil != null && !isNaN(row.expectMil) ? App.dataLengthText(row.expectMil) : (row.expect + ' ' + (row.expectUnit || 'mil'));
+          reasonTxt = '<b class="bad">' + esc(row.actual) + '</b>（缺失该层' + (row.checkType === '非功能焊盘尺寸' ? '非功能焊盘' : '铜皮') + '，规则要求 ' + esc(missingRule) + '）';
         } else if (row.actual != null && row.expectMil != null && !isNaN(row.actual) && !isNaN(row.expectMil)) {
           var diff = row.actual - row.expectMil;
-          var diffStr = (diff > 0 ? '+' : '') + diff.toFixed(2);
-          reasonTxt = '实测 ' + esc((row.expectUnit && row.expectUnit !== 'mil') ? row.actualText : (row.actual + ' mil')) + ' ≠ 规则 ' + esc(row.expect) + ' ' + esc(row.expectUnit || 'mil') + '（偏差 ' + diffStr + ' mil）';
+          var diffData = App.dataValueFromMil(diff);
+          var diffStr = (diffData > 0 ? '+' : '') + App.displayNumber(diffData);
+          reasonTxt = '实测 ' + esc(App.dataLengthText(row.actual)) + ' ≠ 规则 ' + esc(App.dataLengthText(row.expectMil)) + '（偏差 ' + diffStr + ' ' + dataUnitLabel + '）';
+          if (row.expectedShape && row.shapeKind && row.expectedShape !== row.shapeKind) reasonTxt += '；形状应为' + esc(row.expectedShape) + '，实际为' + esc(row.shapeKind);
+        } else if (row.reason) {
+          reasonTxt = esc(row.reason);
         } else {
           reasonTxt = '实测 ' + esc(row.actual) + ' ≠ 规则 ' + esc(row.expect);
         }
@@ -190,7 +193,7 @@
       '<h3>2. 怎么推算该用哪条约束</h3><ol class="rules">' +
       '<li>从孔组 Padstack 提取 SIG、SMA/BGA 与各段连接层，Top 按 L1、Bottom 按当前叠层末层，合并得到完整层跨。</li>' +
       '<li>按常见 P/N 后缀寻找同完整层跨的差分网络孔组。配对两侧都含 HDI 或 SLP 时，只保留 Padstack 名含 HDI 或 SLP 的激光孔段，PTH 孔段不参与孔距计算。</li>' +
-      '<li>导入前必须手动选择 mil、µm 或 mm；系统按所选单位将 Via、Shape 和 Trace 几何统一换算为 mil，再分别对 P、N 孔组内 Padstack 名含 HDI 或 SLP 的孔心坐标取平均，中心距 = √(ΔX² + ΔY²)，最后换算为 mm；偏移的 PTH 孔段不参与。</li>' +
+      '<li>导入前必须手动选择 mil、µm 或 mm；系统按所选单位读取 Via、Shape 和 Trace，规律分析中的数据尺寸与偏差沿用当前选择的 ' + dataUnitLabel + ' 显示。分别对 P、N 孔组内 Padstack 名含 HDI 或 SLP 的孔心坐标取平均，中心距 = √(ΔX² + ΔY²)；偏移的 PTH 孔段不参与。</li>' +
       '<li>仅当任一侧没有 HDI/SLP 孔段时，才回退到完整孔全部孔段的平均中心，保证非 HDI/SLP 信号孔仍可推算。</li>' +
       '<li>先把同一完整孔的全部原始孔段打包，严格按封装类型与打包后的完整层跨选择一条约束，再按 0.5mm / 0.6mm 等标称孔距选最近规则；不会用某个孔段层跨外的 Route Keepout 补长该孔段。</li>' +
       '</ol>' +
@@ -199,7 +202,7 @@
       '<li>每条 Route Keepout 先按圆心纳入整合孔；来源优先取覆盖本层的 Via/Padstack，没有覆盖孔段时取同心孔段中层跨端点最近的一段。共用交界层仍保留两个物理孔的两条 Shape。</li>' +
       '<li>规则要求检查但没有匹配到 Route Keepout 的层仍保留，显示无铜皮和不符合；孔段层跨外 Shape 不会补长孔段层跨或改变约束匹配。</li>' +
       '<li>产品板规则中某层有焊盘尺寸时，使用同层同心 Set=Shape 的圆弧半径作为非功能焊盘实测值；缺少 Set=Shape 时显示无非功能焊盘并判为不符合。</li>' +
-      '<li>Subset 前导数字映射层号；该层有反焊盘尺寸但未写形状时默认圆形，尺寸和形状都未写时均为无；写长圆形时同时核对标准结构与两端圆弧半径，半径差值 ≤ ' + val + ' mil 判为符合，不检查总长、方向和面积。</li>' +
+      '<li>Subset 前导数字映射层号；该层有反焊盘尺寸但未写形状时默认圆形，尺寸和形状都未写时均为无；写长圆形时同时核对标准结构与两端圆弧半径，半径差值 ≤ ' + valLabel + ' 判为符合，不检查总长、方向和面积。</li>' +
       '<li>Padstack层名只用于 PCB/HDI/SLP 预研板方案；产品板方案改为检查 Set=Shape 非功能焊盘。</li>' +
       '</ol>';
 
@@ -221,15 +224,16 @@
     if (!r.unmatchedCircles.length) {
       h += '<div class="hint">本次所有可检查' + (r.productMode ? ' Shape' : ' Route Keepout') + ' 都配到了过孔。</div>';
     } else {
-      h += '<table><thead><tr><th>铜皮#</th><th>层</th><th>Subset</th><th>形状与圆弧半径</th><th>最近过孔#</th><th>距离 mil</th><th>差多少才配上</th></tr></thead><tbody>';
+      h += '<table><thead><tr><th>铜皮#</th><th>层</th><th>Subset</th><th>形状与圆弧半径</th><th>最近过孔#</th><th>距离 ' + dataUnitLabel + '</th><th>差多少才配上</th></tr></thead><tbody>';
       r.unmatchedCircles.slice(0, 40).forEach(function (sh) {
         var nr = (sh.nearest !== undefined && sh.nearest !== null) ? sh.nearest : (r.nearestViaOf ? r.nearestViaOf(sh) : null);
         var d = nr ? nr.dist : null;
         var gap = (d == null) ? '' : (d - pos);
+        var radiiText = (sh.arcRadii || [sh.radius]).map(function (radius) { return App.displayNumber(App.dataValueFromMil(radius)); }).join(' / ');
         h += '<tr><td>' + sh.id + '</td><td>L' + CC.subsetToLayer(sh.subset, App.layerCount()) + '</td><td>' + esc(sh.subset) + '</td>' +
-          '<td>' + esc((r.productMode ? ((sh.set || 'Shape') + ' · ') : '') + (sh.shapeKind || '圆形') + ' · ' + (sh.arcRadii || [sh.radius]).join(' / ') + ' mil') + '</td><td>' + (nr ? ('Via ' + nr.viaId) : (r.viaCount ? '200 mil 内无过孔' : '无过孔')) + '</td>' +
-          '<td>' + (d == null ? '—' : d.toFixed(3)) + '</td>' +
-          '<td class="hint">' + (gap == null ? '—' : (gap > 0 ? ('还差 ' + gap.toFixed(3) + ' mil，超过位置容差 ' + pos) : '容差内')) + '</td></tr>';
+          '<td>' + esc((r.productMode ? ((sh.set || 'Shape') + ' · ') : '') + (sh.shapeKind || '圆形') + ' · ' + radiiText + ' ' + dataUnitLabel) + '</td><td>' + (nr ? ('Via ' + nr.viaId) : (r.viaCount ? (App.dataLengthText(200) + ' 内无过孔') : '无过孔')) + '</td>' +
+          '<td>' + (d == null ? '—' : App.displayNumber(App.dataValueFromMil(d))) + '</td>' +
+          '<td class="hint">' + (gap === '' ? '—' : (gap > 0 ? ('还差 ' + App.dataLengthText(gap) + '，超过位置容差 ' + posLabel) : '容差内')) + '</td></tr>';
       });
       h += '</tbody></table>';
     }

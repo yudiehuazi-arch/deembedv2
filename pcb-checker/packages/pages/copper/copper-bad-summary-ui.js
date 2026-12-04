@@ -15,9 +15,9 @@
     return 'L' + nums.join('/');
   }
 
-  function expectedText(value) {
-    var text = String(value == null || value === '' ? '无' : value);
-    return /^-?\d+(?:\.\d+)?$/.test(text) ? (text + ' mil') : text;
+  function expectedText(value, expectMil) {
+    if (expectMil != null && expectMil !== '' && isFinite(Number(expectMil))) return App.dataLengthText(Number(expectMil));
+    return String(value == null || value === '' ? '无' : value);
   }
 
   function dimensionName(checkType) {
@@ -58,15 +58,17 @@
       addCauseScope(named, group);
       return;
     }
-    if (row.reason && !row.missing) {
+    var dim = dimensionName(row.checkType), missing = !!row.missing || row.statusNote === '缺失层';
+    if (row.reason && !missing && !dim) {
       var measured = entry.namedCauses[row.reason] || (entry.namedCauses[row.reason] = newCauseBucket({ text: row.reason }));
       addCauseScope(measured, group); return;
     }
-    var dim = dimensionName(row.checkType), missing = !!row.missing || row.statusNote === '缺失层';
-    var key = [row.checkType, row.expect, missing ? 'missing' : 'value', dim ? '' : (row.actualText || row.actual)].join('|');
+    var shapeReason = row.expectedShape && row.shapeKind && row.expectedShape !== row.shapeKind
+      ? ('反焊盘形状应为' + row.expectedShape + '，实际为' + row.shapeKind) : '';
+    var key = [row.checkType, row.expectMil, missing ? 'missing' : 'value', shapeReason, dim ? '' : (row.actualText || row.actual)].join('|');
     var bucket = entry.causes[key] || (entry.causes[key] = newCauseBucket({
-      checkType: row.checkType || '检查项', dim: dim, expect: row.expect, actual: row.actualText || row.actual,
-      missing: missing, layers: {}
+      checkType: row.checkType || '检查项', dim: dim, expect: row.expect, expectMil: row.expectMil,
+      actual: row.actualText || row.actual, shapeReason: shapeReason, missing: missing, layers: {}
     }));
     if (typeof row.layer === 'number' && row.layer > 0) bucket.layers[row.layer] = 1;
     addCauseScope(bucket, group);
@@ -84,9 +86,12 @@
   function causeText(cause) {
     if (cause.text) return cause.text;
     var layers = layerText(cause.layers), where = layers ? (layers + ' ') : '';
-    if (cause.dim) return cause.missing
-      ? (where + '缺' + cause.dim + '，规则值为 ' + expectedText(cause.expect))
-      : (where + '实际' + cause.dim + '应为 ' + expectedText(cause.expect));
+    if (cause.dim) {
+      var dimensionRule = cause.missing
+        ? ('缺' + cause.dim + '，规则值为 ' + expectedText(cause.expect, cause.expectMil))
+        : ('实际' + cause.dim + '应为 ' + expectedText(cause.expect, cause.expectMil));
+      return where + (cause.shapeReason ? (cause.shapeReason + '；') : '') + dimensionRule;
+    }
     return where + cause.checkType + '不符合：实际 ' + String(cause.actual) + '，规则值 ' + String(cause.expect || '无');
   }
 

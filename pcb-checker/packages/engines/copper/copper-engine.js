@@ -368,7 +368,7 @@
         if (mergedIds.length > 1) actualText += '（同层同心合并 ' + mergedIds.length + ' 个 ' + (ctype === '非功能焊盘尺寸' ? 'Set=Shape' : 'Route Keepout') + '，取最大半径）';
         return {
           shapeId: sh.id, mergedShapeIds: mergedIds, ownerViaIds: shapeOwners.map(function (owner) { return owner.id; }), subset: sh.subset, layer: layer, checkType: ctype,
-          actual: sh.radius, actualText: actualText, shapeKind: sh.shapeKind, expectedShape: expectedShape,
+          actual: sh.radius, actualRadii: (sh.arcRadii || [sh.radius]), actualText: actualText, shapeKind: sh.shapeKind, expectedShape: expectedShape,
           expect: expect, expectMil: expectMil, expectUnit: expectUnit, status: status, constraint: constraint, reason: reason, enabled: on
         };
       });
