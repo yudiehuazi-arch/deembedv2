@@ -20,6 +20,17 @@
     return Math.min(a.maxLayerNum, b.maxLayerNum) >= Math.max(a.minLayerNum, b.minLayerNum);
   }
 
+  function sameConnectionLayers(a, b) {
+    if (!a.hasDefinedSpan || !b.hasDefinedSpan) return false;
+    var aMin = Number(a.minLayerNum), aMax = Number(a.maxLayerNum);
+    var bMin = Number(b.minLayerNum), bMax = Number(b.maxLayerNum);
+    if (aMin > 0 && aMax > 0 && bMin > 0 && bMax > 0) return aMin === bMin && aMax === bMax;
+    var endpoints = function (via) {
+      return [String(via.startLayer || '').trim().toUpperCase(), String(via.endLayer || '').trim().toUpperCase()].sort().join('~');
+    };
+    return endpoints(a) !== '~' && endpoints(a) === endpoints(b);
+  }
+
   function overlapRange(a, b) {
     if (a.hasDefinedSpan && b.hasDefinedSpan && a.minLayerNum > 0 && b.minLayerNum > 0) {
       return [Math.max(a.minLayerNum, b.minLayerNum), Math.min(a.maxLayerNum, b.maxLayerNum)];
@@ -54,7 +65,8 @@
       viaA: v1, viaB: v2, v1: v1, v2: v2, sameNet: sameNet,
       centerDist: metrics.centerDist, padAirgap: metrics.padAirgap,
       evalDist: metrics.centerDist, threshold: threshold, diff: metrics.centerDist - threshold,
-      ruleName: sameNet ? '同网络孔中心距' : '不同网络孔中心距', ruleLayers: '重叠层',
+      ruleName: sameNet ? '同网络孔中心距' : '不同网络孔中心距',
+      ruleLayers: v1.spanShort || v1.definedRaw || '连接层相同',
       status: fail ? '不满足' : '满足',
       targetType: sameNet ? '同网络孔中心距' : '不同网络孔中心距'
     };
@@ -123,11 +135,12 @@
             if (!spanOverlap(v1, v2)) return;
             var sameNet = v1.net === v2.net;
             var centerThreshold = sameNet ? sameThreshold : diffThreshold;
+            var needsCenter = centerThreshold > 0 && sameConnectionLayers(v1, v2);
             var needsPad = padEnabled && !!v1.isGnd !== !!v2.isGnd && !(cfg.diffNetOnly && sameNet);
-            if (!(centerThreshold > 0) && !needsPad) return;
+            if (!needsCenter && !needsPad) return;
             var metrics = cfg.calcMetrics(v1, v2);
 
-            if (centerThreshold > 0) {
+            if (needsCenter) {
               var cPair = centerPair(v1, v2, metrics, centerThreshold, sameNet);
               var cStats = sameNet ? sameStats : diffStats;
               cStats.total++;
@@ -166,5 +179,5 @@
     };
   }
 
-  return { runDfmViaPairChecks: runDfmViaPairChecks, viaPairVias: viaPairVias };
+  return { runDfmViaPairChecks: runDfmViaPairChecks, viaPairVias: viaPairVias, sameConnectionLayers: sameConnectionLayers };
 });

@@ -220,8 +220,8 @@ test('GND 孔盘到信号孔盘间距、分层规则覆盖与规则 JSON 快照�
 });
 
 test('同网络孔与不同网络孔中心距规则进入孔到孔结果、统计卡和运行提示', () => {
-  const via = (id, x, net) => `Item ${id} < Via >\n  Origin-xy: [${x}, 0]\n  Net: ${net}\n  Padstack Name: P${id}\n  Circle Drill: 4\n`;
-  const txt = `Total 3 Items\n\n${via(1, 0, 'BUS')}\n~~~~~~~~~~~~\n${via(2, 8, 'BUS')}\n~~~~~~~~~~~~\n${via(3, 20, 'OTHER')}`;
+  const via = (id, x, net, from = 'L1', to = 'L3') => `Item ${id} < Via >\n  Origin-xy: [${x}, 0]\n  Net: ${net}\n  Padstack Name: P${id}\n  Padstack Defined from ${from} to ${to}\n  Circle Drill: 4\n`;
+  const txt = `Total 4 Items\n\n${via(1, 0, 'BUS')}\n~~~~~~~~~~~~\n${via(2, 8, 'BUS')}\n~~~~~~~~~~~~\n${via(3, 20, 'OTHER')}\n~~~~~~~~~~~~\n${via(4, 3, 'OTHER', 'L3', 'L5')}`;
   $('inpThresholdPadPair').value = '0';
   $('inpThresholdViaCenterSameNet').value = '10';
   $('inpThresholdViaCenterDiffNet').value = '15';

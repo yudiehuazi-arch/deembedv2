@@ -316,6 +316,15 @@ test('叠层编号与 Padstack Defined 解析：精准识别通孔 / 顶底盲�
   if (botBlind.viaSpanType !== 'blind' || botBlind.minLayerNum !== 18 || botBlind.maxLayerNum !== DfmCheck.BOTTOM_LAYER_INDEX) {
     throw new Error('18IS08 to Bottom 应识别为底层盲孔');
   }
+  const userBottomBlind = DfmCheck.parseViaLayerSpan('  Padstack Defined from 06IS05 to Bottom\n');
+  if (userBottomBlind.minLayerNum !== 6 || userBottomBlind.maxLayerNum !== DfmCheck.BOTTOM_LAYER_INDEX) {
+    throw new Error('06IS05 to Bottom 应识别为 L6-Bottom 连接层');
+  }
+  const sameBottomBlind = DfmCheck.parseViaLayerSpan('  Padstack Defined from L6 to Bottom\n');
+  const differentBottomBlind = DfmCheck.parseViaLayerSpan('  Padstack Defined from 07IS06 to Bottom\n');
+  if (!DfmCheck.sameConnectionLayers(userBottomBlind, sameBottomBlind) || DfmCheck.sameConnectionLayers(userBottomBlind, differentBottomBlind)) {
+    throw new Error('孔中心距连接层比较应按规范化后的起止物理层判定');
+  }
 
   const topOnly = DfmCheck.parseViaLayerSpan('  Padstack Defined only on Top\n');
   if (topOnly.viaSpanType !== 'surface' || topOnly.minLayerNum !== 1 || topOnly.maxLayerNum !== 1 || !topOnly.hasDefinedSpan) {
@@ -615,11 +624,12 @@ test('孔盘到孔盘：同网络对偶在「仅检查异网络」下跳过', ()
 
 console.log('== 同网络孔 / 不同网络孔中心距规则 ==');
 
-test('孔中心距：同网络与不同网络使用独立阈值，且不受异网线孔筛选开关影响', () => {
+test('孔中心距：只核对连接层相同的孔，并按同网络与不同网络使用独立阈值', () => {
   const a = mkVia(1, false, 0, 0, 1, 6); a.net = 'BUS';
   const b = mkVia(2, false, 8, 0, 1, 6); b.net = 'BUS';
   const c = mkVia(3, false, 20, 0, 1, 6); c.net = 'OTHER';
-  const r = DfmCheck.runDfmCheck([a, b, c], [], {
+  const overlapOnly = mkVia(4, false, 3, 0, 3, 8); overlapOnly.net = 'OTHER';
+  const r = DfmCheck.runDfmCheck([a, b, c, overlapOnly], [], {
     minCenterDistanceSameNet: 10, minCenterDistanceDiffNet: 15, diffNetOnly: true
   });
   if (r.sameNetCenterStats.total !== 1 || r.sameNetCenterStats.fail !== 1) throw new Error('同网络中心距统计不对：' + JSON.stringify(r.sameNetCenterStats));
@@ -628,6 +638,7 @@ test('孔中心距：同网络与不同网络使用独立阈值，且不受异�
   const diff = r.viaCenterDefects.find(p => !p.sameNet);
   if (!same || same.type !== 'via_center_same_net' || same.evalDist !== 8 || same.threshold !== 10) throw new Error('同网络缺陷记录不完整');
   if (!diff || diff.type !== 'via_center_diff_net' || diff.evalDist !== 12 || diff.threshold !== 15) throw new Error('不同网络缺陷记录不完整');
+  if (r.viaCenterPairs.some(p => DfmCheck.viaPairVias(p).some(v => v.id === 4))) throw new Error('仅层范围重叠但连接层不同的孔不得参与中心距判定');
   if (r.viaPairs.length !== 3 || r.viaPairDefects.length !== 2) throw new Error('统一孔对结果未合并中心距规则');
 });
 
@@ -640,11 +651,14 @@ test('孔中心距：实测等于阈值判满足，两个规则可分别关闭',
   if (r.viaCenterPairs[0].status !== '满足' || r.viaCenterPairs[0].diff !== 0) throw new Error('等值明细判定不对');
 });
 
-test('孔中心距：跨层范围不重叠的孔对不参与判定', () => {
-  const a = mkVia(1, true, 0, 0, 1, 2); a.net = 'A';
-  const b = mkVia(2, true, 3, 0, 5, 6); b.net = 'A';
-  const r = DfmCheck.runDfmCheck([a, b], [], { minCenterDistanceSameNet: 10, minCenterDistanceDiffNet: 10 });
-  if (r.sameNetCenterStats.total !== 0 || r.diffNetCenterStats.total !== 0 || r.viaCenterPairs.length) throw new Error('不重叠孔对不应检查');
+test('孔中心距：L1-L3 与 L3-L5 虽有重叠层也不判定，缺少连接层信息同样跳过', () => {
+  const a = mkVia(1, true, 0, 0, 1, 3); a.net = 'A';
+  const b = mkVia(2, true, 3, 0, 3, 5); b.net = 'A';
+  const unknown = mkVia(3, true, 5, 0, 1, 3); unknown.net = 'A'; unknown.hasDefinedSpan = false;
+  const r = DfmCheck.runDfmCheck([a, b, unknown], [], { minCenterDistanceSameNet: 10, minCenterDistanceDiffNet: 10 });
+  if (r.sameNetCenterStats.total !== 0 || r.diffNetCenterStats.total !== 0 || r.viaCenterPairs.length) {
+    throw new Error('连接层不同或未明确的孔对不应检查中心距');
+  }
 });
 
 console.log('== 分层规则（按层覆盖阈值）==');
