@@ -35,6 +35,18 @@ const bagTypoText = [
   'L6\t160（孔命名带SLP）；203（孔命名带PTH）\t圆形（孔命名带SLP）；长圆形（孔命名带PTH）\t110',
   'L7\t160\t圆形\t110', 'L8\t160\t圆形\t110', 'L9\t160\t圆形\t无。'
 ].join('\n');
+const smaMicronText = [
+  '二、SMA方案',
+  '1. 信号孔连接层Top至L2',
+  '层\t反焊盘尺寸 / 反焊盘半径 (micron)\t反焊盘形状\t焊盘尺寸 / 焊盘半径 (micron)',
+  'L1\t381\t圆形\t127', 'L2\t381\t圆形\t110', 'L3\t203.2\t圆形\t无', 'L4\t101.6\t圆形\t无',
+  '2. 信号孔连接层Top至L4',
+  '层\t反焊盘尺寸 / 反焊盘半径 (micron)\t反焊盘形状\t焊盘尺寸 / 焊盘半径 (micron)',
+  'L1\t381\t圆形\t127', 'L2\t381\t圆形\t110', 'L3\t381\t圆形\t110', 'L4\t152.4\t圆形\t110', 'L5\t152.4\t圆形\t无',
+  '3. 信号孔连接层Bot至L8',
+  '层\t反焊盘尺寸 / 反焊盘半径 (micron)\t反焊盘形状\t焊盘尺寸 / 焊盘半径 (micron)',
+  'L7\t203.2\t圆形\t无', 'L8\t203.2\t圆形\t110', 'L9\t381\t圆形\t110', 'L10\t381\t圆形\t127'
+].join('\n');
 
 let passed = 0, failed = 0;
 function t(name, fn) {
@@ -82,14 +94,20 @@ const sets = parseAndFill(sampleText);
       '七、BGA封装方案，信号孔连接层Top至L4',
       '八、BGA封装方案，信号孔连接层Top至L12']);
   });
-  t('命名按 SMA-Top-L2 / BGA-L2-L4-0.5mm 规则，顺序与原文一致', () => {
+  t('命名按 SMA-TOP-L2 / BGA-L2-L4-0.5mm 规则，顺序与原文一致', () => {
     eq(sets.map(s => s.title), [
-      'SMA-Top-L2', 'SMA-Top-L3', 'SMA-Top-L4', 'SMA-Bot-L13', 'SMA-Bot-L12', 'SMA-Bot-L11',
+      'SMA-TOP-L2', 'SMA-TOP-L3', 'SMA-TOP-L4', 'SMA-BOT-L13', 'SMA-BOT-L12', 'SMA-BOT-L11',
       'BGA-L2-L4-0.5mm', 'BGA-L2-L4-0.6mm', 'BGA-L2-L4-0.7mm', 'BGA-L2-L4-0.8mm',
       'BGA-L2-L12-0.5mm', 'BGA-L2-L12-0.6mm', 'BGA-L2-L12-0.7mm', 'BGA-L2-L12-0.8mm',
-      'BGA-Top-L4-0.5mm', 'BGA-Top-L4-0.6mm', 'BGA-Top-L4-0.7mm', 'BGA-Top-L4-0.8mm',
-      'BGA-Top-L12-0.5mm', 'BGA-Top-L12-0.6mm', 'BGA-Top-L12-0.7mm', 'BGA-Top-L12-0.8mm'
+      'BGA-TOP-L4-0.5mm', 'BGA-TOP-L4-0.6mm', 'BGA-TOP-L4-0.7mm', 'BGA-TOP-L4-0.8mm',
+      'BGA-TOP-L12-0.5mm', 'BGA-TOP-L12-0.6mm', 'BGA-TOP-L12-0.7mm', 'BGA-TOP-L12-0.8mm'
     ]);
+  });
+  t('SMA micron 表按描述端点命名，不把范围外最大反焊盘层误当连接终点', () => {
+    const micronSets = parseAndFill(smaMicronText);
+    eq(micronSets.map(s => s.title), ['SMA-TOP-L2', 'SMA-TOP-L4', 'SMA-BOT-L8']);
+    eq(micronSets.map(s => [s.nameKeys.connectionStart, s.nameKeys.connectionEnd]),
+      [['Top', 'L2'], ['Top', 'L4'], ['Bot', 'L8']]);
   });
   t('22 条名字不重复', () => {
     const seen = {};
@@ -105,23 +123,23 @@ const sets = parseAndFill(sampleText);
 
   console.log('== 表格型约束：每层数值 ==');
   const byName = n => sets.find(s => s.title === n);
-  t('SMA-Top-L2：L1 13/6.5，L2 25/5.25', () => {
-    const s = byName('SMA-Top-L2');
+  t('SMA-TOP-L2：L1 13/6.5，L2 25/5.25', () => {
+    const s = byName('SMA-TOP-L2');
     eq([cellOf(s, '反焊盘半径', 1), cellOf(s, '焊盘半径', 1)], ['13', '6.5'], 'L1');
     eq([cellOf(s, '反焊盘半径', 2), cellOf(s, '焊盘半径', 2)], ['25', '5.25'], 'L2');
   });
-  t('SMA-Bot-L11：L14 13/6.5、L13 12、L12 13、L11 25/5.25', () => {
-    const s = byName('SMA-Bot-L11');
+  t('SMA-BOT-L11：L14 13/6.5、L13 12、L12 13、L11 25/5.25', () => {
+    const s = byName('SMA-BOT-L11');
     eq(cellOf(s, '反焊盘半径', 11), '25', 'L11 反焊盘');
     eq(cellOf(s, '焊盘半径', 11), '5.25', 'L11 焊盘');
     eq(cellOf(s, '反焊盘半径', 14), '13', 'L14 反焊盘');
     eq(cellOf(s, '焊盘半径', 14), '6.5', 'L14 焊盘');
   });
-  t('标题写错的那张表（原文两次 Top至L3、数据写到 L4）→ 以表格为准生成 SMA-Top-L4', () => {
-    const s = byName('SMA-Top-L4');
+  t('标题写错的那张表（原文两次 Top至L3、数据写到 L4）→ 以表格为准生成 SMA-TOP-L4', () => {
+    const s = byName('SMA-TOP-L4');
     eq(cellOf(s, '反焊盘半径', 4), '25', 'L4 反焊盘');
     eq(cellOf(s, '焊盘半径', 3), '5.25', 'L3 焊盘');
-    if (byName('SMA-Top-L3').constraints[0].values['L4']) throw new Error('SMA-Top-L3 不该有 L4');
+    if (byName('SMA-TOP-L3').constraints[0].values['L4']) throw new Error('SMA-TOP-L3 不该有 L4');
   });
   t('BGA-L2-L12-0.5mm：L2/L12 反焊盘 50，L5 焊盘保留「激光孔 10.5；机械孔12」', () => {
     const s = byName('BGA-L2-L12-0.5mm');
@@ -137,13 +155,13 @@ const sets = parseAndFill(sampleText);
     const s = byName('BGA-L2-L12-0.6mm');
     eq([cellOf(s, '焊盘直径', 1), cellOf(s, '焊盘直径', 6), cellOf(s, '焊盘直径', 9)], ['无', '无', '无']);
   });
-  t('BGA-Top-L4-0.5mm：L4 反焊盘 50，L1-L3 为 9', () => {
-    const s = byName('BGA-Top-L4-0.5mm');
+  t('BGA-TOP-L4-0.5mm：L4 反焊盘 50，L1-L3 为 9', () => {
+    const s = byName('BGA-TOP-L4-0.5mm');
     eq([cellOf(s, '反焊盘半径', 1), cellOf(s, '反焊盘半径', 2), cellOf(s, '反焊盘半径', 3), cellOf(s, '反焊盘半径', 4)],
       ['9', '9', '9', '50']);
   });
-  t('出线层按名字里的层号识别（SMA-Top-L2 → L2，SMA-Bot-L11 → L11）', () => {
-    eq([CP.fanLayerOf(byName('SMA-Top-L2')), CP.fanLayerOf(byName('SMA-Bot-L11'))], [2, 11]);
+  t('出线层按名字里的层号识别（SMA-TOP-L2 → L2，SMA-BOT-L11 → L11）', () => {
+    eq([CP.fanLayerOf(byName('SMA-TOP-L2')), CP.fanLayerOf(byName('SMA-BOT-L11'))], [2, 11]);
   });
 
   console.log('== 已命名的多段换层孔约束表 ==');
@@ -180,7 +198,7 @@ const sets = parseAndFill(sampleText);
   console.log('== 无固定标题层级的多约束差异命名 ==');
   const comparisonSets = parseAndFill(comparisonNamedText);
   t('每段描述只命名紧随其后的表格，不依赖一级/二级标题', () => {
-    eq(comparisonSets.map(s => s.title), ['SMA-Top-L2', 'BGA-Top-L3-0.5mm', 'SMA-Top-L3-FanL8-D2M6mil']);
+    eq(comparisonSets.map(s => s.title), ['SMA-TOP-L2', 'BGA-TOP-L3-0.5mm', 'SMA-TOP-L3-FanL8-D2M6mil']);
     eq(comparisonSets.map(s => s.rules.filter(r => r.cat === '反焊盘尺寸').length), [2, 3, 3]);
     if (comparisonSets[1].description.indexOf('SMA 信号孔连接层 Top-L2') >= 0) throw new Error('第二个约束错误继承了第一段描述');
   });
@@ -198,7 +216,7 @@ const sets = parseAndFill(sampleText);
   });
   t('缺失变量不从上一张表继承，也不在名称中生成占位段', () => {
     const optionalSets = parseAndFill(optionalVariableText);
-    eq(optionalSets.map(s => s.title), ['SMA-Top-L2', 'L2-L4']);
+    eq(optionalSets.map(s => s.title), ['SMA-TOP-L2', 'L2-L4']);
     eq(optionalSets[1].nameKeys, { kind: '', face: '', connectionStart: 'L2', connectionEnd: 'L4', fanLayer: 0, pitch: '', d2m: '' });
     ['kind', 'face', 'connectionStart', 'connectionEnd'].forEach(key => {
       if (!optionalSets.every(s => s.nameDifferences.includes(key))) throw new Error('未把有值/缺失识别为差异 ' + key);

@@ -94,24 +94,28 @@
     return m ? parseFloat(m[0]) : null;
   }
 
-  function inferredTableEnd(rows, describedEnd) {
+  function inferredTableEnd(rows, describedEnd, connectionStart) {
     var nums = rows.map(function (r) { return antiNum(r.anti); });
-    var maxAnti = -Infinity, endLayer = 0;
+    var maxAnti = -Infinity, inferred = 0;
     nums.forEach(function (v, i) {
       if (v == null) return;
-      if (v > maxAnti) { maxAnti = v; endLayer = rows[i].layer; }
-      else if (v === maxAnti && rows[i].layer > endLayer) endLayer = rows[i].layer;
+      if (v > maxAnti) { maxAnti = v; inferred = rows[i].layer; }
+      else if (v === maxAnti && rows[i].layer > inferred) inferred = rows[i].layer;
     });
-    var describedNum = +String(describedEnd || '').replace(/^L/i, '') || 0;
-    if (describedNum && nums.length && nums.every(function (v) { return v === maxAnti; })) endLayer = describedNum;
-    return endLayer || describedNum || 0;
+    var described = +String(describedEnd || '').replace(/^L/i, '') || 0;
+    if (!described) return inferred;
+    var face = canonicalFace(connectionStart);
+    if (face === 'Top' && inferred > described) return inferred;
+    if (face === 'Bot' && inferred && inferred < described) return inferred;
+    return described;
   }
 
   function tableConstraintTitle(keys, rows) {
     var parts = [];
     if (keys.kind) parts.push(keys.kind);
-    var endLayer = inferredTableEnd(rows, keys.connectionEnd);
     var start = keys.connectionStart || keys.face;
+    var endLayer = inferredTableEnd(rows, keys.connectionEnd, start);
+    if (canonicalFace(start)) start = canonicalFace(start).toUpperCase();
     if (start) parts.push(start);
     if (endLayer) parts.push('L' + endLayer);
     var connectionEndNum = +String(keys.connectionEnd || '').replace(/^L/i, '') || 0;

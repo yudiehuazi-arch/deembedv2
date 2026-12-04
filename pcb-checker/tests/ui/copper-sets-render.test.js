@@ -176,7 +176,7 @@ setTimeout(() => {
     const last = [].slice.call(sec.children).pop();
     if (!last || last.id !== 'namingNote') throw new Error('页尾不是说明块：' + (last && last.tagName + '#' + last.id));
     const txt = last.textContent.replace(/\s+/g, ' ');
-    ['参数行命名', '表格型命名', 'SMA-Top-L2', 'BGA-L2-L4-0.5mm', 'L18及以上', '无'].forEach(k => {
+    ['参数行命名', '表格型命名', 'SMA-TOP-L2', 'BGA-L2-L4-0.5mm', 'L18及以上', '无'].forEach(k => {
       if (txt.indexOf(k) < 0) throw new Error('说明缺「' + k + '」');
     });
   });
