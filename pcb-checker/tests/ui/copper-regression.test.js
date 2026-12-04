@@ -41,7 +41,11 @@ setTimeout(() => {
   });
   t('切到 ③ 导入数据', () => { $('tabs').querySelector('[data-tab="data"]').click(); if (activeTab() !== 'tab-data') throw new Error(activeTab()); });
   t('切到 ④ 检查结果', () => { $('tabs').querySelector('[data-tab="result"]').click(); if (activeTab() !== 'tab-result') throw new Error(activeTab()); });
-  t('切到 ⑤ 空间几何视口与测量', () => { $('tabs').querySelector('[data-tab="canvas"]').click(); if (activeTab() !== 'tab-canvas') throw new Error(activeTab()); });
+  t('切到 ⑤ 空间几何视口与测量，聚焦按钮显示“聚焦不满足”', () => {
+    $('tabs').querySelector('[data-tab="canvas"]').click();
+    if (activeTab() !== 'tab-canvas') throw new Error(activeTab());
+    if ($('btnCopperFocus').textContent.trim() !== '聚焦不满足') throw new Error($('btnCopperFocus').textContent);
+  });
   t('切到 ⑥ 规律分析', () => { $('tabs').querySelector('[data-tab="legend"]').click(); if (activeTab() !== 'tab-legend') throw new Error(activeTab()); });
   t('切回 ① 规则约束', () => { $('tabs').querySelector('[data-tab="rules"]').click(); if (activeTab() !== 'tab-rules') throw new Error(activeTab()); });
   t('钉住块和约束区都还在', () => { if (!$('pin') || !$('pinB') || !$('rulesBody') || !$('sets')) throw new Error('缺元素'); });
