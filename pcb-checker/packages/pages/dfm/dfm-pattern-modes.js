@@ -13,6 +13,7 @@
   var State = App.State;
   var Units = App.Units;
   var Popover = App.PatternFilterPopover;
+  var PatternBoard = App.PatternBoard;
 
   var TABLES = { line: 'tblPatViaTraceModes', pad: 'tblPatViaViaModes' };
   var EMPTY_LINE = '<tr><td colspan="6" class="hint empty-cell">暂无线到孔不满足项</td></tr>';
@@ -36,10 +37,11 @@
       Units.text(g.maxDeficit, 2) + '</td><td><b>' + g.count.toLocaleString() + '</b></td><td>Via ' + ids(g.vias) + ' / Trace ' + ids(g.traces) + '</td></tr>';
   }
 
-  function padRowHtml(g) {
+  function padRowHtml(g, index) {
     var desc = (g.relation ? g.relation + ' · ' : '') + g.gndStack + ' ' + Units.text(g.gndDia, 2) + ' × ' + g.sigStack + ' ' + Units.text(g.sigDia, 2);
+    var boardCell = PatternBoard ? PatternBoard.cellHtml(g, index) : '<td>' + ids(g.pairs) + '</td>';
     return '<tr><td>' + escHtml(desc) + '</td><td>≥ ' + Units.text(g.threshold, 2) + '</td><td>' + Units.text(g.measured, 2) + '</td><td>' +
-      Units.text(g.maxDeficit, 2) + '</td><td><b>' + g.count.toLocaleString() + '</b></td><td>' + ids(g.pairs) + '</td></tr>';
+      Units.text(g.maxDeficit, 2) + '</td><td><b>' + g.count.toLocaleString() + '</b></td>' + boardCell + '</tr>';
   }
 
   /** 隐藏不在已选值内的行，并按是否有筛选点亮表头按钮。 */
@@ -110,6 +112,7 @@
     }
     if ($('patViaTraceModes')) $('patViaTraceModes').innerHTML = a.lineRows.length ? a.lineRows.map(lineRowHtml).join('') : EMPTY_LINE;
     if ($('patViaViaModes')) $('patViaViaModes').innerHTML = a.padRows.length ? a.padRows.map(padRowHtml).join('') : EMPTY_PAD;
+    if (PatternBoard) PatternBoard.mount($('patViaViaModes'), a.padRows);
     applyFilters('line');
     applyFilters('pad');
     bindFilterButtons();

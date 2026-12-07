@@ -37,14 +37,23 @@ test('分析对象改为线到孔 / 孔到孔，旧四个下拉与旧图表收�
   assert(!$('patLineModeSection').hidden && $('patPadModeSection').hidden, '默认显示线到孔，隐藏孔到孔');
 });
 
-test('运行检查后两张模式表有行，6 列，表头带 6 个筛选按钮，提示给出归并数量', () => {
+test('运行检查后两张模式表有行，孔到孔末列为可放大的板上位置，提示给出归并数量', () => {
   run();
   const lineRows = [...$('patViaTraceModes').querySelectorAll('tr')];
   const padRows = [...$('patViaViaModes').querySelectorAll('tr')];
   assert(lineRows.length > 0 && lineRows.every(r => r.cells.length === 6), '线到孔表应为 6 列多行');
   assert(padRows.length > 0 && padRows.length <= 8 && padRows.every(r => r.cells.length === 6), '孔到孔表应为 6 列且不多于 8 组');
   assert($('tblPatViaTraceModes').querySelectorAll('.pat-filter-btn').length === 6, '线到孔表应有 6 个筛选按钮');
-  assert($('tblPatViaViaModes').querySelectorAll('.pat-filter-btn').length === 6, '孔到孔表应有 6 个筛选按钮');
+  assert($('tblPatViaViaModes').querySelectorAll('.pat-filter-btn').length === 5, '板上位置列不应提供文字筛选');
+  assert($('tblPatViaViaModes').tHead.rows[0].cells[5].textContent.trim() === '板上位置', '孔到孔末列应由代表过孔对改为板上位置');
+  const boardButton = padRows[0].querySelector('.dfm-pattern-board-open');
+  const boardCanvas = boardButton && boardButton.querySelector('.dfm-pattern-board');
+  assert(boardButton && boardCanvas && Number(boardCanvas.dataset.markerCount) > 0, '每种孔到孔模式应显示问题孔板上位置缩略图');
+  boardButton.click();
+  const zoom = $('dfmPatternBoardZoom');
+  assert(zoom && !zoom.hidden && Number(zoom.querySelector('canvas').dataset.markerCount) > 0, '板上位置应支持高清放大查看');
+  zoom.querySelector('.dfm-pattern-board-close').click();
+  assert(zoom.hidden, '板上位置放大窗口应可关闭');
   const r = w.State.checkResult;
   assert($('patDefectModesHint').textContent.includes(`线到孔 ${r.defectPairs.length.toLocaleString()} 处`), '提示应含线到孔缺陷数：' + $('patDefectModesHint').textContent);
   assert($('patDefectModesHint').textContent.includes(`孔到孔 ${r.padPairDefects.length.toLocaleString()} 对`), '提示应含孔到孔缺陷数');

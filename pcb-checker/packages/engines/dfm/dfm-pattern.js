@@ -273,12 +273,13 @@ function groupPadDefects(defects) {
     if (!g) {
       g = { relation: relation, gndStack: a.padstack || '未知 Padstack', gndDia: aDia,
         sigStack: b.padstack || '未知 Padstack', sigDia: bDia, threshold: Number(p.threshold) || 0, measured: measured,
-        count: 0, maxDeficit: 0, pairs: new Set(), layers: new Set() };
+        count: 0, maxDeficit: 0, pairs: new Set(), vias: new Set(), layers: new Set() };
       groups.set(signature, g);
     }
     g.count++;
     g.maxDeficit = Math.max(g.maxDeficit, Number(p.threshold) - measured);
     g.pairs.add(a.id + ' × ' + b.id);
+    g.vias.add(String(a.id)); g.vias.add(String(b.id));
     g.layers.add(p.ruleLayers || '全部层');
   });
   return groups;

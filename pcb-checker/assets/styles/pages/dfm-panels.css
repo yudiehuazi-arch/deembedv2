@@ -155,6 +155,85 @@
   margin: 12px 0 6px;
 }
 
+.dfm-pattern-board-cell {
+  width: 240px;
+  min-width: 240px;
+}
+
+.dfm-pattern-board-open {
+  display: block;
+  width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #334155;
+  border-radius: 7px;
+  background: #07111f;
+  color: var(--pri);
+  font: inherit;
+  cursor: zoom-in;
+}
+
+.dfm-pattern-board-open span {
+  display: block;
+  padding: 4px 8px;
+  border-top: 1px solid #334155;
+  background: #0f172a;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.dfm-pattern-board {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: #07111f;
+}
+
+.dfm-pattern-board-zoom {
+  position: fixed;
+  inset: 0;
+  z-index: 13000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(17, 24, 39, 0.82);
+}
+
+.dfm-pattern-board-zoom[hidden] {
+  display: none;
+}
+
+.dfm-pattern-board-zoom-dialog {
+  width: min(1000px, 96vw);
+  max-height: 94vh;
+  padding: 12px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #ffffff;
+}
+
+.dfm-pattern-board-zoom-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.dfm-pattern-board-zoom-head b {
+  overflow-wrap: anywhere;
+}
+
+.dfm-pattern-board-zoom canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid #334155;
+  background: #07111f;
+}
+
 .pat-filter-btn {
   margin-left: 6px;
   border: 1px solid var(--line);
