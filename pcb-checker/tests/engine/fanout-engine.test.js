@@ -59,7 +59,36 @@ console.log('== 扇出方案检查引擎单元测试 ==');
   assert.ok(autoNamed[0].name.includes('BGA') && autoNamed[0].name.includes('1对') && autoNamed[0].name.includes('P0.25mm') && autoNamed[0].name.includes('L2-L5'), 'BGA 孔群名应包含差分对数、P/N 间距与信号连接层');
   assert.ok(autoNamed[1].name.includes('SMA') && autoNamed[1].name.includes('L11-Bot') && autoNamed[1].name.includes('1信号'), 'SMA 孔群名应反映单信号与连接层');
   assert.strictEqual(new Set(autoNamed.map(s => s.name)).size, 2, '自动名称应唯一');
-  console.log('  PASS  批量 EDA TXT 按 Item 重启识别孔群，并依据差分孔距/信号连接层自动命名');
+
+  const mixedPitchBatch = `Total 6 Items
+Item 1 < Via >
+Origin-xy: [10000, 0]
+Padstack Name: BGA-SMD-PIN-P
+Net: PAIR_P
+Item 2 < Via >
+Origin-xy: [10600, 0]
+Padstack Name: BGA-SMD-PIN-N
+Net: PAIR_N
+Item 3 < Via >
+Origin-xy: [0, 0]
+Padstack Name: BGA-HDI-SIG-P
+Net: PAIR_P
+Item 4 < Via >
+Origin-xy: [20, 0]
+Padstack Name: BGA-HDI-SIG-N
+Net: PAIR_N
+Item 5 < Via >
+Origin-xy: [0, 100]
+Padstack Name: BGA-SLP-SIG-P
+Net: PAIR_P
+Item 6 < Via >
+Origin-xy: [20, 100]
+Padstack Name: BGA-SLP-SIG-N
+Net: PAIR_N`;
+  const hdiSlpNamed = FanoutChecker.parseMultiSchemeTxt(mixedPitchBatch, 0)[0];
+  assert.ok(hdiSlpNamed.name.includes('P0.51mm'), 'P 值应采用 HDI/SLP 差分信号孔的 20 mil 中心距');
+  assert.ok(!hdiSlpNamed.name.includes('15.24mm'), 'P 值不得采用相距 600 mil 的非 HDI/SLP 顶层信号 Pin');
+  console.log('  PASS  批量 EDA TXT 按 Item 重启识别孔群，并依据 HDI/SLP 差分孔距与信号连接层自动命名');
 }
 
 // 1. 数据解析测试

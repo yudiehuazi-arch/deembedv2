@@ -486,12 +486,15 @@ var parser = (typeof module === "object" && module.exports) ? require("./fanout-
             familyCounts.set(family, (familyCounts.get(family) || 0) + 1);
           });
           const family = [...familyCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] || '通用';
+          // 自动名称中的 P 值只取 Padstack 名含 HDI/SLP 的差分 P/N 信号孔中心距。
+          const pitchSignals = signals.filter(v => /HDI|SLP/i.test(String(v.padstack || v.padstackName || '')));
           const pairDistances = [];
+          const pitchNets = [...new Set(pitchSignals.map(v => String(v.net || '').trim()))];
           const nets = [...new Set(signals.map(v => String(v.net || '').trim()))];
-          nets.filter(net => /_P$/i.test(net)).forEach(netP => {
+          pitchNets.filter(net => /_P$/i.test(net)).forEach(netP => {
             const netN = netP.replace(/_P$/i, '_N');
-            const pVias = signals.filter(v => v.net === netP);
-            const nVias = signals.filter(v => v.net === netN);
+            const pVias = pitchSignals.filter(v => String(v.net || '').toUpperCase() === netP.toUpperCase());
+            const nVias = pitchSignals.filter(v => String(v.net || '').toUpperCase() === netN.toUpperCase());
             if (!nVias.length) return;
             pVias.forEach(pv => {
               const nearest = nVias.reduce((best, nv) => {
