@@ -293,14 +293,22 @@
     var elBadgeClusterCount = document.getElementById('badgeClusterCount');
 
     if (!s) {
-      if (elTotalVias) elTotalVias.textContent = '0';
-      if (elTotalTraces) elTotalTraces.textContent = '0';
-      if (elTraceMeta) elTraceMeta.textContent = '段 · 0层/0网络';
+      var previewSummary = State.traceSummary || {};
+      var previewLayers = Array.isArray(previewSummary.layers) ? previewSummary.layers.length : 0;
+      var previewNets = Array.isArray(previewSummary.nets) ? previewSummary.nets.length : 0;
+      if (elTotalVias) elTotalVias.textContent = String((State.vias || []).length);
+      if (elTotalTraces) elTotalTraces.textContent = String(previewSummary.totalTraceSegments || 0);
+      if (elTraceMeta) elTraceMeta.textContent = '段 (' + previewLayers + '层/' + previewNets + '网络)';
       if (elTotalClusters) elTotalClusters.textContent = '0';
       if (elPassClusters) elPassClusters.textContent = '0';
       if (elPassRate) elPassRate.textContent = '0%';
       if (elFailClusters) elFailClusters.textContent = '0';
       if (elBadgeClusterCount) elBadgeClusterCount.textContent = '0';
+      ['cntFilterAll', 'cntFilterPass', 'cntFilterFail', 'cntFilterPadstack', 'cntFilterDist', 'cntFilterIsolated'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) el.textContent = '0';
+      });
+      if (root.EdaShell && typeof root.EdaShell.syncTelemetry === 'function') root.EdaShell.syncTelemetry();
       return;
     }
 

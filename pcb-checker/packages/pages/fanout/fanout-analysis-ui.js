@@ -217,6 +217,10 @@
     setTxt('cntAnaFilterFail', allData.filter(function (d) { return d.hasAnyError; }).length);
 
     if (!allData.length) {
+      setTxt('lblAnaPageStart', 0);
+      setTxt('lblAnaPageEnd', 0);
+      setTxt('lblAnaTotalCount', 0);
+      setTxt('lblAnaCurrentPage', '1 / 1');
       tbody.innerHTML = '<tr><td colspan="11" style="text-align:center;padding:24px;color:var(--sub)">暂无差分扇出分析数据</td></tr>';
       return;
     }
@@ -279,6 +283,7 @@
     if (!State.summary || !State.clusters.length) {
       if (pnlScheme) pnlScheme.innerHTML = '<div style="color:var(--sub)">尚无数据</div>';
       if (pnlDefect) pnlDefect.innerHTML = '<div style="color:var(--sub)">尚无数据</div>';
+      renderDiffAnalysisTable();
       return;
     }
     var cov = State.summary.schemeCoverage || {};

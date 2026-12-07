@@ -11,70 +11,6 @@
   var getTraceLayerColor = root.getTraceLayerColor;
   var ResultDetails = root.FanoutResultDetails;
 
-  function handleViaFileUpload(event) {
-    var file = event.target.files && event.target.files[0];
-    if (!file) return;
-    var reader = new FileReader();
-    reader.onload = function (e) {
-      var raw = e.target.result;
-      State.rawText = raw;
-      var ta = document.getElementById('txtViaInput');
-      if (raw.length > 100000) {
-        ta.value = '[ 已加载大型文件: ' + file.name + ' ]\n' + raw.split(/\r?\n/).slice(0, 15).join('\n');
-      } else {
-        ta.value = raw;
-      }
-      setTimeout(executeFanoutCheck, 30);
-    };
-    reader.readAsText(file);
-    event.target.value = '';
-  }
-
-  function loadSample26Vias() {
-    if (typeof root.fetch !== 'function') return;
-    root.fetch('sample/via_trace_airgap_sample.txt')
-      .then(function (r) { return r.text(); })
-      .then(function (txt) {
-        State.rawText = '';
-        document.getElementById('txtViaInput').value = txt;
-        executeFanoutCheck();
-      })
-      .catch(function () { alert('无法载入示例文件'); });
-  }
-
-  function loadSampleTraceOnly() {
-    if (typeof root.fetch !== 'function') return;
-    root.fetch('sample/走线示例.txt')
-      .then(function (r) { return r.text(); })
-      .then(function (txt) {
-        State.rawText = '';
-        document.getElementById('txtViaInput').value = txt;
-        executeFanoutCheck();
-      })
-      .catch(function () { alert('无法载入走线示例文件'); });
-  }
-
-  var importPreviewTimer = null;
-  function scheduleImportPreviewUpdate() {
-    if (importPreviewTimer) clearTimeout(importPreviewTimer);
-    importPreviewTimer = setTimeout(function () {
-      var rawInMemory = State.rawText || '';
-      var ta = document.getElementById('txtViaInput');
-      var taVal = ta ? ta.value.trim() : '';
-      var txt = (rawInMemory && taVal.indexOf('[ 已加载大型文件:') === 0) ? rawInMemory : taVal;
-      if (!txt) {
-        var card = document.getElementById('cardImportedTraceOverview');
-        if (card) card.style.display = 'none';
-        return;
-      }
-      if (txt.length <= 350000 && FC.parseFanoutInputData) {
-        var parsed = FC.parseFanoutInputData(txt, root.fanoutUnitToMil(1));
-        State.previewTraces = parsed.traces;
-        renderImportedTraceOverview(parsed.vias, parsed.traces, parsed.traceSummary);
-      }
-    }, 150);
-  }
-
   function syncTraceLayerSelectors(traceSummary) {
     var layers = (traceSummary && Array.isArray(traceSummary.layers)) ? traceSummary.layers : [];
     var selImport = document.getElementById('selImportTraceLayer');
@@ -252,6 +188,8 @@
     var allowMir = document.getElementById('chkAllowMirror').checked;
     var allowArb = document.getElementById('chkAllowArbitraryRotation') ? document.getElementById('chkAllowArbitraryRotation').checked : false;
 
+    root.cancelFanoutImportPreview();
+    root.setFanoutRunHint('正在运行扇出方案检查...');
     var parsedInput = FC.parseFanoutInputData(txt, root.fanoutUnitToMil(1));
     var res = FC.runFanoutInspection({ vias: parsedInput.vias, traces: parsedInput.traces }, State.library, {
       distanceTolerance: distTol,
@@ -262,7 +200,11 @@
       redundantViaPolicy: 'REJECT_REDUNDANT'
     });
 
-    if (!res.success) { alert(res.error || '检查失败'); return; }
+    if (!res.success) {
+      root.setFanoutRunHint('检查失败，请核对待检数据。');
+      alert(res.error || '检查失败');
+      return;
+    }
 
     captureFanoutInspectionLibrary();
     State.vias = res.vias;
@@ -286,6 +228,7 @@
     renderImportedTraceOverview(State.vias, State.traces, State.traceSummary);
     root.updateTopKPIs();
     applyFilters();
+    root.setFanoutRunHint('检查完成：共生成 ' + State.clusters.length + ' 个检查孔群。');
     root.switchTab(res.pureTraceMode ? 'tabCanvas' : 'tabResults');
   }
 
@@ -530,10 +473,6 @@
     if (typeof root.renderAnalysisTab === "function") root.renderAnalysisTab();
   }
 
-  root.handleViaFileUpload = handleViaFileUpload;
-  root.loadSample26Vias = loadSample26Vias;
-  root.loadSampleTraceOnly = loadSampleTraceOnly;
-  root.scheduleImportPreviewUpdate = scheduleImportPreviewUpdate;
   root.filterImportTraceByLayer = filterImportTraceByLayer;
   root.renderImportedTraceOverview = renderImportedTraceOverview;
   root.renderImportedTraceTable = renderImportedTraceTable;

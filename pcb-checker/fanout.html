@@ -4,11 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
 <title>PCB 扇出方案检查工具</title>
-<link rel="stylesheet" href="assets/styles/tokens.css?v=95">
-<link rel="stylesheet" href="assets/styles/eda-shell.css?v=95">
-<link rel="stylesheet" href="assets/styles/eda-dock.css?v=95">
-<link rel="stylesheet" href="assets/styles/components.css?v=95">
-<link rel="stylesheet" href="assets/styles/pages/fanout.css?v=95"><link rel="stylesheet" href="assets/styles/check-guide.css?v=95">
+<link rel="stylesheet" href="assets/styles/tokens.css?v=96">
+<link rel="stylesheet" href="assets/styles/eda-shell.css?v=96">
+<link rel="stylesheet" href="assets/styles/eda-dock.css?v=96">
+<link rel="stylesheet" href="assets/styles/components.css?v=96">
+<link rel="stylesheet" href="assets/styles/pages/fanout.css?v=96"><link rel="stylesheet" href="assets/styles/check-guide.css?v=96">
 </head>
 <body class="eda-workbench">
 
@@ -161,7 +161,7 @@
         <details class="eda-fold" open>
           <summary>直接粘贴过孔与走线 TXT 数据</summary>
           <div class="eda-fold-body">
-            <textarea id="txtViaInput" rows="5" style="width:100%;font-family:var(--mono);font-size:12px" oninput="scheduleImportPreviewUpdate()" placeholder="Item 25 < Via >&#10;  Origin-xy: [22376.49, 35559.11]&#10;  Padstack Name: test_BGA_3510_L8_L2_ring3mil&#10;  Net: 26_N"></textarea>
+            <textarea id="txtViaInput" rows="5" style="width:100%;font-family:var(--mono);font-size:12px" oninput="scheduleImportPreviewUpdate(true)" placeholder="Item 25 < Via >&#10;  Origin-xy: [22376.49, 35559.11]&#10;  Padstack Name: test_BGA_3510_L8_L2_ring3mil&#10;  Net: 26_N"></textarea>
           </div>
         </details>
 
@@ -169,6 +169,7 @@
           <button type="button" class="btn pri" id="btnRunCheck" onclick="executeFanoutCheck()">▶ 立即运行扇出方案检查</button>
           <button type="button" class="btn sec small" onclick="loadSample26Vias()">载入 26 孔 + 71 段走线样本</button>
           <button type="button" class="btn sec small" onclick="loadSampleTraceOnly()">载入纯走线样本</button>
+          <span class="hint" id="fanoutRunHint">载入数据后点击运行</span>
         </div>
       </div>
 
@@ -629,24 +630,25 @@
     </div>
   </div>
 </div>
-<script src="packages/shared/check-guide.js?v=95"></script><script src="packages/shared/dom-utils.js?v=95"></script>
-<script src="packages/engines/fanout/fanout-parser.js?v=95"></script>
-<script src="packages/engines/fanout/fanout-palette.js?v=95"></script>
-<script src="packages/engines/fanout/fanout-scheme.js?v=95"></script>
-<script src="packages/engines/fanout/fanout-clustering.js?v=95"></script>
-<script src="packages/engines/fanout/fanout-topology.js?v=95"></script>
-<script src="packages/engines/fanout/fanout-inspector.js?v=95"></script>
-<script src="packages/engines/fanout/fanout-layout.js?v=95"></script>
-<script src="packages/engines/fanout/fanout-canvas.js?v=95"></script>
-<script src="packages/pages/fanout/fanout-state.js?v=95"></script><script src="packages/pages/fanout/fanout-units-ui.js?v=95"></script>
-<script src="packages/pages/fanout/fanout-library-ui.js?v=95"></script><script src="packages/pages/fanout/fanout-scheme-compare.js?v=95"></script>
-<script src="packages/pages/fanout/fanout-scheme-viewer.js?v=95"></script>
-<script src="packages/pages/fanout/fanout-result-details.js?v=95"></script><script src="packages/pages/fanout/fanout-results-ui.js?v=95"></script>
-<script src="packages/pages/fanout/fanout-analysis-ui.js?v=95"></script>
-<script src="packages/pages/fanout/fanout-canvas-review.js?v=95"></script>
-<script src="packages/pages/fanout/fanout-canvas-viewer.js?v=95"></script>
-<script src="packages/shared/eda-tooltip.js?v=95"></script>
-<script src="packages/shared/eda-shell.js?v=95"></script>
-<script src="packages/shared/ui-prefs.js?v=95"></script>
+<script src="packages/shared/check-guide.js?v=96"></script><script src="packages/shared/dom-utils.js?v=96"></script>
+<script src="packages/engines/fanout/fanout-parser.js?v=96"></script>
+<script src="packages/engines/fanout/fanout-palette.js?v=96"></script>
+<script src="packages/engines/fanout/fanout-scheme.js?v=96"></script>
+<script src="packages/engines/fanout/fanout-clustering.js?v=96"></script>
+<script src="packages/engines/fanout/fanout-topology.js?v=96"></script>
+<script src="packages/engines/fanout/fanout-inspector.js?v=96"></script>
+<script src="packages/engines/fanout/fanout-layout.js?v=96"></script>
+<script src="packages/engines/fanout/fanout-canvas.js?v=96"></script>
+<script src="packages/pages/fanout/fanout-state.js?v=96"></script><script src="packages/pages/fanout/fanout-units-ui.js?v=96"></script>
+<script src="packages/pages/fanout/fanout-library-ui.js?v=96"></script><script src="packages/pages/fanout/fanout-scheme-compare.js?v=96"></script>
+<script src="packages/pages/fanout/fanout-scheme-viewer.js?v=96"></script>
+<script src="packages/pages/fanout/fanout-result-details.js?v=96"></script><script src="packages/pages/fanout/fanout-results-ui.js?v=96"></script>
+<script src="packages/pages/fanout/fanout-analysis-ui.js?v=96"></script>
+<script src="packages/pages/fanout/fanout-import-ui.js?v=96"></script>
+<script src="packages/pages/fanout/fanout-canvas-review.js?v=96"></script>
+<script src="packages/pages/fanout/fanout-canvas-viewer.js?v=96"></script>
+<script src="packages/shared/eda-tooltip.js?v=96"></script>
+<script src="packages/shared/eda-shell.js?v=96"></script>
+<script src="packages/shared/ui-prefs.js?v=96"></script>
 </body>
 </html>
