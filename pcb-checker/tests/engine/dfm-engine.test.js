@@ -330,6 +330,13 @@ test('叠层编号与 Padstack Defined 解析：精准识别通孔 / 顶底盲�
   if (topOnly.viaSpanType !== 'surface' || topOnly.minLayerNum !== 1 || topOnly.maxLayerNum !== 1 || !topOnly.hasDefinedSpan) {
     throw new Error('only on Top 应识别为仅存在 L1 的单层焊盘，实际 ' + JSON.stringify(topOnly));
   }
+  const botOnly = DfmCheck.parseViaLayerSpan('  Padstack Defined only on Bot\n');
+  if (botOnly.viaSpanType !== 'surface' || botOnly.minLayerNum !== DfmCheck.BOTTOM_LAYER_INDEX || botOnly.maxLayerNum !== DfmCheck.BOTTOM_LAYER_INDEX) {
+    throw new Error('only on Bot 应识别为仅存在 Bottom 的单层焊盘，实际 ' + JSON.stringify(botOnly));
+  }
+  if (DfmCheck.sameConnectionLayers(topOnly, topOnly) || DfmCheck.sameConnectionLayers(botOnly, botOnly)) {
+    throw new Error('Top/Bot 单层铜皮不能作为 Via 参与孔中心距连接层匹配');
+  }
 });
 
 test('SMD Pin only on Top 与 L2-L5 埋孔不重叠，不应产生孔间距缺陷', () => {
@@ -623,6 +630,22 @@ test('孔盘到孔盘：同网络对偶在「仅检查异网络」下跳过', ()
 });
 
 console.log('== 同网络孔 / 不同网络孔中心距规则 ==');
+
+test('Top/Bot 单层铜皮不参与同网络或不同网络孔中心距检查', () => {
+  const one = (id, x, net, layer) => `Item ${id} < Via >\n  Origin-xy: [${x}, 0]\n  Net: ${net}\n  Padstack Name: P${id}\n  Usage: SMD Pin\n  Padstack Defined only on ${layer}\n`;
+  const text = `Total 4 Items\n\n${one(1, 0, 'BUS', 'Top')}~~~~~~~~~~~~${one(2, 8, 'BUS', 'Top')}~~~~~~~~~~~~${one(3, 30, 'GND', 'Bot')}~~~~~~~~~~~~${one(4, 38, 'SIG', 'Bot')}`;
+  const parsed = DfmCheck.parseDfmItems(text, {});
+  if (parsed.vias.length !== 4 || parsed.vias.some(via => via.viaSpanType !== 'surface')) {
+    throw new Error('Top/Bot 单层铜皮解析不正确');
+  }
+  const r = DfmCheck.runDfmCheck(parsed.vias, [], {
+    minClearancePadPair: 5, minCenterDistanceSameNet: 20, minCenterDistanceDiffNet: 20
+  });
+  if (r.sameNetCenterStats.total !== 0 || r.diffNetCenterStats.total !== 0 || r.viaCenterPairs.length !== 0) {
+    throw new Error('单层铜皮被错误纳入孔中心距检查');
+  }
+  if (r.padPairStats.total !== 1) throw new Error('单层铜皮仍应按重叠层参与孔盘 Airgap 检查');
+});
 
 test('孔中心距：只核对连接层相同的孔，并按同网络与不同网络使用独立阈值', () => {
   const a = mkVia(1, false, 0, 0, 1, 6); a.net = 'BUS';

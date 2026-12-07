@@ -497,10 +497,13 @@ test('新增项：三套预设都会带上孔盘到信号孔盘阈值', () => {
   w.eval('runCheck(true)');
 });
 
-test('新增项：判定口径说明里写了这一条', () => {
+test('新增项：判定口径说明包含孔盘规则与 Top/Bot 单层铜皮排除项', () => {
   const legend = d.getElementById('tab-legend').textContent;
   if (legend.indexOf('GND 孔盘到信号孔盘') < 0) throw new Error('说明页没写判定口径');
   if (legend.indexOf('Pad to Pad Airgap') < 0) throw new Error('说明页没写算的是孔盘到孔盘间距');
+  if (legend.indexOf('only on Top') < 0 || legend.indexOf('only on Bot') < 0 || legend.indexOf('单层铜皮焊盘') < 0 || legend.indexOf('不作为 Via') < 0) {
+    throw new Error('说明页没写 Top/Bot 单层铜皮不参与孔中心距检查');
+  }
 });
 
 test('分层规则：默认空表 + 一键套用 Top/Bot 与内层两条', () => {

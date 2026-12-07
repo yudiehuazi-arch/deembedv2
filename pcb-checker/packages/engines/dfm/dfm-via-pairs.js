@@ -21,6 +21,9 @@
   }
 
   function sameConnectionLayers(a, b) {
+    // `Padstack Defined only on Top/Bot` describes a single-layer copper pad,
+    // not a drilled via. Surface pads never participate in via center-distance rules.
+    if (a.viaSpanType === 'surface' || b.viaSpanType === 'surface') return false;
     if (!a.hasDefinedSpan || !b.hasDefinedSpan) return false;
     var aMin = Number(a.minLayerNum), aMax = Number(a.maxLayerNum);
     var bMin = Number(b.minLayerNum), bMax = Number(b.maxLayerNum);
