@@ -639,16 +639,6 @@ canvas#mainCanvas:active {
 .fanout-result-issues li b { color: var(--heading); }
 .fanout-result-issues li span { overflow-wrap: anywhere; }
 
-.fanout-result-advice {
-  margin-top: 5px;
-  padding: 5px 8px;
-  border: 1px solid var(--pri-border);
-  border-radius: 5px;
-  background: var(--pri-soft);
-  color: var(--pri-d);
-  line-height: 1.5;
-}
-
 @media (max-width: 900px) {
   .fanout-result-issues li {
     grid-template-columns: 1fr;

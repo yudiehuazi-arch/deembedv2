@@ -1,5 +1,5 @@
 /* ============================================================================
- * fanout-result-details.js —— 扇出结果逐孔归因、目标值与修改建议
+ * fanout-result-details.js —— 扇出结果逐孔归因与目标值
  * ========================================================================== */
 (function (root) {
   'use strict';
@@ -190,8 +190,11 @@
       }
     }
     if (!issues.length) {
-      pushUnique(issues, seen, 'position', '拓扑对应不清', '实际信号孔为 ' + actual.map(function (v) { return '#' + v.id + ' ' + (v.net || '-') + ' ' + point(v.x, v.y); }).join('；') +
-        '；最接近方案要求为 ' + expected.map(function (v) { return (v.role || v.net || '-') + ' ' + point(v.x, v.y); }).join('；') + '。');
+      pushUnique(issues, seen, 'position', '信号孔未能对应方案',
+        '检查器无法在允许的旋转或镜像方式下，按信号角色、Padstack 与孔间相对中心距，将实际信号孔和方案信号孔一一对应。' +
+        '这里检查的是孔间相对关系，不比较孔在板上的绝对坐标。实际信号孔：' +
+        actual.map(function (v) { return '#' + v.id + ' ' + (v.net || '-') + '「' + (v.padstack || '-') + '」'; }).join('；') +
+        '；最接近方案的信号对象：' + expected.map(function (v) { return (v.role || v.net || '-') + '「' + (v.padstack || '-') + '」'; }).join('；') + '。');
     }
     var countBasis = closest.sameSignalCountOnly
       ? '实际与方案均为 ' + actual.length + ' 个信号对象，只在同数量方案中比较'
@@ -227,13 +230,12 @@
     var issueHtml = detail.issues.length ? '<ul class="fanout-result-issues">' + detail.issues.map(function (issue) {
       return '<li class="' + issue.kind + '"><b>' + escapeHtml(issue.label) + '</b><span>' + escapeHtml(issue.text) + '</span></li>';
     }).join('') + '</ul>' : '';
-    return '<div class="fanout-result-summary">' + escapeHtml(detail.summary) + '</div>' + issueHtml +
-      '<div class="fanout-result-advice"><b>怎么改：</b>' + escapeHtml(detail.advice) + '</div>';
+    return '<div class="fanout-result-summary">' + escapeHtml(detail.summary) + '</div>' + issueHtml;
   }
 
   function toText(cluster, library, tolerance) {
     var detail = build(cluster, library, tolerance);
-    return [detail.summary].concat(detail.issues.map(function (issue) { return issue.label + '：' + issue.text; }), ['怎么改：' + detail.advice]).join('；');
+    return [detail.summary].concat(detail.issues.map(function (issue) { return issue.label + '：' + issue.text; })).join('；');
   }
 
   root.FanoutResultDetails = { build: build, render: render, toText: toText, closestSignalScheme: closestSignalScheme };

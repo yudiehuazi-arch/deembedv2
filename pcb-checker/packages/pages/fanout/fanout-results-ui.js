@@ -405,7 +405,7 @@
     if (document.getElementById('lblTotalCount')) document.getElementById('lblTotalCount').textContent = String(total);
 
     if (total === 0) {
-      tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:28px;color:var(--sub)">' +
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:28px;color:var(--sub)">' +
         (State.clusters.length === 0 ? '请先在 ② 检查数据导入 载入过孔数据并运行检查' : '无符合当前筛选条件的孔群') +
         '</td></tr>';
       document.getElementById('lblPageStart').textContent = '0';
@@ -443,17 +443,12 @@
            (ts.segmentCount > 0 ? ('<br>走线: ' + ts.segmentCount + '段 | 宽 ' + escapeHtml((ts.widths || []).map(function (width) { return root.formatFanoutNumber(width); }).join('/')) + ' ' + root.getFanoutUnitDefinition().symbol) : '') + '</div>')
         : '';
 
-      var maxSpan = (c.bbox && c.bbox.maxSpan != null) ? c.bbox.maxSpan : Math.hypot((c.bbox && c.bbox.spanX) || 0, (c.bbox && c.bbox.spanY) || 0);
       var comparisonHtml = ResultDetails ? ResultDetails.render(c, getFanoutResultLibrary(), State.distToleranceMil) :
         ('<div style="font-weight:600">' + escapeHtml(res.message || '-') + '</div>');
 
       return '<tr class="' + rowClass + '" id="row_' + c.id + '">' +
         '<td><input type="checkbox" data-no-persist ' + (isReviewed ? 'checked' : '') + ' onchange="toggleReviewCluster(\'' + c.id + '\', this.checked)"></td>' +
         '<td><strong style="color:var(--pri);cursor:pointer" onclick="locateClusterInCanvas(\'' + c.id + '\', this)">' + escapeHtml(c.id) + '</strong></td>' +
-        '<td><span class="badge-tag purple">' + c.viaCount + '孔段 · 信' + sigVias.length + '孔/' + physicalSigVias.length + '段' +
-          (companionSignals.length ? (' · 顶层Pin' + companionSignals.length) : '') + ' · 地' + gndCount + '</span></td>' +
-        '<td><div style="font-family:var(--mono);font-size:11px">[' + root.formatFanoutNumber(c.centroid.x) + ', ' + root.formatFanoutNumber(c.centroid.y) + '] ' + root.getFanoutUnitDefinition().symbol + '</div>' +
-          '<div style="font-size:11px;color:var(--sub)">跨度: ' + root.formatFanoutDimension(maxSpan) + '</div></td>' +
         '<td style="max-width:210px;font-size:11px">' +
           '<div style="font-weight:700;color:var(--pri-d)">' + (c.signalNet ? escapeHtml(c.signalNet) : sigStr) + '</div>' +
           '<div style="color:var(--sub);font-size:11px">信号孔: ' + sigStr +

@@ -393,6 +393,9 @@ test('检查结果逐孔说明 Padstack、位置、缺孔和多孔问题及目�
   const closestDetail = window.FanoutResultDetails.build(closestCluster, closestLibrary, 2);
   assert.ok(closestDetail.summary.includes('实际与方案均为 4 个信号对象，只在同数量方案中比较') &&
     closestDetail.summary.includes('Padstack 不符 0 个'), '最接近方案应显示数量硬筛选和 Padstack 评分依据');
+  assert.ok(closestDetail.issues.some(issue => issue.label === '信号孔未能对应方案' &&
+    issue.text.includes('孔间相对关系') && issue.text.includes('不比较孔在板上的绝对坐标')),
+    '无法建立对应关系时应明确说明检查的是孔间相对关系');
   window.renderImportedTraceOverview([
     { id: 51, net: 'PAIR_P', isFanoutEligible: true },
     { id: 52, net: 'PAIR_P', isFanoutEligible: true, isFanoutNetRecovered: true, isFanoutCompanion: true },
@@ -405,7 +408,11 @@ test('检查结果逐孔说明 Padstack、位置、缺孔和多孔问题及目�
   window.switchTab('tabResults');
   window.setResultFilter('all');
   assert.ok(document.querySelector('.fanout-result-summary'), '结果表应使用详细归因组件');
-  assert.ok(document.querySelector('.fanout-result-advice'), '结果表应显示怎么改');
+  const resultTable = document.getElementById('tblResultsBody').closest('table');
+  const resultHeaders = Array.from(resultTable.querySelectorAll('thead th'), th => th.textContent.trim());
+  assert.ok(!resultHeaders.includes('孔数构成') && !resultHeaders.includes('质心 / 跨度'), '结果明细应删除孔数构成与质心/跨度列');
+  assert.ok(Array.from(document.querySelectorAll('#tblResultsBody > tr')).every(row => row.children.length === 7), '结果明细每行应与 7 列表头对齐');
+  assert.ok(!document.querySelector('.fanout-result-advice') && !resultTable.textContent.includes('怎么改'), '结果明细应删除怎么改区块');
 });
 
 test('快捷改名关键词重复点选拼接、放大查看无重叠标注、孔心距测量与方案库页尾色卡', () => {
