@@ -464,7 +464,8 @@
   function parseBatchFanoutInput() {
     var txt = document.getElementById('txtBatchFanoutInput') ? document.getElementById('txtBatchFanoutInput').value : '';
     var existingCount = State.library && State.library.schemes ? State.library.schemes.length : 0;
-    g_parsedBatchSchemes = FC.parseMultiSchemeTxt(txt, existingCount, State.dataUnit);
+    var unitSelect = document.getElementById('selFanoutDataUnit');
+    g_parsedBatchSchemes = FC.parseMultiSchemeTxt(txt, existingCount, unitSelect ? unitSelect.value : State.dataUnit);
     root.g_parsedBatchSchemes = g_parsedBatchSchemes;
     var container = document.getElementById('pnlBatchFanoutPreview');
     var countEl = document.getElementById('lblBatchFanoutCount');

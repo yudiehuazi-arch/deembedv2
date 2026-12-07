@@ -206,6 +206,20 @@ test('新建自定义扇出方案模态框与保存、全模块数据单位切�
   window.onFanoutDataUnitChange();
   assert.ok(Math.abs(parseFloat(document.getElementById('inpDistTol').value) - 1.5) < 0.001);
   assert.strictEqual(document.querySelector('[data-fanout-unit-label]').textContent, 'mm');
+  const batchInput = document.getElementById('txtBatchFanoutInput');
+  batchInput.value = `Total 2 Items
+Item 1 < Via >
+Origin-xy: [0, 0]
+Padstack Name: BGA-HDI-SIG-P
+Net: UNIT_P
+Item 2 < Via >
+Origin-xy: [0.6, 0]
+Padstack Name: BGA-HDI-SIG-N
+Net: UNIT_N`;
+  window.parseBatchFanoutInput();
+  assert.ok(window.g_parsedBatchSchemes[0].name.includes('P0.6mm'), 'P 值应按当前设置的 Millimeter 数据单位换算');
+  batchInput.value = '';
+  window.parseBatchFanoutInput();
   dataUnit.value = 'mil';
   window.onFanoutDataUnitChange();
   window.setDistTol(2.0, 'mil');

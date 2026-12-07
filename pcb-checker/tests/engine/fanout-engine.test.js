@@ -88,7 +88,23 @@ Net: PAIR_N`;
   const hdiSlpNamed = FanoutChecker.parseMultiSchemeTxt(mixedPitchBatch, 0)[0];
   assert.ok(hdiSlpNamed.name.includes('P0.51mm'), 'P 值应采用 HDI/SLP 差分信号孔的 20 mil 中心距');
   assert.ok(!hdiSlpNamed.name.includes('15.24mm'), 'P 值不得采用相距 600 mil 的非 HDI/SLP 顶层信号 Pin');
-  console.log('  PASS  批量 EDA TXT 按 Item 重启识别孔群，并依据 HDI/SLP 差分孔距与信号连接层自动命名');
+
+  const unitPitchTxt = distance => `Total 2 Items
+Item 1 < Via >
+Origin-xy: [0, 0]
+Padstack Name: BGA-HDI-SIG-P
+Net: UNIT_P
+Item 2 < Via >
+Origin-xy: [${distance}, 0]
+Padstack Name: BGA-HDI-SIG-N
+Net: UNIT_N`;
+  [['mil', 20], ['inch', 0.02], ['micron', 508], ['mm', 0.508], ['cm', 0.0508]].forEach(([unit, distance]) => {
+    const name = FanoutChecker.parseMultiSchemeTxt(unitPitchTxt(distance), 0, unit)[0].name;
+    assert.ok(name.includes('P0.51mm'), `${unit} 源坐标应按设置数据单位换算为约 0.51 mm：${name}`);
+  });
+  const integerMmName = FanoutChecker.parseMultiSchemeTxt(unitPitchTxt(20), 0, 'mm')[0].name;
+  assert.ok(integerMmName.includes('P20mm') && !integerMmName.includes('P20.mm'), '整毫米 P 值不应残留小数点');
+  console.log('  PASS  批量 EDA TXT 按 Item 重启识别孔群，并依据数据单位换算 HDI/SLP 差分孔距后自动命名');
 }
 
 // 1. 数据解析测试
