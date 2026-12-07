@@ -127,7 +127,25 @@
     var records = [];
     records = records.concat(result.padstackMismatches || [], result.padMismatchList || []);
     (result.viaAudit || []).forEach(function (item) { if (item.isMatch === false) records.push(item); });
+    var grouped = [], byMismatch = new Map();
     records.forEach(function (item) {
+      if (!item || item.viaId == null) { if (item) grouped.push(item); return; }
+      var key = JSON.stringify([String(item.viaId), String(item.actualPadstack || '').trim().toLowerCase(),
+        String(item.expectedPadstack || '').trim().toLowerCase()]);
+      var merged = byMismatch.get(key);
+      if (!merged) {
+        merged = Object.assign({}, item);
+        byMismatch.set(key, merged);
+        grouped.push(merged);
+      } else {
+        if ((merged.x == null || merged.y == null) && item.x != null && item.y != null) { merged.x = item.x; merged.y = item.y; }
+        if (!merged.schemeRole && !merged.role) {
+          merged.schemeRole = item.schemeRole;
+          merged.role = item.role;
+        }
+      }
+    });
+    grouped.forEach(function (item) {
       var location = item.x != null && item.y != null ? '，位置 ' + point(item.x, item.y) : '';
       pushUnique(issues, seen, 'padstack', 'Padstack 不对',
         '孔 #' + item.viaId + location + '：当前「' + (item.actualPadstack || '-') + '」，应改为「' + (item.expectedPadstack || '-') + '」' +
