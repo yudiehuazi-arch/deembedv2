@@ -41,6 +41,17 @@
     return match ? match[1].toUpperCase() : '';
   }
 
+  function signalPairMismatch(pair) {
+    var actual = pair && pair.actual || {}, expected = pair && pair.expected || {};
+    var actualPad = String(actual.padstack || '').trim(), expectedPad = String(expected.padstack || '').trim();
+    var actualRole = signalRole(actual), expectedRole = signalRole(expected);
+    return {
+      actual: actual, expected: expected, actualRole: actualRole, expectedRole: expectedRole,
+      padMismatch: actualPad.toLowerCase() !== expectedPad.toLowerCase(),
+      roleMismatch: Boolean(actualRole && expectedRole && actualRole !== expectedRole)
+    };
+  }
+
   function mapSignalVias(actual, expected) {
     var remaining = expected.map(function (via, index) { return { via: via, index: index }; });
     return actual.slice(0, expected.length).map(function (via) {
@@ -71,9 +82,9 @@
       var expected = signalVias(scheme.vias);
       if (!expected.length) return null;
       var pairs = mapSignalVias(actual, expected);
-      var padMismatchCount = pairs.filter(function (pair) {
-        return String(pair.actual.padstack || '').trim().toLowerCase() !== String(pair.expected.padstack || '').trim().toLowerCase();
-      }).length;
+      var mismatches = pairs.map(signalPairMismatch);
+      var padMismatchCount = mismatches.filter(function (item) { return item.padMismatch; }).length;
+      var roleMismatchCount = mismatches.filter(function (item) { return item.roleMismatch; }).length;
       var actualDists = distanceSpectrum(actual), expectedDists = distanceSpectrum(expected), compareCount = Math.min(actualDists.length, expectedDists.length);
       var geometryDelta = 0;
       for (var i = 0; i < compareCount; i++) geometryDelta += Math.abs(actualDists[i] - expectedDists[i]);
@@ -82,8 +93,9 @@
       var geometryRank = Math.round(geometryDelta * 1000) / 1000;
       return {
         scheme: scheme, actual: actual, expected: expected, pairs: pairs, countDelta: countDelta,
-        padMismatchCount: padMismatchCount, geometryDelta: geometryDelta, geometryRank: geometryRank, libraryIndex: libraryIndex,
-        score: countDelta * 1000000 + padMismatchCount * 10000 + geometryRank
+        padMismatchCount: padMismatchCount, roleMismatchCount: roleMismatchCount,
+        geometryDelta: geometryDelta, geometryRank: geometryRank, libraryIndex: libraryIndex,
+        score: countDelta * 1000000 + padMismatchCount * 10000 + roleMismatchCount * 1000 + geometryRank
       };
     }).filter(Boolean);
     var sameCountCandidates = candidates.filter(function (item) { return item.countDelta === 0; });
@@ -91,6 +103,7 @@
     pool.sort(function (a, b) {
       if (a.countDelta !== b.countDelta) return a.countDelta - b.countDelta;
       if (a.padMismatchCount !== b.padMismatchCount) return a.padMismatchCount - b.padMismatchCount;
+      if (a.roleMismatchCount !== b.roleMismatchCount) return a.roleMismatchCount - b.roleMismatchCount;
       if (a.geometryRank !== b.geometryRank) return a.geometryRank - b.geometryRank;
       var nameA = String(a.scheme.name || ''), nameB = String(b.scheme.name || '');
       if (nameA !== nameB) return nameA < nameB ? -1 : 1;
@@ -164,10 +177,17 @@
         ' 个，缺少 ' + (expected.length - actual.length) + ' 个：' + missingExpected + '。');
     }
     closest.pairs.forEach(function (pair) {
+      var mismatch = signalPairMismatch(pair);
       var actualPad = String(pair.actual.padstack || '').trim(), expectedPad = String(pair.expected.padstack || '').trim();
-      if (actualPad.toLowerCase() === expectedPad.toLowerCase()) return;
-      pushUnique(issues, seen, 'padstack', '信号孔 Padstack 不对', '孔 #' + pair.actual.id + '（' + (pair.actual.net || '信号网络') + '）当前为「' +
-        (actualPad || '-') + '」，方案【' + scheme.name + '】要求「' + (expectedPad || '-') + '」' + (pair.expected.role ? '（' + pair.expected.role + '）' : '') + '。');
+      if (mismatch.padMismatch) {
+        pushUnique(issues, seen, 'padstack', '信号孔 Padstack 不对', '孔 #' + pair.actual.id + '（' + (pair.actual.net || '信号网络') + '）当前为「' +
+          (actualPad || '-') + '」，方案【' + scheme.name + '】要求「' + (expectedPad || '-') + '」' + (pair.expected.role ? '（' + pair.expected.role + '）' : '') + '。');
+      }
+      if (mismatch.roleMismatch) {
+        pushUnique(issues, seen, 'net', '信号孔 P/N 角色不符', '孔 #' + pair.actual.id + ' 当前网络为「' + (pair.actual.net || '-') +
+          '」（' + mismatch.actualRole + '），方案【' + scheme.name + '】对应位置要求「' + (pair.expected.net || pair.expected.role || '-') +
+          '」（' + mismatch.expectedRole + '）。');
+      }
     });
     if (closest.pairs.length >= 2) {
       var worst = null;
@@ -201,7 +221,8 @@
       : '方案库没有同为 ' + actual.length + ' 个信号对象的方案，使用跨数量兜底比较';
     return {
       schemeName: scheme.name,
-      basis: countBasis + '；Padstack 不符 ' + closest.padMismatchCount + ' 个；孔距谱平均差 ' + dim(closest.geometryDelta),
+      basis: countBasis + '；Padstack 不符 ' + closest.padMismatchCount + ' 个；P/N 角色不符 ' + closest.roleMismatchCount +
+        ' 个；孔距谱平均差 ' + dim(closest.geometryDelta),
       advice: '先按上面的孔号修正信号孔 Padstack、数量和中心距，再重新检查伴随地孔。'
     };
   }
@@ -238,5 +259,8 @@
     return [detail.summary].concat(detail.issues.map(function (issue) { return issue.label + '：' + issue.text; })).join('；');
   }
 
-  root.FanoutResultDetails = { build: build, render: render, toText: toText, closestSignalScheme: closestSignalScheme };
+  root.FanoutResultDetails = {
+    build: build, render: render, toText: toText,
+    closestSignalScheme: closestSignalScheme, signalPairMismatch: signalPairMismatch
+  };
 })(typeof window !== 'undefined' ? window : globalThis);

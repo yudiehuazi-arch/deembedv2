@@ -215,6 +215,13 @@
 
     var res = cluster.matchResult || {};
     var isReviewed = State.reviewedClusters.has(cluster.id);
+    var detail = root.FanoutResultDetails && root.FanoutResultDetails.build
+      ? root.FanoutResultDetails.build(cluster, State.inspectionLibrarySnapshot || State.library, State.distToleranceMil) : null;
+    var detailIssueHtml = detail && detail.issues.length
+      ? '<div style="margin-bottom:10px;display:flex;flex-direction:column;gap:5px">' + detail.issues.map(function (issue) {
+        return '<div style="padding:6px 8px;border:1px solid rgba(248,113,113,.55);border-radius:5px;background:rgba(127,29,29,.28);color:#fecaca;font-size:11px;line-height:1.5">' +
+          '<strong style="color:#fff">' + escapeHtml(issue.label) + '：</strong>' + escapeHtml(issue.text) + '</div>';
+      }).join('') + '</div>' : '';
     var failClusters = State.clusters.filter(function (c) { return !(c.matchResult && c.matchResult.pass); });
     var failIdx = failClusters.findIndex(function (c) { return c.id === cluster.id; });
 
@@ -251,6 +258,7 @@
           (isReviewed ? '取消复核' : '确认复核') + '</button></div>' +
       '<div style="margin-bottom:8px;display:flex;gap:4px;flex-wrap:wrap">' + statusBadge + '</div>' +
       '<div style="font-size:11px;color:#cbd5e1;margin-bottom:10px">' + escapeHtml(root.formatFanoutDescription(res.message || '')) + '</div>' +
+      detailIssueHtml +
       '<div style="max-height:150px;overflow-y:auto;border:1px solid rgba(255,255,255,.15);border-radius:4px;margin-bottom:10px">' +
         '<table><thead><tr><th>孔号</th><th>网络</th><th>实测 Padstack</th><th>方案要求</th><th>结果</th></tr></thead>' +
         '<tbody>' + (auditRows || '<tr><td colspan="5" style="text-align:center">无比对记录</td></tr>') + '</tbody></table></div>' +

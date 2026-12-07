@@ -7,6 +7,17 @@
 
   var State = root.State;
 
+  function getFanoutSignalMismatchRecords(cluster) {
+    var details = root.FanoutResultDetails;
+    var library = State.inspectionLibrarySnapshot || State.library;
+    if (!details || !details.closestSignalScheme || !details.signalPairMismatch || !library) return [];
+    var closest = details.closestSignalScheme(cluster, library);
+    if (!closest) return [];
+    return closest.pairs.map(details.signalPairMismatch).filter(function (item) {
+      return item.padMismatch || item.roleMismatch;
+    });
+  }
+
   function getFanoutClusterIssueMarkers(cluster) {
     if (!cluster || !cluster.matchResult || cluster.matchResult.pass) return [];
     var result = cluster.matchResult, markers = [], seen = new Set();
@@ -33,6 +44,14 @@
     (result.missingVias || []).forEach(function (issue) {
       add('missing', issue.expectedX, issue.expectedY, '缺失孔建议位置');
     });
+    if (!markers.length) {
+      getFanoutSignalMismatchRecords(cluster).forEach(function (issue) {
+        var actual = issue.actual || {};
+        var reason = issue.padMismatch ? 'Padstack 不符' : 'P/N 角色不符';
+        add(issue.padMismatch ? 'padstack' : 'net', actual.x, actual.y,
+          '孔 #' + actual.id + ' ' + reason, actual.id);
+      });
+    }
 
     if (!markers.length) {
       var targets = cluster.signalVias && cluster.signalVias.length ? cluster.signalVias : [];
@@ -66,6 +85,12 @@
       ctx.fillStyle = color; ctx.fill();
       ctx.fillStyle = '#fff'; ctx.font = '700 11px Segoe UI'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(String(index + 1), point.x + radius, point.y - radius);
+      var markerLabel = String(marker.label || '问题孔');
+      ctx.font = '700 12px Segoe UI';
+      var labelWidth = ctx.measureText(markerLabel).width + 14, labelY = point.y + radius + 17;
+      ctx.fillStyle = 'rgba(15,23,42,.92)'; ctx.fillRect(point.x - labelWidth / 2, labelY - 10, labelWidth, 20);
+      ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.strokeRect(point.x - labelWidth / 2, labelY - 10, labelWidth, 20);
+      ctx.fillStyle = '#fff'; ctx.fillText(markerLabel, point.x, labelY);
       ctx.restore();
     });
     return markers;
@@ -109,6 +134,7 @@
     restore();
   }
 
+  root.getFanoutSignalMismatchRecords = getFanoutSignalMismatchRecords;
   root.getFanoutClusterIssueMarkers = getFanoutClusterIssueMarkers;
   root.drawFanoutClusterIssueMarkers = drawFanoutClusterIssueMarkers;
   root.rememberFanoutResultPosition = rememberFanoutResultPosition;

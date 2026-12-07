@@ -318,6 +318,18 @@ test('检查结果逐孔说明 Padstack、位置、缺孔和多孔问题及目�
   assert.ok(netMismatchText.includes('当前 Net 为「33_P」') && netMismatchText.includes('要求「33_N」'));
   assert.ok(netMismatchText.includes('必须修正 Net/P/N 极性后重新检查'), '极性错标必须作为错误给出修改要求');
 
+  const singleRoleMismatch = {
+    vias: [{ id: 42510, x: 10, y: 20, padstack: 'SMA-SLP-SIG-60drill-ring25_L1_L4', net: '25_N' }],
+    signalVias: [{ id: 42510, x: 10, y: 20, padstack: 'SMA-SLP-SIG-60drill-ring25_L1_L4', net: '25_N' }],
+    matchResult: { pass: false, status: 'NO_MATCH_TOPOLOGY', message: '未匹配方案' }
+  };
+  const singleRoleLibrary = { schemes: [{ name: 'SMA_1信号_Top-L4_GND轴对称', vias: [
+    { id: 1, x: 0, y: 0, padstack: 'SMA-SLP-SIG-60drill-ring25_L1_L4', net: '25_P', role: '信号孔' }
+  ] }] };
+  const singleRoleDetail = window.FanoutResultDetails.build(singleRoleMismatch, singleRoleLibrary, 2);
+  assert.ok(singleRoleDetail.issues.some(issue => issue.label === '信号孔 P/N 角色不符' && issue.text.includes('孔 #42510') &&
+    issue.text.includes('25_N') && issue.text.includes('25_P')), '单信号 P/N 无法对应时应指出具体孔号、当前网络和方案要求');
+
   const missingWithRedundant = {
     vias: [
       { id: 31, x: 140, y: 100, padstack: 'GND_NEARBY', net: 'GND' },

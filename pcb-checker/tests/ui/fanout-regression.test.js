@@ -441,8 +441,24 @@ test('结果定位标记具体问题点，返回后恢复原条目并特别框�
   assert.deepStrictEqual(Array.from(exactMarkers, marker => marker.kind), ['padstack', 'missing'],
     'Padstack 异常孔和缺失补孔建议坐标应生成独立问题点标记');
   assert.deepStrictEqual(Array.from(exactMarkers, marker => [marker.x, marker.y]), [[10, 20], [30, 40]]);
+  const oldLibrarySnapshot = window.State.inspectionLibrarySnapshot;
+  window.State.inspectionLibrarySnapshot = { schemes: [{ name: '单信号P方案', vias: [
+    { id: 1, x: 0, y: 0, padstack: 'SMA-SLP-SIG-L1-L4', net: '25_P', role: '信号孔' }
+  ] }] };
+  const roleMarkers = window.getFanoutClusterIssueMarkers({
+    vias: [{ id: 42510, x: 10, y: 20, padstack: 'SMA-SLP-SIG-L1-L4', net: '25_N' }],
+    signalVias: [{ id: 42510, x: 10, y: 20, padstack: 'SMA-SLP-SIG-L1-L4', net: '25_N' }],
+    centroid: { x: 10, y: 20 }, matchResult: { pass: false, status: 'NO_MATCH_TOPOLOGY' }
+  });
+  window.State.inspectionLibrarySnapshot = oldLibrarySnapshot;
+  assert.strictEqual(roleMarkers.length, 1);
+  assert.strictEqual(roleMarkers[0].viaId, 42510);
+  assert.ok(roleMarkers[0].label.includes('#42510') && roleMarkers[0].label.includes('P/N 角色不符'),
+    '无法匹配方案时应在几何视口标出具体信号孔及原因');
   const canvasViewerSource = fs.readFileSync(path.join(CHECKER_DIR, 'packages/pages/fanout/fanout-canvas-viewer.js'), 'utf8');
   assert.ok(canvasViewerSource.includes('drawFanoutClusterIssueMarkers'), '几何视图渲染流程必须实际绘制问题点标记');
+  const canvasReviewSource = fs.readFileSync(path.join(CHECKER_DIR, 'packages/pages/fanout/fanout-canvas-review.js'), 'utf8');
+  assert.ok(canvasReviewSource.includes('ctx.fillText(markerLabel'), '几何视口应直接绘制带孔号的问题标签');
 
   window.setResultFilter('all');
   const abnormal = window.State.filteredClusters.find(c => !(c.matchResult && c.matchResult.pass));
