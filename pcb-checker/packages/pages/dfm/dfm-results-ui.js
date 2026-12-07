@@ -1,5 +1,5 @@
 /* ============================================================================
- * dfm-results-ui.js —— DFM 检查结果统计、孔/走线对象视图切换与 CSV 导出
+ * dfm-results-ui.js —— DFM 检查结果统计、孔对/走线对象视图切换与 CSV 导出
  * ========================================================================== */
 (function (root) {
   'use strict';
@@ -45,7 +45,7 @@
       if ($('statMinDist')) $('statMinDist').textContent = '0.00';
       if ($('netGroupTableBody')) $('netGroupTableBody').innerHTML = '<tr><td colspan="9" class="empty-cell">暂无孔到孔检查结果</td></tr>';
       if ($('resTableBody')) $('resTableBody').innerHTML = '<tr><td colspan="9" class="empty-cell">暂无孔到线检查结果</td></tr>';
-      if ($('pageInfo')) $('pageInfo').textContent = '显示 0 / 0 条对象记录';
+      if ($('pageInfo')) $('pageInfo').textContent = '显示 0 / 0 条结果记录';
       if ($('pageCurrent')) $('pageCurrent').textContent = '第 1 / 1 页';
       renderPadPairResults();
       return;
@@ -109,7 +109,7 @@
     $('netGroupViewContainer').style.display = viaMode ? 'block' : 'none';
     $('pairListViewContainer').style.display = viaMode ? 'none' : 'block';
     if ($('viewModeHint')) $('viewModeHint').textContent = viaMode
-      ? '以孔为对象，汇总这个孔与周围孔的间距情况'
+      ? '每行一组孔对，直接展示两孔属性及这组孔对的全部规则检查情况'
       : '以一条走线为对象，汇总这条走线与周围孔的间距情况';
     renderActiveView();
   }

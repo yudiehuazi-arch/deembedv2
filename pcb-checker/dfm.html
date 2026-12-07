@@ -40,7 +40,7 @@
     <nav id="tabs">
       <button type="button" data-tab="import" class="active" data-tip="导入 Via/Trace 坐标 TXT 并设置焊盘几何与分层间距阈值">① 规则与数据导入</button>
       <button type="button" data-tab="canvas" data-tip="交互式 2D 几何画布、标尺测量与定位复核">② 空间几何视口与测量</button>
-      <button type="button" data-tab="result" data-tip="孔到孔与孔到线对象视图，可展开逐项间距明细">③ 检查结果明细</button>
+      <button type="button" data-tab="result" data-tip="孔到孔按物理孔对逐行展示，孔到线按逻辑走线汇总并可展开明细">③ 检查结果明细</button>
       <button type="button" data-tab="analysis" data-tip="按信号孔或按走线维度归纳全板间距缺陷分布与集中度">④ 规律分析</button>
       <button type="button" data-tab="legend" data-tip="精确几何模型、双判定口径与盲埋孔穿层判定规则">⑤ 判定原理与算法</button><button type="button" data-tab="guide" data-tip="查看本模块完整操作流程、检查方案与符合/不符合验证标准">⑥ 检查说明</button>
     </nav>
@@ -347,20 +347,20 @@
       <div class="card">
         <div class="row" style="justify-content:space-between;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid var(--line)">
           <div class="row" style="gap:8px">
-            <button type="button" class="btn pri" id="btnViewNetGroup" data-tip="以一个孔为对象，汇总它与周围孔的间距检查">孔到孔</button>
+            <button type="button" class="btn pri" id="btnViewNetGroup" data-tip="每行一组物理孔对，合并展示适用于这组孔对的全部规则检查">孔到孔</button>
             <button type="button" class="btn sec" id="btnViewPairList" data-tip="以一条走线为对象，汇总它与周围孔的间距检查">孔到线</button>
           </div>
-          <div class="hint" id="viewModeHint">以孔为对象，汇总这个孔与周围孔的间距情况</div>
+          <div class="hint" id="viewModeHint">每行一组孔对，直接展示两孔属性及这组孔对的全部规则检查情况</div>
         </div>
 
         <div class="row" style="margin-bottom:12px">
           <div class="search-bar" style="margin-bottom:0;flex:1;min-width:240px">
-            <input type="text" id="inpSearch" placeholder="搜索孔、走线、网络、状态或间距…" data-no-persist data-tip="孔到孔与孔到线均按对象汇总行及其全部明细匹配，不区分大小写">
+            <input type="text" id="inpSearch" placeholder="搜索孔、走线、网络、状态或间距…" data-no-persist data-tip="孔到孔按孔对行及全部规则匹配，孔到线按走线对象及全部明细匹配，不区分大小写">
           </div>
           <div class="row" style="gap:6px">
             <button type="button" class="btn sec small" id="btnFilterAll">全部</button>
             <button type="button" class="btn bad small" id="btnFilterBad">只看不满足</button>
-            <button type="button" class="btn sec small" id="btnFilterBadUnreviewed" data-tip="只列仍有不满足明细尚未复核的孔对象或走线对象">未复核不满足</button>
+            <button type="button" class="btn sec small" id="btnFilterBadUnreviewed" data-tip="只列仍有不满足规则尚未复核的孔对或走线对象">未复核不满足</button>
             <button type="button" class="btn sec small" id="btnFilterGnd">GND 孔超标</button>
             <button type="button" class="btn sec small" id="btnFilterSig">信号孔超标</button>
             <button type="button" class="btn sec small" id="btnFilterOk">只看满足</button>
@@ -374,14 +374,14 @@
               <thead>
                 <tr>
                   <th style="width:52px">序号</th>
-                  <th style="width:82px">复核状态<br><label class="dfm-review-all"><input type="checkbox" id="ckReviewViaVisible" data-no-persist aria-label="总复核当前显示孔对象">总复核</label></th>
-                  <th style="min-width:170px">孔对象</th>
-                  <th style="min-width:150px">孔属性</th>
-                  <th style="min-width:180px">周围孔</th>
-                  <th style="width:135px">核对汇总</th>
-                  <th style="width:125px">最小孔间距</th>
-                  <th style="width:115px">最大亏欠</th>
-                  <th style="width:150px">操作</th>
+                  <th style="width:82px">总体 / 复核<br><label class="dfm-review-all"><input type="checkbox" id="ckReviewViaVisible" data-no-persist aria-label="总复核当前显示孔对">总复核</label></th>
+                  <th style="min-width:190px">孔 A</th>
+                  <th style="min-width:190px">孔 B</th>
+                  <th style="min-width:150px">检查项目</th>
+                  <th style="width:125px">实测间距</th>
+                  <th style="width:125px">规则阈值</th>
+                  <th style="width:115px">偏差值</th>
+                  <th style="width:110px">操作</th>
                 </tr>
               </thead>
               <tbody id="netGroupTableBody"></tbody>

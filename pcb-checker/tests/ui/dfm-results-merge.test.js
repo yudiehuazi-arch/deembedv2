@@ -45,47 +45,72 @@ function fixedRun(padPairThreshold = 10) {
 
 console.log('== DFM 结果明细：孔到孔 / 孔到线对象视图 ==');
 
-test('两个视图都有 9 列对象表头，共用分页与搜索，不保留旧独立孔盘卡片', () => {
+test('孔到孔使用孔 A / 孔 B 的 9 列孔对表头，并与孔到线共用分页和搜索', () => {
   assert($('btnViewNetGroup').textContent.trim() === '孔到孔', '第一个视图应为孔到孔');
   assert($('btnViewPairList').textContent.trim() === '孔到线', '第二个视图应为孔到线');
   assert(!$('padPairCard') && !$('padPairBody'), '不应保留旧独立孔盘对卡片');
   const viaHead = d.querySelector('#netGroupTable thead').textContent;
   const traceHead = d.querySelector('#resTable thead').textContent;
-  ['孔对象', '孔属性', '周围孔', '最小孔间距'].forEach(v => assert(viaHead.includes(v), '孔到孔表头缺少 ' + v));
+  ['孔 A', '孔 B', '检查项目', '实测间距', '规则阈值', '偏差值'].forEach(v => assert(viaHead.includes(v), '孔到孔表头缺少 ' + v));
+  assert(!viaHead.includes('孔对象') && !viaHead.includes('周围孔'), '孔到孔不应再使用单孔汇总表头');
   ['走线对象', '出线层与网络', '周围过孔', '最小孔线间距'].forEach(v => assert(traceHead.includes(v), '孔到线表头缺少 ' + v));
   assert(d.querySelectorAll('#netGroupTable thead th').length === 9, '孔到孔应为 9 列');
   assert(d.querySelectorAll('#resTable thead th').length === 9, '孔到线应为 9 列');
   assert($('paginationBar') && $('inpSearch') && $('selPageSize'), '缺少共用分页或搜索控件');
 });
 
-test('引擎保留全部孔对，孔到孔按两个端点分别归入孔对象', () => {
+test('引擎保留全部孔对，每组无序物理孔对只形成一行', () => {
   fixedRun(10);
   const result = w.State.checkResult;
   assert(result.padPairs.length === result.padPairStats.total && result.padPairs.length === 34,
     'padPairs 应保留全部 34 对核对记录');
   assert(result.padPairs.filter(p => p.status === '不满足').length === 8, '应有 8 对不满足');
   assert(result.padPairs.filter(p => p.status === '满足').length === 26, '应有 26 对满足');
-  const objects = w.DfmObjectViews.viaObjects(result);
-  const uniqueVias = new Set(result.padPairs.flatMap(p => [String(p.gndVia.id), String(p.sigVia.id)]));
-  assert(objects.length === uniqueVias.size, '每个参与核对的孔都应形成一个对象');
-  assert(objects.reduce((n, item) => n + item.links.length, 0) === result.padPairs.length * 2,
-    '每个孔对必须同时归入两个端点孔对象');
-  objects.forEach(item => {
-    assert(item.links.every(link => String(link.other.id) !== String(item.via.id)), '周围孔不能是对象自身');
-    assert(item.status === (item.defects.length ? '不满足' : '满足'), '对象状态与明细不一致');
+  const rows = w.DfmObjectViews.viaPairRows(result);
+  const physicalKeys = new Set(result.padPairs.map(pair =>
+    w.DfmCheck.viaPairVias(pair).map(via => String(via.id)).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).join('|')));
+  assert(rows.length === physicalKeys.size && rows.length === 34, '每组物理孔对应只形成一行');
+  assert(rows.reduce((n, item) => n + item.checks.length, 0) === result.padPairs.length,
+    '每条规则记录必须只归入对应孔对一次');
+  rows.forEach(item => {
+    assert(item.key === [String(item.viaA.id), String(item.viaB.id)].join('|'), '孔对键或端点顺序不稳定');
+    assert(item.status === (item.defects.length ? '不满足' : '满足'), '孔对总体状态与规则记录不一致');
   });
 });
 
-test('孔到孔每行一个孔，汇总周围孔、核对数、最小间距与最大亏欠', () => {
+test('同一物理孔对的孔盘与孔中心规则合并在同一行', () => {
+  const viaA = { id: 2, origin: [0, 0], net: 'GND', padstack: 'GA', spanLabel: 'L1–L3', isGnd: true };
+  const viaB = { id: 10, origin: [8, 0], net: 'SIG', padstack: 'SB', spanLabel: 'L1–L3', isGnd: false };
+  const pad = { type: 'via_pad_to_via_pad', viaA, viaB, targetType: 'GND孔盘到信号孔盘', evalDist: 3, threshold: 5, diff: -2, status: '不满足' };
+  const center = { type: 'via_center_diff_net', viaA: viaB, viaB: viaA, targetType: '不同网络孔中心距', evalDist: 8, threshold: 7, diff: 1, status: '满足' };
+  const result = { padPairs: [pad], viaCenterPairs: [center], padPairStats: { enabled: true }, diffNetCenterStats: { enabled: true } };
+  const pairs = w.DfmObjectViews.viaPairRows(result);
+  assert(pairs.length === 1 && pairs[0].key === '2|10', '端点顺序相反的规则记录应归入同一无序孔对');
+  assert(pairs[0].checks.length === 2 && pairs[0].defects.length === 1 && pairs[0].status === '不满足',
+    '孔对行应保留全部规则并给出总体不满足状态');
+
+  const previous = w.State.checkResult;
+  w.State.checkResult = result; w.State.activeFilter = 'all'; w.State.pageSize = 'all'; w.State.currentPage = 1;
+  w.DfmObjectViews.renderVia();
+  assert(viaRows().length === 1, '多规则物理孔对应只渲染一行');
+  const text = viaRows()[0].textContent;
+  assert(text.includes('GND孔盘到信号孔盘') && text.includes('不同网络孔中心距'), '同一行应显示两条适用规则');
+  assert(viaRows()[0].querySelectorAll('.dfm-pair-check-line').length === 8, '四个规则值列应各显示两条对齐记录');
+  w.State.checkResult = previous; w.State.pageSize = 'all'; w.State.currentPage = 1; w.DfmObjectViews.renderVia();
+});
+
+test('孔到孔每行直接展示一组孔对、两端属性与规则检查值', () => {
   w.showDfmResultView('via_object');
   w.State.activeFilter = 'all'; w.State.pageSize = 'all'; $('selPageSize').value = 'all'; w.renderResults();
-  const objects = w.DfmObjectViews.viaObjects(w.State.checkResult);
+  const pairs = w.DfmObjectViews.viaPairRows(w.State.checkResult);
   assert(w.State.resViewMode === 'via_object', '视图状态应为 via_object');
-  assert(viaRows().length === objects.length, `应显示 ${objects.length} 个孔对象，实际 ${viaRows().length}`);
+  assert(viaRows().length === pairs.length, `应显示 ${pairs.length} 组孔对，实际 ${viaRows().length}`);
   const first = viaRows()[0];
-  assert(first.cells.length === 9, '孔对象汇总行应为 9 列');
-  ['Via ', '共核对', 'mil', '查看明细', '定位孔'].forEach(v => assert(first.textContent.includes(v), '孔对象行缺少 ' + v));
-  assert(/孔对象 本页 \d+ 条，共 \d+ 条/.test($('pageInfo').textContent), '分页文案未按孔对象统计');
+  assert(first.cells.length === 9, '孔对行应为 9 列');
+  ['Via ', 'GND孔盘到信号孔盘', 'mil', '定位孔对'].forEach(v => assert(first.textContent.includes(v), '孔对行缺少 ' + v));
+  assert(first.textContent.match(/Via /g).length === 2, '孔对行应直接显示两个端点');
+  assert(!first.querySelector('.btn-toggle-object'), '孔对行不应再通过单孔对象展开周围孔');
+  assert(/孔对 本页 \d+ 条，共 \d+ 条/.test($('pageInfo').textContent), '分页文案未按孔对统计');
 });
 
 test('孔到线按逻辑走线分组，并将同一 parentTraceId 的几何段合并', () => {
@@ -105,45 +130,41 @@ test('孔到线按逻辑走线分组，并将同一 parentTraceId 的几何段�
   assert(/走线对象 本页 \d+ 条，共 \d+ 条/.test($('pageInfo').textContent), '分页文案未按走线对象统计');
 });
 
-test('两个对象视图都可展开逐项间距，并限制超大对象的明细行数', () => {
+test('孔对规则直接显示在行内，孔到线仍可展开逐项间距明细', () => {
   w.showDfmResultView('via_object');
-  const button = d.querySelector('#netGroupTableBody .btn-toggle-object');
-  const objectKey = button.dataset.object;
-  const object = w.DfmObjectViews.viaObjects(w.State.checkResult).find(item => item.key === objectKey);
-  button.click();
-  let detail = d.querySelector('#netGroupTableBody > tr.dfm-object-detail');
-  assert(detail, '孔对象明细未展开');
-  assert(detail.querySelectorAll('tbody > tr').length === object.links.length, '孔对象明细条数不对');
-  ['周围孔', '对象关系', '实测间距', '规则阈值', '偏差值', '复核状态', '定位'].forEach(v =>
-    assert(detail.textContent.includes(v), '孔对象明细缺少 ' + v));
-  d.querySelector('#netGroupTableBody .btn-toggle-object').click();
-  assert(!d.querySelector('#netGroupTableBody > tr.dfm-object-detail'), '再次点击应收起明细');
+  const pairRow = d.querySelector('#netGroupTableBody > tr.dfm-object-row');
+  assert(pairRow && pairRow.querySelectorAll('.dfm-pair-check-line').length >= 3,
+    '孔对行应在检查、实测、阈值和偏差列直接显示规则值');
+  assert(!d.querySelector('#netGroupTableBody .btn-toggle-object') && !d.querySelector('#netGroupTableBody > tr.dfm-object-detail'),
+    '孔到孔不应保留单孔对象展开层');
 
   w.showDfmResultView('trace_object');
   d.querySelector('#resTableBody .btn-toggle-object').click();
-  detail = d.querySelector('#resTableBody > tr.dfm-object-detail');
+  const detail = d.querySelector('#resTableBody > tr.dfm-object-detail');
   assert(detail && /Trace \d+ · 线到/.test(detail.textContent), '走线对象明细应显示具体 Trace 与孔类型');
 });
 
-test('搜索会匹配对象及全部明细；状态、GND/信号与满足筛选按对象生效', () => {
+test('搜索匹配孔对两端及全部规则，状态与孔类型筛选按孔对生效', () => {
   w.showDfmResultView('via_object');
   w.State.activeFilter = 'all'; w.State.pageSize = 'all'; w.renderResults();
-  const objects = w.DfmObjectViews.viaObjects(w.State.checkResult);
-  setSearch('查看明细');
-  assert(viaRows().length === objects.length, '操作关键词应匹配全部孔对象');
-  const target = objects.find(item => item.links.length > 1);
-  setSearch('via ' + target.via.id);
-  assert(viaRows().length > 0 && viaRows().some(row => row.textContent.includes('Via ' + target.via.id)), '孔号搜索未命中');
+  const pairs = w.DfmObjectViews.viaPairRows(w.State.checkResult);
+  setSearch('定位孔对');
+  assert(viaRows().length === pairs.length, '操作关键词应匹配全部孔对');
+  const target = pairs[0];
+  setSearch('via ' + target.viaB.id);
+  assert(viaRows().length > 0 && viaRows().some(row => row.textContent.includes('Via ' + target.viaB.id)), '孔对任一端孔号搜索未命中');
   setSearch('不满足');
-  assert(viaRows().length === objects.filter(item => item.defects.length).length, '状态搜索结果不对');
+  assert(viaRows().length === pairs.filter(item => item.defects.length).length, '孔对状态搜索结果不对');
   setSearch('');
 
   setFilter('btnFilterGnd');
-  assert(viaRows().length === objects.filter(item => item.via.isGnd && item.defects.length).length, 'GND 筛选应保留超标 GND 孔对象');
+  assert(viaRows().length === pairs.filter(item => (item.viaA.isGnd || item.viaB.isGnd) && item.defects.length).length,
+    'GND 筛选应保留包含 GND 孔的不满足孔对');
   setFilter('btnFilterSig');
-  assert(viaRows().length === objects.filter(item => !item.via.isGnd && item.defects.length).length, '信号筛选应保留超标信号孔对象');
+  assert(viaRows().length === pairs.filter(item => (!item.viaA.isGnd || !item.viaB.isGnd) && item.defects.length).length,
+    '信号筛选应保留包含信号孔的不满足孔对');
   setFilter('btnFilterOk');
-  assert(viaRows().length === objects.filter(item => !item.defects.length).length, '满足筛选应只保留全满足孔对象');
+  assert(viaRows().length === pairs.filter(item => !item.defects.length).length, '满足筛选应只保留全部规则满足的孔对');
 
   w.showDfmResultView('trace_object');
   w.State.activeFilter = 'all'; w.renderResults();
@@ -155,17 +176,17 @@ test('搜索会匹配对象及全部明细；状态、GND/信号与满足筛选�
   setSearch(''); setFilter('btnFilterBad');
 });
 
-test('对象复核写入全部不满足明细，未复核筛选与当前页总复核正确联动', () => {
+test('孔对复核写入该孔对全部不满足规则，未复核筛选与当前页总复核正确联动', () => {
   w.State.reviewedKeys = {};
   w.showDfmResultView('via_object');
   w.State.pageSize = 'all'; $('selPageSize').value = 'all'; setFilter('btnFilterBadUnreviewed');
   const before = viaRows().length;
   const checkbox = d.querySelector('#netGroupTableBody .ck-object-review');
   const key = checkbox.dataset.object;
-  const item = w.DfmObjectViews.viaObjects(w.State.checkResult).find(value => value.key === key);
+  const item = w.DfmObjectViews.viaPairRows(w.State.checkResult).find(value => value.key === key);
   checkbox.click();
   assert(item.defects.every(pair => w.State.reviewedKeys[w.DfmObjectViews.reviewKey('via', pair)]), '对象复核未覆盖全部不满足明细');
-  assert(viaRows().length < before, '已复核孔对象应从未复核筛选中消失');
+  assert(viaRows().length < before, '已复核孔对应从未复核筛选中消失');
 
   w.State.reviewedKeys = {};
   w.showDfmResultView('trace_object');
@@ -182,7 +203,7 @@ test('对象复核写入全部不满足明细，未复核筛选与当前页总�
     assert(w.State.reviewedKeys[w.DfmObjectViews.reviewKey('trace', pair)], '总复核漏掉当前页对象明细')));
 });
 
-test('对象超过 1000 条时“全部显示”自动退回每页 200 条', () => {
+test('孔对超过 1000 条时“全部显示”自动退回每页 200 条', () => {
   const base = w.State.checkResult;
   const mkVia = (id, isGnd) => ({ id, net: isGnd ? 'GND' : 'SIG_' + id, padstack: isGnd ? 'G' : 'S', isGnd });
   const center = mkVia(9000, true);
@@ -196,23 +217,22 @@ test('对象超过 1000 条时“全部显示”自动退回每页 200 条', () 
   w.showDfmResultView('via_object');
   w.State.activeFilter = 'all'; w.State.pageSize = 'all'; $('selPageSize').value = 'all'; w.renderResults();
   assert(w.State.pageSize === '200' && $('selPageSize').value === '200', '应自动改为每页 200 条');
-  assert(viaRows().length === 200, '首页应渲染 200 个孔对象');
-  assert(/第 1 \/ 7 页/.test($('pageCurrent').textContent), '1202 个对象应分 7 页：' + $('pageCurrent').textContent);
-  assert(/共 1,202 条/.test($('pageInfo').textContent), '对象总数文案不对：' + $('pageInfo').textContent);
+  assert(viaRows().length === 200, '首页应渲染 200 组孔对');
+  assert(/第 1 \/ 7 页/.test($('pageCurrent').textContent), '1201 组孔对应分 7 页：' + $('pageCurrent').textContent);
+  assert(/共 1,201 条/.test($('pageInfo').textContent), '孔对总数文案不对：' + $('pageInfo').textContent);
   w.State.checkResult = base; w.State.pageSize = 50; $('selPageSize').value = '50'; w.State.activeFilter = 'bad'; w.renderResults();
 });
 
-test('孔对象与走线对象定位都记录返回行，并切换空间视口', () => {
+test('孔对与走线对象定位都记录返回行，并切换空间视口', () => {
   fixedRun(10);
   w.showDfmResultView('via_object');
   const viaButton = d.querySelector('#netGroupTableBody .btn-locate-object');
   const viaKey = viaButton.dataset.object;
-  const viaObject = w.DfmObjectViews.viaObjects(w.State.checkResult).find(item => item.key === viaKey);
-  const expectedViaPair = viaObject.links[0].pair;
+  const viaPair = w.DfmObjectViews.viaPairRows(w.State.checkResult).find(item => item.key === viaKey);
   viaButton.click();
-  assert(w.State.resultReturnPosition && w.State.resultReturnPosition.rowId, '孔对象定位未记录返回行');
-  assert(w.State.activeLocatedViaPair && w.State.activeLocatedViaPair.gndViaId === expectedViaPair.gndVia.id &&
-    w.State.activeLocatedViaPair.sigViaId === expectedViaPair.sigVia.id, '孔对象应定位其最危险孔对');
+  assert(w.State.resultReturnPosition && w.State.resultReturnPosition.rowId, '孔对定位未记录返回行');
+  assert(w.State.activeLocatedViaPair && w.State.activeLocatedViaPair.gndViaId === viaPair.viaA.id &&
+    w.State.activeLocatedViaPair.sigViaId === viaPair.viaB.id, '孔对行应定位其两个端点');
   assert($('tab-canvas').classList.contains('active') && $('btnReturnDfmResults').style.display !== 'none', '未切到空间视口或返回按钮不可见');
   $('btnReturnDfmResults').click();
   assert($('tab-result').classList.contains('active'), '应返回检查结果页');

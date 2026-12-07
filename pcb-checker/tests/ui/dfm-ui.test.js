@@ -42,7 +42,7 @@ test('三栏 EDA 壳层完整、悬浮 Tips 正常、静态标题/标签无括�
   w.EdaTooltip.hide();
 });
 
-test('孔到孔和孔到线共用对象与全部明细搜索栏', () => {
+test('孔到孔按孔对规则、孔到线按对象明细共用搜索栏', () => {
   const search = $('inpSearch');
   if (!search || !search.placeholder.includes('孔') || !search.placeholder.includes('走线') || !search.placeholder.includes('网络')) {
     throw new Error('结果搜索栏未提示对象搜索范围');
@@ -132,13 +132,14 @@ test('独立修改信号孔与 GND 孔阈值并验证筛选、一钻更新、标
   }
 });
 
-test('孔与走线对象视图展开、XSS 防护与不可解析层名保守告警', () => {
+test('孔对直接展示、走线对象展开、XSS 防护与不可解析层名保守告警', () => {
   $('btnViewNetGroup').click();
   $('btnFilterAll').click();
-  const toggleBtn = d.querySelector('#netGroupTableBody .btn-toggle-object');
-  if (!toggleBtn) throw new Error('孔对象缺少展开明细按钮');
-  toggleBtn.click();
-  if (!d.querySelector('#netGroupTableBody > tr.dfm-object-detail')) throw new Error('孔对象逐项明细未展开');
+  const pairRow = d.querySelector('#netGroupTableBody > tr.dfm-object-row');
+  if (!pairRow || !pairRow.textContent.includes('定位孔对')) throw new Error('孔对行或定位操作缺失');
+  if (d.querySelector('#netGroupTableBody .btn-toggle-object') || d.querySelector('#netGroupTableBody > tr.dfm-object-detail')) {
+    throw new Error('孔对视图不应保留单孔对象展开层');
+  }
   $('btnViewPairList').click();
   const traceToggle = d.querySelector('#resTableBody .btn-toggle-object');
   if (!traceToggle) throw new Error('走线对象缺少展开明细按钮');
@@ -233,12 +234,13 @@ test('同网络孔与不同网络孔中心距规则进入孔到孔结果、统�
   if ($('statSameNetCenterBadCount').textContent !== '1 / 1' || $('statDiffNetCenterBadCount').textContent !== '1 / 2') {
     throw new Error('中心距统计卡未渲染');
   }
-  w.showDfmResultView('via_object'); w.State.activeFilter = 'all';
-  const mixed = w.DfmObjectViews.viaObjects(r).find(item => new Set(item.links.map(link => link.pair.targetType)).size === 2);
-  if (!mixed) throw new Error('中心距记录未归入孔对象');
-  w.State.expandedNetKeys['via:' + mixed.key] = true; w.renderResults();
+  w.showDfmResultView('via_object'); w.State.activeFilter = 'all'; w.renderResults();
+  const pairRows = w.DfmObjectViews.viaPairRows(r);
+  if (pairRows.length !== r.viaCenterPairs.length || pairRows.some(item => item.checks.length !== 1)) {
+    throw new Error('每条中心距记录应各归入唯一物理孔对行');
+  }
   const text = $('netGroupTableBody').textContent;
-  if (!text.includes('同网络孔中心距') || !text.includes('不同网络孔中心距')) throw new Error('孔到孔明细缺少中心距规则类型');
+  if (!text.includes('同网络孔中心距') || !text.includes('不同网络孔中心距')) throw new Error('孔到孔行缺少中心距规则类型');
   if (!/同网络孔中心距核对 1 对/.test($('runHint').textContent) || !/不同网络孔中心距核对 2 对/.test($('runHint').textContent)) {
     throw new Error('运行提示缺少中心距核对汇总');
   }

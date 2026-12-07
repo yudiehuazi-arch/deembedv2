@@ -118,6 +118,25 @@
   font-weight: 400;
 }
 
+.dfm-pair-review {
+  display: block;
+  margin-top: 6px;
+  white-space: nowrap;
+}
+
+.dfm-pair-check-line {
+  display: flex;
+  min-height: 30px;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.dfm-pair-check-line:last-child {
+  border-bottom: 0;
+}
+
 #resTable td.num-cell {
   font-family: var(--mono);
   font-weight: 700;
