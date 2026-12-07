@@ -42,6 +42,12 @@
     return '<tr>' + cols.map(function (c) { return '<th>' + c + '</th>'; }).join('') + '</tr>';
   }
 
+  function invalidatePatternAnalysis() {
+    PatternState.last = null;
+    var panel = $('tab-analysis');
+    if (panel && panel.classList.contains('active')) renderPatternAnalysis();
+  }
+
   function renderPatternAnalysis() {
     if (root.renderDfmDefectPatternAnalysis) root.renderDfmDefectPatternAnalysis();
     var res = State.checkResult;
@@ -249,6 +255,7 @@
   }
 
   root.PatternState = PatternState;
+  root.invalidateDfmPatternAnalysis = invalidatePatternAnalysis;
   root.renderPatternAnalysis = renderPatternAnalysis;
   root.patFocusDimension = patFocusDimension;
   root.patFocusDimensionAt = patFocusDimensionAt;

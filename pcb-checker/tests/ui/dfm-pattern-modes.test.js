@@ -52,6 +52,19 @@ test('运行检查后两张模式表有行，6 列，表头带 6 个筛选按钮
   assert(counted === r.defectPairs.length, `各组不满足数之和应等于缺陷总数 ${r.defectPairs.length}，实际 ${counted}`);
 });
 
+test('规律分析在隐藏时仅失效缓存，进入页签后才重新归纳', () => {
+  const panel = $('tab-analysis');
+  const wasActive = panel.classList.contains('active');
+  panel.classList.remove('active');
+  w.PatternState.last = { stale: true };
+  w.invalidateDfmPatternAnalysis();
+  assert(w.PatternState.last === null, '隐藏页签应清除旧分析且不立即重算');
+  panel.classList.add('active');
+  w.invalidateDfmPatternAnalysis();
+  assert(w.PatternState.last && !w.PatternState.last.stale, '可见页签应立即重算');
+  if (!wasActive) panel.classList.remove('active');
+});
+
 test('点击孔到孔切换：显示孔到孔表、隐藏线到孔表；再点线到孔恢复', () => {
   $('btnPatObjTrace').click();
   assert(w.PatternState.defectMode === 'pad' && $('patLineModeSection').hidden && !$('patPadModeSection').hidden, '切到孔到孔');

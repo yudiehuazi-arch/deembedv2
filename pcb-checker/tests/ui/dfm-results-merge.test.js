@@ -99,6 +99,22 @@ test('同一物理孔对的孔盘与孔中心规则合并在同一行', () => {
   w.State.checkResult = previous; w.State.pageSize = 'all'; w.State.currentPage = 1; w.DfmObjectViews.renderVia();
 });
 
+test('不满足筛选只聚合相关孔对并缓存结果，同时保留同对的满足规则', () => {
+  const viaA = { id: 1, origin: [0, 0], net: 'GND', padstack: 'A', isGnd: true };
+  const viaB = { id: 2, origin: [8, 0], net: 'SIG', padstack: 'B', isGnd: false };
+  const viaC = { id: 3, origin: [30, 0], net: 'SIG2', padstack: 'C', isGnd: false };
+  const bad = { type: 'via_pad_to_via_pad', viaA, viaB, evalDist: 2, threshold: 5, status: '不满足' };
+  const samePairPass = { type: 'via_center_diff_net', viaA, viaB, evalDist: 8, threshold: 7, status: '满足' };
+  const clean = { type: 'via_center_diff_net', viaA, viaB: viaC, evalDist: 30, threshold: 7, status: '满足' };
+  const result = { padPairs: [bad], viaCenterPairs: [samePairPass, clean] };
+  const defectRows = w.DfmObjectViews.viaPairRows(result, true);
+  assert(defectRows.length === 1 && defectRows[0].checks.length === 2,
+    '不满足范围应跳过纯满足孔对，但保留问题孔对上的全部适用规则');
+  assert(w.DfmObjectViews.viaPairRows(result, true) === defectRows, '同一结果的缺陷孔对聚合应复用缓存');
+  const allRows = w.DfmObjectViews.viaPairRows(result);
+  assert(allRows.length === 2 && w.DfmObjectViews.viaPairRows(result) === allRows, '全部孔对聚合应独立缓存且不丢记录');
+});
+
 test('孔到孔每行直接展示一组孔对、两端属性与规则检查值', () => {
   w.showDfmResultView('via_object');
   w.State.activeFilter = 'all'; w.State.pageSize = 'all'; $('selPageSize').value = 'all'; w.renderResults();

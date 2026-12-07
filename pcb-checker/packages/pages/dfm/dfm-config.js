@@ -63,7 +63,7 @@
     State.activeLocatedPair = null; State.activeLocatedViaPair = null;
     if ($('runHint')) $('runHint').textContent = message || '参数已变化，请手动点击“运行空间几何间距检查”。';
     if (root.renderResults) root.renderResults(); if (root.renderCanvas) root.renderCanvas();
-    try { if (root.renderPatternAnalysis) root.renderPatternAnalysis(); } catch (e) {}
+    try { if (root.invalidateDfmPatternAnalysis) root.invalidateDfmPatternAnalysis(); } catch (e) {}
   }
 
   function refreshLoadedGeometry(message, preservePadstackTable) {
@@ -384,6 +384,7 @@
       var cs = result.sameNetCenterStats, cd = result.diffNetCenterStats;
       var centerNote = (cs.enabled ? (' 同网络孔中心距核对 ' + cs.total + ' 对/不满足 ' + cs.fail + ' 对，阈值 ' + Units.text(cs.threshold, 3) + '。') : ' 同网络孔中心距未启用。') +
         (cd.enabled ? (' 不同网络孔中心距核对 ' + cd.total + ' 对/不满足 ' + cd.fail + ' 对，阈值 ' + Units.text(cd.threshold, 3) + '。') : ' 不同网络孔中心距未启用。');
+      if ((cs.enabled || cd.enabled) && result.viaTypeCounts && result.viaTypeCounts.surface) centerNote += ' 中心距检查已排除单层铜皮焊盘 ' + result.viaTypeCounts.surface.toLocaleString() + ' 个。';
       if ($('runHint')) {
         $('runHint').textContent = '检查完成 ' + duration + ' ms：共核对 ' + result.totalChecked.toLocaleString() + ' 处对偶' + skipNote +
           '，检出 ' + result.failCount + ' 处超标，' + result.passCount.toLocaleString() + ' 处合格。' + ppNote + centerNote + lrNote + unknownNote;
@@ -396,7 +397,7 @@
 
       if (root.renderResults) root.renderResults();
       if (root.renderCanvas) root.renderCanvas();
-      try { if (root.renderPatternAnalysis) root.renderPatternAnalysis(); } catch (e) {}
+      try { if (root.invalidateDfmPatternAnalysis) root.invalidateDfmPatternAnalysis(); } catch (e) {}
       if (root.EdaShell && typeof root.EdaShell.syncTelemetry === 'function') {
         root.EdaShell.syncTelemetry();
       }
@@ -574,8 +575,7 @@
     root.addEventListener('DOMContentLoaded', function () { Units.syncLabels(); });
   }
 
-  root.State = State;
-  root.NET_COLORS = NET_COLORS;
+  root.State = State; root.NET_COLORS = NET_COLORS;
   root.HistoryManager = HistoryManager;
   root.applyPresetScheme = applyPresetScheme;
   root.loadTextData = loadTextData;

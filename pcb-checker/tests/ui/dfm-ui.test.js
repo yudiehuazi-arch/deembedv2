@@ -222,7 +222,8 @@ test('GND 孔盘到信号孔盘间距、分层规则覆盖与规则 JSON 快照�
 
 test('同网络孔与不同网络孔中心距规则进入孔到孔结果、统计卡和运行提示', () => {
   const via = (id, x, net, from = 'L1', to = 'L3') => `Item ${id} < Via >\n  Origin-xy: [${x}, 0]\n  Net: ${net}\n  Padstack Name: P${id}\n  Padstack Defined from ${from} to ${to}\n  Circle Drill: 4\n`;
-  const txt = `Total 4 Items\n\n${via(1, 0, 'BUS')}\n~~~~~~~~~~~~\n${via(2, 8, 'BUS')}\n~~~~~~~~~~~~\n${via(3, 20, 'OTHER')}\n~~~~~~~~~~~~\n${via(4, 3, 'OTHER', 'L3', 'L5')}`;
+  const surface = (id, x) => `Item ${id} < Via >\n  Origin-xy: [${x}, 0]\n  Net: SURFACE\n  Padstack Name: S${id}\n  Padstack Defined only on Top\n`;
+  const txt = `Total 6 Items\n\n${via(1, 0, 'BUS')}\n~~~~~~~~~~~~\n${via(2, 8, 'BUS')}\n~~~~~~~~~~~~\n${via(3, 20, 'OTHER')}\n~~~~~~~~~~~~\n${via(4, 3, 'OTHER', 'L3', 'L5')}\n~~~~~~~~~~~~\n${surface(5, 40)}\n~~~~~~~~~~~~\n${surface(6, 45)}`;
   $('inpThresholdPadPair').value = '0';
   $('inpThresholdViaCenterSameNet').value = '10';
   $('inpThresholdViaCenterDiffNet').value = '15';
@@ -243,6 +244,9 @@ test('同网络孔与不同网络孔中心距规则进入孔到孔结果、统�
   if (!text.includes('同网络孔中心距') || !text.includes('不同网络孔中心距')) throw new Error('孔到孔行缺少中心距规则类型');
   if (!/同网络孔中心距核对 1 对/.test($('runHint').textContent) || !/不同网络孔中心距核对 2 对/.test($('runHint').textContent)) {
     throw new Error('运行提示缺少中心距核对汇总');
+  }
+  if (!/中心距检查已排除单层铜皮焊盘 2 个/.test($('runHint').textContent)) {
+    throw new Error('运行提示缺少单层铜皮排除数量');
   }
 });
 

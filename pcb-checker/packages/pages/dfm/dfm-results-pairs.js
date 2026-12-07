@@ -16,13 +16,20 @@
   var BIG_OBJECT_PAGE = '200';
   var DETAIL_LIMIT = 500;
   var COLS = 9;
+  var viaPairRowsCache = new WeakMap();
 
   function lineKey(p) { return p.via.id + '_' + p.trace.id; }
   function pairVias(p) { return root.DfmCheck.viaPairVias(p); }
+  function compareViaIds(a, b) {
+    var aId = a.id, bId = b.id;
+    var aNum = Number(aId), bNum = Number(bId);
+    if (isFinite(aNum) && isFinite(bNum) && aNum !== bNum) return aNum - bNum;
+    aId = String(aId); bId = String(bId);
+    return aId < bId ? -1 : (aId > bId ? 1 : 0);
+  }
   function orderedVias(p) {
-    return pairVias(p).slice().sort(function (a, b) {
-      return String(a.id).localeCompare(String(b.id), undefined, { numeric: true });
-    });
+    var vias = pairVias(p);
+    return compareViaIds(vias[0], vias[1]) <= 0 ? vias : [vias[1], vias[0]];
   }
   function physicalPairKey(p) { var v = orderedVias(p); return String(v[0].id) + '|' + String(v[1].id); }
   function padKey(p) { return (p.type || 'padpair') + '_' + physicalPairKey(p); }
@@ -44,16 +51,30 @@
     return out;
   }
 
-  function viaPairRows(result) {
+  function viaPairRows(result, defectsOnly) {
+    var cache = viaPairRowsCache.get(result);
+    var cacheKey = defectsOnly ? 'defects' : 'all';
+    if (cache && cache[cacheKey]) return cache[cacheKey];
     var map = new Map();
-    var checks = (Array.isArray(result.padPairs) || Array.isArray(result.viaCenterPairs))
-      ? (result.padPairs || []).concat(result.viaCenterPairs || [])
-      : (result.viaPairs || result.viaPairDefects || result.padPairDefects || []);
+    var hasSeparateChecks = Array.isArray(result.padPairs) || Array.isArray(result.viaCenterPairs);
+    var separateLength = (result.padPairs || []).length + (result.viaCenterPairs || []).length;
+    var checks = Array.isArray(result.viaPairs) && (!hasSeparateChecks || result.viaPairs.length === separateLength)
+      ? result.viaPairs
+      : (hasSeparateChecks
+        ? (result.padPairs || []).concat(result.viaCenterPairs || [])
+        : (result.viaPairDefects || result.padPairDefects || []));
+    var defectKeys = null;
+    if (defectsOnly) {
+      defectKeys = new Set();
+      checks.forEach(function (p) { if (isBad(p)) defectKeys.add(physicalPairKey(p)); });
+    }
     checks.forEach(function (p) {
       var ends = pairVias(p);
       if (!ends[0] || !ends[1]) return;
       var ordered = orderedVias(p);
-      var key = physicalPairKey(p), item = map.get(key);
+      var key = String(ordered[0].id) + '|' + String(ordered[1].id);
+      if (defectKeys && !defectKeys.has(key)) return;
+      var item = map.get(key);
       if (!item) {
         item = { key: key, viaA: ordered[0], viaB: ordered[1], checks: [], defects: [], minDist: Infinity, maxDeficit: 0 };
         map.set(key, item);
@@ -63,13 +84,18 @@
       item.minDist = Math.min(item.minDist, Number(p.evalDist));
       item.maxDeficit = Math.max(item.maxDeficit, deficitOf(p));
     });
-    return Array.from(map.values()).map(function (item) {
-      item.checks.sort(function (a, b) {
-        return (isBad(b) - isBad(a)) || String(a.targetType || '').localeCompare(String(b.targetType || '')) || a.evalDist - b.evalDist;
-      });
+    var rows = Array.from(map.values()).map(function (item) {
+      if (item.checks.length > 1) {
+        item.checks.sort(function (a, b) {
+          return (isBad(b) - isBad(a)) || String(a.targetType || '').localeCompare(String(b.targetType || '')) || a.evalDist - b.evalDist;
+        });
+      }
       item.status = item.defects.length ? '不满足' : '满足';
       return item;
     }).sort(objectSort);
+    if (!cache) { cache = {}; viaPairRowsCache.set(result, cache); }
+    cache[cacheKey] = rows;
+    return rows;
   }
 
   function traceObjects(result) {
@@ -101,6 +127,10 @@
   function objectSort(a, b) {
     if (b.defects.length !== a.defects.length) return b.defects.length - a.defects.length;
     if (a.minDist !== b.minDist) return a.minDist - b.minDist;
+    if (a.viaA && b.viaA) {
+      var first = compareViaIds(a.viaA, b.viaA);
+      return first || compareViaIds(a.viaB, b.viaB);
+    }
     return String(a.key).localeCompare(String(b.key), undefined, { numeric: true });
   }
 
@@ -342,7 +372,8 @@
     var result = State.checkResult;
     var body = $(mode === 'via' ? 'netGroupTableBody' : 'resTableBody');
     if (!body) return;
-    var all = result ? (mode === 'via' ? viaPairRows(result) : traceObjects(result)) : [];
+    var defectFilter = State.activeFilter === 'bad' || State.activeFilter === 'bad_unreviewed' || State.activeFilter === 'gnd' || State.activeFilter === 'signal';
+    var all = result ? (mode === 'via' ? viaPairRows(result, defectFilter) : traceObjects(result)) : [];
     var items = filterObjects(all, mode);
     var win = pageWindow(items.length), page = items.slice(win.start, win.start + win.size);
     updatePager(mode, win, page.length, items.length);
