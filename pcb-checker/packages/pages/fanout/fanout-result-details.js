@@ -83,8 +83,10 @@
       if (!expected.length) return null;
       var pairs = mapSignalVias(actual, expected);
       var mismatches = pairs.map(signalPairMismatch);
+      var expectedRoles = expected.map(signalRole);
+      var enforceRole = expectedRoles.indexOf('P') >= 0 && expectedRoles.indexOf('N') >= 0;
       var padMismatchCount = mismatches.filter(function (item) { return item.padMismatch; }).length;
-      var roleMismatchCount = mismatches.filter(function (item) { return item.roleMismatch; }).length;
+      var roleMismatchCount = enforceRole ? mismatches.filter(function (item) { return item.roleMismatch; }).length : 0;
       var actualDists = distanceSpectrum(actual), expectedDists = distanceSpectrum(expected), compareCount = Math.min(actualDists.length, expectedDists.length);
       var geometryDelta = 0;
       for (var i = 0; i < compareCount; i++) geometryDelta += Math.abs(actualDists[i] - expectedDists[i]);
@@ -93,7 +95,7 @@
       var geometryRank = Math.round(geometryDelta * 1000) / 1000;
       return {
         scheme: scheme, actual: actual, expected: expected, pairs: pairs, countDelta: countDelta,
-        padMismatchCount: padMismatchCount, roleMismatchCount: roleMismatchCount,
+        enforceRole: enforceRole, padMismatchCount: padMismatchCount, roleMismatchCount: roleMismatchCount,
         geometryDelta: geometryDelta, geometryRank: geometryRank, libraryIndex: libraryIndex,
         score: countDelta * 1000000 + padMismatchCount * 10000 + roleMismatchCount * 1000 + geometryRank
       };
@@ -183,7 +185,7 @@
         pushUnique(issues, seen, 'padstack', '信号孔 Padstack 不对', '孔 #' + pair.actual.id + '（' + (pair.actual.net || '信号网络') + '）当前为「' +
           (actualPad || '-') + '」，方案【' + scheme.name + '】要求「' + (expectedPad || '-') + '」' + (pair.expected.role ? '（' + pair.expected.role + '）' : '') + '。');
       }
-      if (mismatch.roleMismatch) {
+      if (closest.enforceRole && mismatch.roleMismatch) {
         pushUnique(issues, seen, 'net', '信号孔 P/N 角色不符', '孔 #' + pair.actual.id + ' 当前网络为「' + (pair.actual.net || '-') +
           '」（' + mismatch.actualRole + '），方案【' + scheme.name + '】对应位置要求「' + (pair.expected.net || pair.expected.role || '-') +
           '」（' + mismatch.expectedRole + '）。');

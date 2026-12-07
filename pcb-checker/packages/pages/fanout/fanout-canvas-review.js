@@ -13,9 +13,11 @@
     if (!details || !details.closestSignalScheme || !details.signalPairMismatch || !library) return [];
     var closest = details.closestSignalScheme(cluster, library);
     if (!closest) return [];
-    return closest.pairs.map(details.signalPairMismatch).filter(function (item) {
-      return item.padMismatch || item.roleMismatch;
-    });
+    return closest.pairs.map(function (pair) {
+      var item = details.signalPairMismatch(pair);
+      item.roleMismatch = Boolean(closest.enforceRole && item.roleMismatch);
+      return item;
+    }).filter(function (item) { return item.padMismatch || item.roleMismatch; });
   }
 
   function getFanoutClusterIssueMarkers(cluster) {

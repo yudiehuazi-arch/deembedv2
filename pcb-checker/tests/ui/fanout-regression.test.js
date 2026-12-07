@@ -442,13 +442,20 @@ test('结果定位标记具体问题点，返回后恢复原条目并特别框�
     'Padstack 异常孔和缺失补孔建议坐标应生成独立问题点标记');
   assert.deepStrictEqual(Array.from(exactMarkers, marker => [marker.x, marker.y]), [[10, 20], [30, 40]]);
   const oldLibrarySnapshot = window.State.inspectionLibrarySnapshot;
-  window.State.inspectionLibrarySnapshot = { schemes: [{ name: '单信号P方案', vias: [
-    { id: 1, x: 0, y: 0, padstack: 'SMA-SLP-SIG-L1-L4', net: '25_P', role: '信号孔' }
+  window.State.inspectionLibrarySnapshot = { schemes: [{ name: '差分P/N方案', vias: [
+    { id: 1, x: 0, y: 0, padstack: 'SIG_A', net: '25_P', role: '差分P孔' },
+    { id: 2, x: 20, y: 0, padstack: 'SIG_B', net: '25_N', role: '差分N孔' }
   ] }] };
   const roleMarkers = window.getFanoutClusterIssueMarkers({
-    vias: [{ id: 42510, x: 10, y: 20, padstack: 'SMA-SLP-SIG-L1-L4', net: '25_N' }],
-    signalVias: [{ id: 42510, x: 10, y: 20, padstack: 'SMA-SLP-SIG-L1-L4', net: '25_N' }],
-    centroid: { x: 10, y: 20 }, matchResult: { pass: false, status: 'NO_MATCH_TOPOLOGY' }
+    vias: [
+      { id: 42510, x: 10, y: 20, padstack: 'SIG_A', net: '25_N' },
+      { id: 42511, x: 30, y: 20, padstack: 'SIG_B', net: '25_N' }
+    ],
+    signalVias: [
+      { id: 42510, x: 10, y: 20, padstack: 'SIG_A', net: '25_N' },
+      { id: 42511, x: 30, y: 20, padstack: 'SIG_B', net: '25_N' }
+    ],
+    centroid: { x: 20, y: 20 }, matchResult: { pass: false, status: 'NO_MATCH_TOPOLOGY' }
   });
   window.State.inspectionLibrarySnapshot = oldLibrarySnapshot;
   assert.strictEqual(roleMarkers.length, 1);

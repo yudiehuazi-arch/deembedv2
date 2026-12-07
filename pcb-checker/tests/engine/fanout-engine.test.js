@@ -107,6 +107,30 @@ Net: UNIT_N`;
   console.log('  PASS  批量 EDA TXT 按 Item 重启识别孔群，并依据数据单位换算 HDI/SLP 差分孔距后自动命名');
 }
 
+// 单信号方案中的源网络 P/N 只是样本属性，不应限制该方案只能匹配同极性网络。
+{
+  const input = `Item 1 < Via >
+Origin-xy: [100, 100]
+Net: LIVE_N
+Padstack Name: SIG_PAD
+Connections:
+  Trace: 1 (Top)
+~~~~~~~~~~~~~~~~
+Item 2 < Via >
+Origin-xy: [110, 100]
+Net: GND
+Padstack Name: GND_PAD
+~~~~~~~~~~~~~~~~`;
+  const library = new FanoutChecker.FanoutLibrary();
+  library.addScheme(new FanoutChecker.FanoutScheme({ name: '单信号P来源方案', vias: [
+    { x: 0, y: 0, net: 'TEMPLATE_P', padstack: 'SIG_PAD' },
+    { x: 10, y: 0, net: 'GND', padstack: 'GND_PAD' }
+  ] }));
+  const result = FanoutChecker.runFanoutInspection(input, library, { distanceTolerance: 0.1 });
+  assert.strictEqual(result.clusters[0].matchResult.status, 'MATCH_PASS', '单信号方案应同时适用于 P/N 任一差分支路');
+  console.log('  PASS  单信号方案不把来源网络的 P/N 后缀当成匹配约束');
+}
+
 // 1. 数据解析测试
 {
   const sampleTxt = `Total 3 Items
