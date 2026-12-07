@@ -160,6 +160,18 @@
   min-width: 240px;
 }
 
+.dfm-pattern-review-cell {
+  width: 86px;
+  min-width: 86px;
+  white-space: nowrap;
+}
+
+.dfm-pattern-review-cell label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
 .dfm-pattern-board-open {
   display: block;
   width: 100%;

@@ -833,9 +833,9 @@ test('缺陷模式归并：线到孔与孔到孔分别把尺寸 / 规则 / 实�
   const a = DfmCheck.buildDfmDefectPatternAnalysis(result);
   if (a.lineDefectCount !== 3 || a.lineGroupCount !== 2) throw new Error('线到孔应 3 处合成 2 组，实际 ' + a.lineDefectCount + '/' + a.lineGroupCount);
   if (a.padDefectCount !== 2 || a.padGroupCount !== 1) throw new Error('孔到孔应 2 对合成 1 组');
-  if (a.lineRows[0].count !== 2 || a.lineRows[0].vias.size !== 2 || a.lineRows[0].traces.size !== 2) throw new Error('首组应含 2 个过孔 2 条走线');
+  if (a.lineRows[0].count !== 2 || a.lineRows[0].vias.size !== 2 || a.lineRows[0].traces.size !== 2 || a.lineRows[0].defects.length !== 2) throw new Error('首组应含 2 个过孔 2 条走线及对应缺陷');
   if (Math.abs(a.lineRows[1].maxDeficit - 1.8) > 1e-9) throw new Error('第二组最大亏欠应为 1.8，实际 ' + a.lineRows[1].maxDeficit);
-  if (a.padRows[0].pairs.size !== 2 || a.padRows[0].vias.size !== 4 || !a.padRows[0].layers.has('L2-L5')) throw new Error('孔到孔板上位置对象或规则层不对');
+  if (a.padRows[0].pairs.size !== 2 || a.padRows[0].vias.size !== 4 || a.padRows[0].defects.length !== 2 || !a.padRows[0].layers.has('L2-L5')) throw new Error('孔到孔板上位置、复核对象或规则层不对');
 });
 
 test('缺陷模式归并：按出现次数降序，次数相同按最大亏欠降序；尺寸不同不合并', () => {

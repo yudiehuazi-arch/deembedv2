@@ -244,13 +244,13 @@ function groupLineDefects(defects) {
       g = { viaKind: v.isGnd ? 'GND' : '信号', padstack: v.padstack || '未知 Padstack', padDiameter: v.padDiameter,
         firstDrill: v.firstDrill, layer: t.subset || '未知层', width: t.width, mode: p.mode || '焊盘 Airgap',
         threshold: Number(p.threshold) || 0, measured: Number(p.evalDist) || 0, count: 0, maxDeficit: 0,
-        vias: new Set(), traces: new Set(), nets: new Set() };
+        vias: new Set(), traces: new Set(), nets: new Set(), defects: [] };
       groups.set(sig, g);
     }
     g.count++;
     g.maxDeficit = Math.max(g.maxDeficit, Number(p.threshold) - Number(p.evalDist));
     g.vias.add(String(v.id)); g.traces.add(String(t.id));
-    g.nets.add((v.net || '') + '/' + (t.net || ''));
+    g.nets.add((v.net || '') + '/' + (t.net || '')); g.defects.push(p);
   });
   return groups;
 }
@@ -273,14 +273,14 @@ function groupPadDefects(defects) {
     if (!g) {
       g = { relation: relation, gndStack: a.padstack || '未知 Padstack', gndDia: aDia,
         sigStack: b.padstack || '未知 Padstack', sigDia: bDia, threshold: Number(p.threshold) || 0, measured: measured,
-        count: 0, maxDeficit: 0, pairs: new Set(), vias: new Set(), layers: new Set() };
+        count: 0, maxDeficit: 0, pairs: new Set(), vias: new Set(), layers: new Set(), defects: [] };
       groups.set(signature, g);
     }
     g.count++;
     g.maxDeficit = Math.max(g.maxDeficit, Number(p.threshold) - measured);
     g.pairs.add(a.id + ' × ' + b.id);
     g.vias.add(String(a.id)); g.vias.add(String(b.id));
-    g.layers.add(p.ruleLayers || '全部层');
+    g.layers.add(p.ruleLayers || '全部层'); g.defects.push(p);
   });
   return groups;
 }

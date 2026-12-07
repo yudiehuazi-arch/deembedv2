@@ -41,11 +41,15 @@ test('运行检查后两张模式表有行，孔到孔末列为可放大的板�
   run();
   const lineRows = [...$('patViaTraceModes').querySelectorAll('tr')];
   const padRows = [...$('patViaViaModes').querySelectorAll('tr')];
-  assert(lineRows.length > 0 && lineRows.every(r => r.cells.length === 6), '线到孔表应为 6 列多行');
-  assert(padRows.length > 0 && padRows.length <= 8 && padRows.every(r => r.cells.length === 6), '孔到孔表应为 6 列且不多于 8 组');
+  assert(lineRows.length > 0 && lineRows.every(r => r.cells.length === 7), '线到孔表应为 7 列多行');
+  assert(padRows.length > 0 && padRows.length <= 8 && padRows.every(r => r.cells.length === 7), '孔到孔表应为 7 列且不多于 8 组');
   assert($('tblPatViaTraceModes').querySelectorAll('.pat-filter-btn').length === 6, '线到孔表应有 6 个筛选按钮');
   assert($('tblPatViaViaModes').querySelectorAll('.pat-filter-btn').length === 5, '板上位置列不应提供文字筛选');
-  assert($('tblPatViaViaModes').tHead.rows[0].cells[5].textContent.trim() === '板上位置', '孔到孔末列应由代表过孔对改为板上位置');
+  assert($('tblPatViaViaModes').tHead.rows[0].cells[5].textContent.trim() === '板上位置', '孔到孔原代表过孔对列应改为板上位置');
+  assert($('tblPatViaTraceModes').tHead.rows[0].cells[6].textContent.trim() === '复核' &&
+    $('tblPatViaViaModes').tHead.rows[0].cells[6].textContent.trim() === '复核', '两张归纳表末列都应为复核');
+  assert(lineRows.every(r => r.querySelector('.dfm-pattern-review')) && padRows.every(r => r.querySelector('.dfm-pattern-review')),
+    '每一行缺陷归纳都应有复核框');
   const boardButton = padRows[0].querySelector('.dfm-pattern-board-open');
   const boardCanvas = boardButton && boardButton.querySelector('.dfm-pattern-board');
   assert(boardButton && boardCanvas && Number(boardCanvas.dataset.markerCount) > 0, '每种孔到孔模式应显示问题孔板上位置缩略图');
@@ -59,6 +63,19 @@ test('运行检查后两张模式表有行，孔到孔末列为可放大的板�
   assert($('patDefectModesHint').textContent.includes(`孔到孔 ${r.padPairDefects.length.toLocaleString()} 对`), '提示应含孔到孔缺陷数');
   const counted = lineRows.reduce((n, r) => n + Number(r.cells[4].textContent.replace(/,/g, '')), 0);
   assert(counted === r.defectPairs.length, `各组不满足数之和应等于缺陷总数 ${r.defectPairs.length}，实际 ${counted}`);
+});
+
+test('归纳表复核框批量复核该行全部缺陷，并与结果明细共用复核状态', () => {
+  const analysis = w.buildDfmDefectPatternAnalysis(w.State.checkResult);
+  [['line', analysis.lineRows[0], 'trace', $('patViaTraceModes').rows[0]],
+    ['pad', analysis.padRows[0], 'via', $('patViaViaModes').rows[0]]].forEach(([, group, mode, row]) => {
+    const checkbox = row.querySelector('.dfm-pattern-review');
+    checkbox.click();
+    assert(checkbox.checked && row.classList.contains('reviewed') && /已复核/.test(row.textContent), '勾选后应显示已复核');
+    assert(group.defects.every(p => w.State.reviewedKeys[w.DfmObjectViews.reviewKey(mode, p)]), '该归纳行的全部缺陷应同步到结果明细复核状态');
+    checkbox.click();
+    assert(!checkbox.checked && !row.classList.contains('reviewed') && /待复核/.test(row.textContent), '取消后应恢复待复核');
+  });
 });
 
 test('规律分析在隐藏时仅失效缓存，进入页签后才重新归纳', () => {
