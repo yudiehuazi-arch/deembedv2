@@ -27,8 +27,9 @@
       return (cluster.vias || []).find(function (via) { return String(via.id) === String(id); });
     }
     function add(kind, x, y, label, viaId) {
-      if (!isFinite(x) || !isFinite(y)) return;
-      var key = kind === 'missing' ? kind + ':' + x.toFixed(4) + ':' + y.toFixed(4) : kind + ':' + String(viaId || '') + ':' + x.toFixed(4) + ':' + y.toFixed(4);
+      if (x == null || y == null || !isFinite(x) || !isFinite(y)) return;
+      x = Number(x); y = Number(y);
+      var key = kind === 'missing' ? kind + ':' + x.toFixed(4) + ':' + y.toFixed(4) : kind + ':' + String(viaId != null ? viaId : '') + ':' + x.toFixed(4) + ':' + y.toFixed(4);
       if (seen.has(key)) return;
       seen.add(key);
       markers.push({ kind: kind, x: Number(x), y: Number(y), label: label, viaId: viaId });
@@ -46,6 +47,15 @@
     (result.missingVias || []).forEach(function (issue) {
       add('missing', issue.expectedX, issue.expectedY, '缺失孔建议位置');
     });
+    function addExtra(issue) {
+      var id = issue.viaId != null ? issue.viaId : issue.id;
+      var via = viaById(id);
+      var x = via && via.x != null ? via.x : issue.x;
+      var y = via && via.y != null ? via.y : issue.y;
+      add('extra', x, y, '多出孔' + (id != null ? ' #' + id : ''), id);
+    }
+    (result.extraVias || []).forEach(addExtra);
+    (result.redundantViaIds || []).forEach(function (id) { addExtra({ id: id }); });
     if (!markers.length) {
       getFanoutSignalMismatchRecords(cluster).forEach(function (issue) {
         var actual = issue.actual || {};
@@ -70,11 +80,12 @@
     markers.forEach(function (marker, index) {
       var point = worldToScreen(marker.x, marker.y);
       var missing = marker.kind === 'missing';
-      var color = missing ? '#f59e0b' : '#ef4444';
+      var extra = marker.kind === 'extra';
+      var color = missing ? '#f59e0b' : (extra ? '#fb7185' : '#ef4444');
       var radius = Math.max(13, padRadius + 8);
       ctx.save();
       ctx.strokeStyle = color;
-      ctx.fillStyle = missing ? 'rgba(245,158,11,.18)' : 'rgba(239,68,68,.2)';
+      ctx.fillStyle = missing ? 'rgba(245,158,11,.18)' : (extra ? 'rgba(251,113,133,.28)' : 'rgba(239,68,68,.2)');
       ctx.lineWidth = 3;
       ctx.setLineDash(missing ? [6, 4] : []);
       ctx.beginPath(); ctx.arc(point.x, point.y, radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke();

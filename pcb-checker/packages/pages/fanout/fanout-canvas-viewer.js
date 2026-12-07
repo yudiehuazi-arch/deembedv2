@@ -296,8 +296,21 @@
       var canvas = document.getElementById('mainCanvas');
       var w = (canvas && canvas.width) || 900, h = (canvas && canvas.height) || 600;
       State.canvas.zoom = 8.0;
-      State.canvas.panX = w / 2 - cluster.centroid.x * State.canvas.zoom;
-      State.canvas.panY = h / 2 + cluster.centroid.y * State.canvas.zoom;
+      var centerX = cluster.centroid.x, centerY = cluster.centroid.y, viewportWidth = w;
+      var extras = root.getFanoutClusterIssueMarkers ? root.getFanoutClusterIssueMarkers(cluster).filter(function (marker) { return marker.kind === 'extra'; }) : [];
+      if (extras.length) {
+        var xs = extras.map(function (marker) { return marker.x; }).concat(centerX);
+        var ys = extras.map(function (marker) { return marker.y; }).concat(centerY);
+        var minX = Math.min.apply(null, xs), maxX = Math.max.apply(null, xs);
+        var minY = Math.min.apply(null, ys), maxY = Math.max.apply(null, ys);
+        centerX = (minX + maxX) / 2; centerY = (minY + maxY) / 2;
+        viewportWidth = Math.max(w * 0.5, w - 380);
+        State.canvas.zoom = Math.min(8, Math.max(0.05, Math.min(
+          Math.max(40, viewportWidth - 180) / Math.max(maxX - minX, 1),
+          Math.max(40, h - 140) / Math.max(maxY - minY, 1))));
+      }
+      State.canvas.panX = viewportWidth / 2 - centerX * State.canvas.zoom;
+      State.canvas.panY = h / 2 + centerY * State.canvas.zoom;
       openClusterDeepDive(cluster);
       requestCanvasRender();
     };
