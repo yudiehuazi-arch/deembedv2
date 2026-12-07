@@ -145,6 +145,18 @@
 #resTable td.num-cell.bad { color: var(--bad); }
 #resTable td.num-cell.ok { color: var(--ok); }
 
+@keyframes dfmReturnPulse {
+  0% { box-shadow: inset 0 0 0 0 rgba(37, 99, 235, 0.75); }
+  35% { box-shadow: inset 0 0 0 3px rgba(37, 99, 235, 0.75); background: #dbeafe; }
+  100% { box-shadow: inset 0 0 0 0 rgba(37, 99, 235, 0); }
+}
+
+.dfm-return-pulse {
+  animation: dfmReturnPulse 1.2s ease-out;
+  outline: 2px solid var(--pri);
+  outline-offset: -2px;
+}
+
 /* ---------- 规律分析：缺陷类型重复模式 ---------- */
 .pat-legacy[hidden] {
   display: none;

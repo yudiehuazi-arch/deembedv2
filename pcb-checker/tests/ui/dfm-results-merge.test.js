@@ -296,17 +296,30 @@ test('视口复核卡的返回按钮走位置恢复入口', () => {
   assert(/returnToDfmResults\(\)/.test(btn.getAttribute('onclick')), '应调用 returnToDfmResults');
 });
 
-test('rememberDfmResultPosition：记录行 id、位置与滚动；无行时不改状态', () => {
+test('返回结果时恢复完整对象卡片与中栏滚动位置，并触发标记动画', () => {
   w.State.resultReturnPosition = null;
   w.rememberDfmResultPosition(d.body);
   assert(w.State.resultReturnPosition === null, '不在表格行内时不应记录');
-  const row = d.createElement('tr'); const cell = d.createElement('td'); const button = d.createElement('button');
-  cell.appendChild(button); row.appendChild(cell); $('resTableBody').appendChild(row);
+  const body = $('resTableBody');
+  const row = d.createElement('tr'); row.className = 'dfm-object-row';
+  const cell = d.createElement('td'); row.appendChild(cell);
+  const detail = d.createElement('tr'); detail.className = 'dfm-object-detail';
+  const detailCell = d.createElement('td'); const nestedTable = d.createElement('table'); const nestedRow = d.createElement('tr'); const nestedCell = d.createElement('td'); const button = d.createElement('button');
+  nestedCell.appendChild(button); nestedRow.appendChild(nestedCell); nestedTable.appendChild(nestedRow); detailCell.appendChild(nestedTable); detail.appendChild(detailCell);
+  body.appendChild(row); body.appendChild(detail);
+  row.getBoundingClientRect = () => ({ top: 86 });
+  const main = d.querySelector('.eda-center-col > main'); const oldScroll = main.scrollTop; main.scrollTop = 327;
   w.rememberDfmResultPosition(button);
   const pos = w.State.resultReturnPosition;
-  assert(pos && pos.rowId === row.id && /^dfmReturnRow_/.test(row.id), '应为无 id 行补 id 并记录');
-  assert(typeof pos.rowTop === 'number' && typeof pos.scrollX === 'number' && typeof pos.scrollY === 'number', '位置字段不全');
-  row.remove();
+  assert(pos && pos.rowId === row.id && /^dfmReturnRow_/.test(row.id), '嵌套明细定位应记录所属完整对象卡片');
+  assert(pos.rowTop === 86 && pos.mainScrollTop === 327 && typeof pos.scrollX === 'number' && typeof pos.scrollY === 'number', '位置字段不全');
+  main.scrollTop = 0;
+  const oldRaf = w.requestAnimationFrame; w.requestAnimationFrame = fn => { fn(); return 1; };
+  w.returnToDfmResults();
+  w.requestAnimationFrame = oldRaf;
+  assert(main.scrollTop === 327, '返回后未恢复中栏滚动位置');
+  assert(row.classList.contains('dfm-return-pulse') && detail.classList.contains('dfm-return-pulse'), '完整对象卡片及展开明细未触发标记动画');
+  row.remove(); detail.remove(); main.scrollTop = oldScroll;
 });
 
 test('画布过孔绘制：全板总览用方点，放大后画完整孔，孔对高亮带标注', () => {
