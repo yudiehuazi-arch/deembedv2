@@ -402,12 +402,12 @@
   }
 
   function physicalLayerAlias(layer) {
-    const key = String(layer || '').trim().toUpperCase();
-    if (!key) return '';
+    const key = String(layer || '').trim().replace(/\s+/g, ' ').toUpperCase();
     if (key === 'TOP') return 'L1';
-    const logical = key.match(/^L0*(\d+)$/);
-    const allegro = key.match(/^0*(\d{1,2})(?=[A-Z])/);
-    return logical || allegro ? `L${parseInt((logical || allegro)[1], 10)}` : key;
+    if (key === 'BOT') return 'BOTTOM';
+    // 只解析完整、可识别的铜层格式，不从阻焊层或其他自由名称中猜数字。
+    const match = key.match(/^L(?:AYER)?\s*0*(\d+)$/) || key.match(/^0*(\d{1,2})[A-Z]+\d+[A-Z]*$/) || key.match(/^0*(\d+)$/);
+    return match && Number(match[1]) > 0 ? `L${parseInt(match[1], 10)}` : key;
   }
 
   function gridKey(gx, gy) { return gx + ',' + gy; }

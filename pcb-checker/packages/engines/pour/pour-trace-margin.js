@@ -440,15 +440,13 @@
     var results = [], byLayer = new Map(), indexes = new Map();
     var viaIndex = (vias || []).length ? geom.buildPointGrid(vias, 20, function (via) { return via; }) : null;
     (shapes || []).forEach(function (shape) {
-      var layer = String(shape.layer || '').toUpperCase();
+      var layer = geom.physicalLayerAlias(shape.layer);
       if (!byLayer.has(layer)) byLayer.set(layer, []);
       byLayer.get(layer).push(shape);
     });
     byLayer.forEach(function (layerShapes, layer) {
       var index = geom.buildBBoxGrid(layerShapes, 100);
       indexes.set(layer, index);
-      var alias = geom.physicalLayerAlias(layer);
-      if (!indexes.has(alias)) indexes.set(alias, index);
     });
 
     rules.forEach(function (rule, ruleIndex) {
@@ -465,7 +463,7 @@
           (traceLayerAlias && geom.physicalLayerAlias(actualLayer) === traceLayerAlias);
       }).forEach(function (trace) {
         refs.forEach(function (ref) {
-          var index = indexes.get(ref.name) || indexes.get(geom.physicalLayerAlias(ref.name));
+          var index = indexes.get(geom.physicalLayerAlias(ref.name));
           var coverage = index ? traceMarginCoverage(trace, index, margin, viaIndex, ref.name) : {
             pass: false, missing: null, footprintCovered: false,
             leftSideCopper: false, rightSideCopper: false,

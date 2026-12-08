@@ -195,7 +195,7 @@
   function isShapeLayerVisible(shape) {
     var layers = root.State.canvas.visibleShapeLayers || [];
     if (root.State.canvas.shapeLayerMode === 'all' || !layers.length) return true;
-    return layers.some(function (layer) { return layerKey(layer) === layerKey(shape.layer); });
+    return layers.some(function (layer) { return root.PourChecker.physicalLayerAlias(layer) === root.PourChecker.physicalLayerAlias(shape.layer); });
   }
   function toggleCanvasLayer(layerKey) {
     var c = root.State.canvas;

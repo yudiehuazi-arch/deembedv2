@@ -4,12 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>PCB 铜皮检查工具</title>
-<link rel="stylesheet" href="assets/styles/tokens.css?v=99">
-<link rel="stylesheet" href="assets/styles/eda-shell.css?v=99">
-<link rel="stylesheet" href="assets/styles/eda-dock.css?v=99">
-<link rel="stylesheet" href="assets/styles/components.css?v=99">
-<link rel="stylesheet" href="assets/styles/pages/pour.css?v=99">
-<link rel="stylesheet" href="assets/styles/check-guide.css?v=99">
+<link rel="stylesheet" href="assets/styles/tokens.css?v=100">
+<link rel="stylesheet" href="assets/styles/eda-shell.css?v=100">
+<link rel="stylesheet" href="assets/styles/eda-dock.css?v=100">
+<link rel="stylesheet" href="assets/styles/components.css?v=100">
+<link rel="stylesheet" href="assets/styles/pages/pour.css?v=100">
+<link rel="stylesheet" href="assets/styles/check-guide.css?v=100">
 </head>
 <body class="eda-workbench">
 
@@ -155,7 +155,7 @@
                 <th data-tip="目标过孔 Padstack 匹配关键字">过孔类型</th>
                 <th data-tip="可选；搜索范围内任一同 Net，或通过同一 Set=Shape 铜皮实际接触且层跨兼容、Padstack 名带 HDI 的孔可作为候选；接触铜皮 Net 与 HDI Net 不一致仍判为异常。候选只要与对应差分网络 HDI 的中心距命中该值即可，采用内置等值容差">差分孔中心距</th>
                 <th data-tip="可选；目标过孔到同 Net，或通过同一 Set=Shape 铜皮实际接触且层跨兼容、Padstack 名含 HDI 的候选孔的最大关联距离；接触铜皮 Net 与 HDI Net 不一致仍判为异常，留空不限制距离">HDI 搜索距离 <span data-pour-unit="1">mil</span></th>
-                <th data-tip="匹配 TXT Shape 的 Subset；Board Geometry 可填写 Soldermask Top、Silkscreen Top 或 Outline；多个值使用逗号、分号或斜杠分隔">目标层别</th>
+                <th data-tip="按物理层号匹配 TXT Shape 的 Subset，例如 02IS01、02G01P 与 L2 均为第 2 层；Soldermask Top/Bot 等特殊层仅按原名匹配；多个值使用逗号、分号或斜杠分隔">目标层别</th>
                 <th data-tip="只匹配 Shape Item 中 Set 字段相同的对象">异型铜皮 Set 类别</th>
                 <th>基准面积与容差</th>
                 <th style="width:190px">操作</th>
@@ -523,7 +523,7 @@
         <div class="chip-bar" id="chipsModalR2HdiRadius"></div>
       </div>
       <div class="form-item">
-        <label for="modalR2InpLayer" data-tip="匹配 TXT Shape 的 Subset；Board Geometry 可填写 Soldermask Top、Silkscreen Top 或 Outline；多个值使用逗号、分号或斜杠分隔">目标层别 *</label>
+        <label for="modalR2InpLayer" data-tip="按物理层号匹配 TXT Shape 的 Subset，例如 02IS01、02G01P 与 L2 均为第 2 层；Soldermask Top/Bot 等特殊层仅按原名匹配；多个值使用逗号、分号或斜杠分隔">目标层别 *</label>
         <input type="text" id="modalR2InpLayer" placeholder="如 L5, L10 或 Soldermask Top" data-no-persist>
         <div class="chip-bar" id="chipsModalR2Layer"></div>
       </div>
@@ -620,27 +620,27 @@
   </div>
 </div>
 
-<script src="packages/shared/check-guide.js?v=99"></script>
-<script src="packages/shared/dom-utils.js?v=99"></script>
-<script src="packages/shared/shape-preview-canvas.js?v=99"></script>
-<script src="packages/engines/pour/pour-geom.js?v=99"></script>
-<script src="packages/engines/pour/pour-parser.js?v=99"></script>
-<script src="packages/engines/pour/pour-trace-margin.js?v=99"></script>
-<script src="packages/engines/pour/pour-hdi-association.js?v=99"></script>
-<script src="packages/engines/pour/pour-engine.js?v=99"></script>
-<script src="packages/pages/pour/pour-state.js?v=99"></script><script src="packages/pages/pour/pour-units-ui.js?v=99"></script><script src="packages/pages/pour/pour-check-runner.js?v=99"></script>
-<script src="packages/pages/pour/pour-rules-ui.js?v=99"></script>
-<script src="packages/pages/pour/pour-result-problem.js?v=99"></script>
-<script src="packages/pages/pour/pour-results-ui.js?v=99"></script>
-<script src="packages/pages/pour/pour-results-filters.js?v=99"></script>
-<script src="packages/pages/pour/pour-analysis-export.js?v=99"></script>
-<script src="packages/pages/pour/pour-results-column-filters.js?v=99"></script>
-<script src="packages/pages/pour/pour-canvas-viewer.js?v=99"></script>
-<script src="packages/pages/pour/pour-canvas-defects.js?v=99"></script>
-<script src="packages/pages/pour/pour-canvas-navigation.js?v=99"></script>
-<script src="packages/pages/pour/pour-defect-summary.js?v=99"></script>
-<script src="packages/shared/eda-tooltip.js?v=99"></script>
-<script src="packages/shared/eda-shell.js?v=99"></script>
-<script src="packages/shared/ui-prefs.js?v=99"></script>
+<script src="packages/shared/check-guide.js?v=100"></script>
+<script src="packages/shared/dom-utils.js?v=100"></script>
+<script src="packages/shared/shape-preview-canvas.js?v=100"></script>
+<script src="packages/engines/pour/pour-geom.js?v=100"></script>
+<script src="packages/engines/pour/pour-parser.js?v=100"></script>
+<script src="packages/engines/pour/pour-trace-margin.js?v=100"></script>
+<script src="packages/engines/pour/pour-hdi-association.js?v=100"></script>
+<script src="packages/engines/pour/pour-engine.js?v=100"></script>
+<script src="packages/pages/pour/pour-state.js?v=100"></script><script src="packages/pages/pour/pour-units-ui.js?v=100"></script><script src="packages/pages/pour/pour-check-runner.js?v=100"></script>
+<script src="packages/pages/pour/pour-rules-ui.js?v=100"></script>
+<script src="packages/pages/pour/pour-result-problem.js?v=100"></script>
+<script src="packages/pages/pour/pour-results-ui.js?v=100"></script>
+<script src="packages/pages/pour/pour-results-filters.js?v=100"></script>
+<script src="packages/pages/pour/pour-analysis-export.js?v=100"></script>
+<script src="packages/pages/pour/pour-results-column-filters.js?v=100"></script>
+<script src="packages/pages/pour/pour-canvas-viewer.js?v=100"></script>
+<script src="packages/pages/pour/pour-canvas-defects.js?v=100"></script>
+<script src="packages/pages/pour/pour-canvas-navigation.js?v=100"></script>
+<script src="packages/pages/pour/pour-defect-summary.js?v=100"></script>
+<script src="packages/shared/eda-tooltip.js?v=100"></script>
+<script src="packages/shared/eda-shell.js?v=100"></script>
+<script src="packages/shared/ui-prefs.js?v=100"></script>
 </body>
 </html>

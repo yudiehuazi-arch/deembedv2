@@ -27,15 +27,23 @@
     return SPECIAL_SHAPE_SETS.includes(fallback) ? fallback : '';
   }
 
+  function uniquePhysicalLayers(layers) {
+    const seen = new Set();
+    return layers.filter(layer => {
+      const key = geom.physicalLayerAlias(layer);
+      if (!key || seen.has(key)) return false;
+      seen.add(key); return true;
+    });
+  }
   function expandLayerRange(layerInput, availableLayers = []) {
     if (Array.isArray(layerInput)) {
-      return [...new Set(layerInput.flatMap(layer => expandLayerRange(String(layer), availableLayers)))];
+      return uniquePhysicalLayers(layerInput.flatMap(layer => expandLayerRange(String(layer), availableLayers)));
     }
     if (!layerInput || typeof layerInput !== 'string') return [];
 
     const str = layerInput.trim();
     if (str === '*' || str.toUpperCase() === 'ALL' || str === '全部' || str === '全部层') {
-      return availableLayers.length > 0 ? [...availableLayers] : ['Top', '02G01P', '08IS03', '19IS08', 'Bottom'];
+      return availableLayers.length > 0 ? uniquePhysicalLayers(availableLayers) : ['Top', '02G01P', '08IS03', '19IS08', 'Bottom'];
     }
 
     // 先拆分逗号等列表，再逐项展开范围；例如 L1, L3-L5 => L1/L3/L4/L5。
@@ -55,7 +63,7 @@
       const maxN = Math.max(startNum, endNum);
       for (let layerNum = minN; layerNum <= maxN; layerNum++) layers.push(`${prefix}${layerNum}`);
     });
-    return [...new Set(layers)];
+    return uniquePhysicalLayers(layers);
   }
 
   /**
@@ -401,7 +409,7 @@
     while (true) {
       const next = candidates.find(entry => {
         const shape = entry.shape, first = selected[0];
-        if (used.has(shape) || String(shape.layer).toUpperCase() !== String(first.layer).toUpperCase()) return false;
+        if (used.has(shape) || geom.physicalLayerAlias(shape.layer) !== geom.physicalLayerAlias(first.layer)) return false;
         const shapeSet = normalizeSpecialShapeSet(shape.set, shape.set == null ? 'Shape' : '');
         const firstSet = normalizeSpecialShapeSet(first.set, first.set == null ? 'Shape' : '');
         if (shapeSet !== firstSet || !shapeNetCompatible(first.net, shape.net)) return false;
@@ -416,7 +424,7 @@
   function buildShapePointIndexes(shapes) {
     const byLayer = new Map();
     (shapes || []).forEach(shape => {
-      const layer = String(shape.layer || '').toUpperCase();
+      const layer = geom.physicalLayerAlias(shape.layer);
       if (!byLayer.has(layer)) byLayer.set(layer, []);
       byLayer.get(layer).push(shape);
     });
@@ -427,8 +435,6 @@
         pointIndex: geom.buildPointGrid(layerShapes, 120, shape => shape.centroid)
       };
       indexes.set(layer, index);
-      const alias = geom.physicalLayerAlias(layer);
-      if (!indexes.has(alias)) indexes.set(alias, index);
     });
     return indexes;
   }

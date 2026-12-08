@@ -133,7 +133,7 @@
     if (showPitch) {
       var detail = r.subRecords && r.subRecords.length ? r.subRecords[0] : r;
       var pitch = detail.actualDifferentialCenterDistance != null ? detail.actualDifferentialCenterDistance : detail.expectedDifferentialCenterDistance;
-      return padstack + ' / ' + network + ' / ' + (isFinite(pitch) ? U.text(pitch) : '-') + ' / ' + target;
+      return padstack + ' / ' + network + ' / ' + (pitch != null && isFinite(pitch) ? U.text(pitch) : '-') + ' / ' + target;
     }
     return padstack + ' / ' + network + ' / ' + target;
   }

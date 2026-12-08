@@ -20,6 +20,10 @@
   }
   function formatSpecialShapeIssue(record, skipNetworkMismatch) {
     var prefix = (record.layer || '目标') + ' 层【' + (record.templateName || '异型模板') + '】';
+    var actualLayers = record.actualShapeLayers || [];
+    if (actualLayers.some(function (layer) { return String(layer).trim().toUpperCase() !== String(record.layer || '').trim().toUpperCase(); })) {
+      prefix += '（实际 Shape 层：' + actualLayers.join('、') + '）';
+    }
     if (record.pass) return prefix + '异型铜皮匹配';
     if (record.associationFailed) return prefix + '模板关联条件未命中：' + root.PourUnits.formatEngineText(record.associationSummary);
     var issues = [];

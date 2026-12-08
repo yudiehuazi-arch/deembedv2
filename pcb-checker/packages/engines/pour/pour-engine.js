@@ -25,13 +25,10 @@ var geom = (typeof module === "object" && module.exports) ? require("./pour-geom
     const results = [];
     const shapesByLayer = new Map();
     shapes.forEach(s => {
-      const actualLayer = String(s.layer || '').trim().toUpperCase();
-      const lookupKeys = new Set([actualLayer, physicalLayerAlias(actualLayer)]);
-      lookupKeys.forEach(l => {
-        if (!l) return;
-        if (!shapesByLayer.has(l)) shapesByLayer.set(l, []);
-        shapesByLayer.get(l).push(s);
-      });
+      const layer = physicalLayerAlias(s.layer);
+      if (!layer) return;
+      if (!shapesByLayer.has(layer)) shapesByLayer.set(layer, []);
+      shapesByLayer.get(layer).push(s);
     });
     const shapeIndexes = new Map();
     shapesByLayer.forEach((layerShapes, layer) => shapeIndexes.set(layer, buildBBoxGrid(layerShapes, 100)));
@@ -47,7 +44,7 @@ var geom = (typeof module === "object" && module.exports) ? require("./pour-geom
       for (const via of matchedVias) {
         for (const layer of targetLayers) {
           const lKey = layer.trim().toUpperCase();
-          const shapeIndex = shapeIndexes.get(lKey) || shapeIndexes.get(physicalLayerAlias(lKey));
+          const shapeIndex = shapeIndexes.get(physicalLayerAlias(lKey));
           const nearbyRadius = Math.max(radiusThresh * 2, radiusThresh + 10);
           const layerShapes = queryBBoxGrid(shapeIndex, via.x - nearbyRadius, via.y - nearbyRadius, via.x + nearbyRadius, via.y + nearbyRadius);
           let minCopperDist = Infinity;
@@ -187,9 +184,9 @@ var geom = (typeof module === "object" && module.exports) ? require("./pour-geom
         if (expectedCenterDistance != null && !pairedHdi) return;
         matchedAssociationVias.add(via);
         targetLayers.forEach(targetLayer => {
-          const expectedIndexes = shapeIndexesBySet.get(expectedSet), bestShape = findAssociatedShapeItems(via, expectedIndexes && expectedIndexes.get(targetLayer));
+          const expectedIndexes = shapeIndexesBySet.get(expectedSet), bestShape = findAssociatedShapeItems(via, expectedIndexes && expectedIndexes.get(physicalLayerAlias(targetLayer)));
           const alternate = bestShape ? null : SPECIAL_SHAPE_SETS.filter(set => set !== expectedSet).map(set => ({ set, indexes: shapeIndexesBySet.get(set) }))
-            .map(item => ({ set: item.set, shape: findAssociatedShapeItems(via, item.indexes && item.indexes.get(targetLayer)) })).find(item => item.shape);
+            .map(item => ({ set: item.set, shape: findAssociatedShapeItems(via, item.indexes && item.indexes.get(physicalLayerAlias(targetLayer))) })).find(item => item.shape);
           const alternateSet = alternate && alternate.set, alternateShape = alternate && alternate.shape;
           const bestShapeIds = bestShape ? (bestShape.itemIds || [bestShape.id]) : [];
           let targetDesc = `孔 #${via.id}`;
@@ -242,6 +239,7 @@ var geom = (typeof module === "object" && module.exports) ? require("./pour-geom
             expectedDifferentialCenterDistance: expectedCenterDistance,
             layer: targetLayer, expectedSet, actualSet: bestShape ? expectedSet : (alternateShape ? alternateSet : null),
             targetShapeId: bestShape ? bestShape.id : null, targetShapeIds: bestShapeIds, actualShapeItemCount: bestShapeIds.length, expectedShapeItemCount: expectedItemCount,
+            actualShapeLayers: bestShape ? [...new Set((bestShape.components || [bestShape]).map(shape => shape.layer).filter(Boolean))] : [],
             mismatchedSetShapeIds: alternateShape ? (alternateShape.itemIds || [alternateShape.id]) : [],
             actualArea: bestShape ? bestShape.area : 0, expectedArea, areaTolerance: tolArea, pass: isMatch,
             message: isMatch
@@ -266,7 +264,7 @@ var geom = (typeof module === "object" && module.exports) ? require("./pour-geom
           maxX: shape.centroid.x + 30, maxY: shape.centroid.y + 30
         };
         const layerVias = queryPointGrid(viaIndex, b.minX, b.minY, b.maxX, b.maxY)
-          .filter(v => !v.layer || !shape.layer || v.layer === shape.layer);
+          .filter(v => !v.layer || !shape.layer || physicalLayerAlias(v.layer) === physicalLayerAlias(shape.layer));
         let containsVia = false;
         let viaInsideId = null;
         for (const via of layerVias) {
