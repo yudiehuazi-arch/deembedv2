@@ -4,12 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>PCB 铜皮检查工具</title>
-<link rel="stylesheet" href="assets/styles/tokens.css?v=103">
-<link rel="stylesheet" href="assets/styles/eda-shell.css?v=103">
-<link rel="stylesheet" href="assets/styles/eda-dock.css?v=103">
-<link rel="stylesheet" href="assets/styles/components.css?v=103">
-<link rel="stylesheet" href="assets/styles/pages/pour.css?v=103">
-<link rel="stylesheet" href="assets/styles/check-guide.css?v=103">
+<link rel="stylesheet" href="assets/styles/tokens.css?v=104">
+<link rel="stylesheet" href="assets/styles/eda-shell.css?v=104">
+<link rel="stylesheet" href="assets/styles/eda-dock.css?v=104">
+<link rel="stylesheet" href="assets/styles/components.css?v=104">
+<link rel="stylesheet" href="assets/styles/pages/pour.css?v=104">
+<link rel="stylesheet" href="assets/styles/check-guide.css?v=104">
 </head>
 <body class="eda-workbench">
 
@@ -288,7 +288,7 @@
                 <th style="width:38px"><input type="checkbox" id="chkSelectAll" onclick="toggleSelectAll(this)" data-no-persist data-tip="全选或取消当前筛选列表复核状态"></th>
                 <th><span class="result-filter-heading"><span class="result-filter-label">检查分类</span><button type="button" class="result-column-filter-btn" data-result-column-filter="category" onclick="toggleResultColumnFilter('category', this)" aria-label="筛选检查分类">筛选</button></span></th>
                 <th><span class="result-filter-heading"><span class="result-filter-label" id="lblResultTargetHeader">Padstack / 网络 / 目标对象</span><button type="button" class="result-column-filter-btn" data-result-column-filter="target" onclick="toggleResultColumnFilter('target', this)" aria-label="筛选目标对象">筛选</button></span></th>
-                <th><span class="result-filter-heading"><span class="result-filter-label">涉及层别</span><button type="button" class="result-column-filter-btn" data-result-column-filter="layer" onclick="toggleResultColumnFilter('layer', this)" aria-label="筛选涉及层别">筛选</button></span></th>
+                <th><span class="result-filter-heading"><span class="result-filter-label" data-tip="异型铜皮不符合汇总项只显示问题层；其他已检查层可展开明细查看">涉及层别</span><button type="button" class="result-column-filter-btn" data-result-column-filter="layer" onclick="toggleResultColumnFilter('layer', this)" aria-label="筛选涉及层别">筛选</button></span></th>
                 <th><span class="result-filter-heading"><span class="result-filter-label">判定</span><button type="button" class="result-column-filter-btn" data-result-column-filter="status" onclick="toggleResultColumnFilter('status', this)" aria-label="筛选判定">筛选</button></span></th>
                 <th><span class="result-filter-heading"><span class="result-filter-label">问题点</span><button type="button" class="result-column-filter-btn" data-result-column-filter="problem" onclick="toggleResultColumnFilter('problem', this)" aria-label="筛选问题点">筛选</button></span></th>
                 <th style="width:112px"><span class="result-filter-heading"><span class="result-filter-label">复核</span><button type="button" class="result-column-filter-btn" data-result-column-filter="review" onclick="toggleResultColumnFilter('review', this)" aria-label="筛选复核状态">筛选</button></span></th>
@@ -620,27 +620,27 @@
   </div>
 </div>
 
-<script src="packages/shared/check-guide.js?v=103"></script>
-<script src="packages/shared/dom-utils.js?v=103"></script>
-<script src="packages/shared/shape-preview-canvas.js?v=103"></script>
-<script src="packages/engines/pour/pour-geom.js?v=103"></script>
-<script src="packages/engines/pour/pour-parser.js?v=103"></script>
-<script src="packages/engines/pour/pour-trace-margin.js?v=103"></script>
-<script src="packages/engines/pour/pour-hdi-association.js?v=103"></script>
-<script src="packages/engines/pour/pour-engine.js?v=103"></script>
-<script src="packages/pages/pour/pour-state.js?v=103"></script><script src="packages/pages/pour/pour-units-ui.js?v=103"></script><script src="packages/pages/pour/pour-check-runner.js?v=103"></script>
-<script src="packages/pages/pour/pour-rules-ui.js?v=103"></script>
-<script src="packages/pages/pour/pour-result-problem.js?v=103"></script>
-<script src="packages/pages/pour/pour-results-ui.js?v=103"></script>
-<script src="packages/pages/pour/pour-results-filters.js?v=103"></script>
-<script src="packages/pages/pour/pour-analysis-export.js?v=103"></script>
-<script src="packages/pages/pour/pour-results-column-filters.js?v=103"></script>
-<script src="packages/pages/pour/pour-canvas-viewer.js?v=103"></script>
-<script src="packages/pages/pour/pour-canvas-defects.js?v=103"></script>
-<script src="packages/pages/pour/pour-canvas-navigation.js?v=103"></script>
-<script src="packages/pages/pour/pour-defect-summary.js?v=103"></script>
-<script src="packages/shared/eda-tooltip.js?v=103"></script>
-<script src="packages/shared/eda-shell.js?v=103"></script>
-<script src="packages/shared/ui-prefs.js?v=103"></script>
+<script src="packages/shared/check-guide.js?v=104"></script>
+<script src="packages/shared/dom-utils.js?v=104"></script>
+<script src="packages/shared/shape-preview-canvas.js?v=104"></script>
+<script src="packages/engines/pour/pour-geom.js?v=104"></script>
+<script src="packages/engines/pour/pour-parser.js?v=104"></script>
+<script src="packages/engines/pour/pour-trace-margin.js?v=104"></script>
+<script src="packages/engines/pour/pour-hdi-association.js?v=104"></script>
+<script src="packages/engines/pour/pour-engine.js?v=104"></script>
+<script src="packages/pages/pour/pour-state.js?v=104"></script><script src="packages/pages/pour/pour-units-ui.js?v=104"></script><script src="packages/pages/pour/pour-check-runner.js?v=104"></script>
+<script src="packages/pages/pour/pour-rules-ui.js?v=104"></script>
+<script src="packages/pages/pour/pour-result-problem.js?v=104"></script>
+<script src="packages/pages/pour/pour-results-ui.js?v=104"></script>
+<script src="packages/pages/pour/pour-results-filters.js?v=104"></script>
+<script src="packages/pages/pour/pour-analysis-export.js?v=104"></script>
+<script src="packages/pages/pour/pour-results-column-filters.js?v=104"></script>
+<script src="packages/pages/pour/pour-canvas-viewer.js?v=104"></script>
+<script src="packages/pages/pour/pour-canvas-defects.js?v=104"></script>
+<script src="packages/pages/pour/pour-canvas-navigation.js?v=104"></script>
+<script src="packages/pages/pour/pour-defect-summary.js?v=104"></script>
+<script src="packages/shared/eda-tooltip.js?v=104"></script>
+<script src="packages/shared/eda-shell.js?v=104"></script>
+<script src="packages/shared/ui-prefs.js?v=104"></script>
 </body>
 </html>

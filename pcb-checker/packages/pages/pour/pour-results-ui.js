@@ -132,6 +132,20 @@
     return padstack + ' / ' + network + ' / ' + target;
   }
 
+  // 异型铜皮异常汇总只展示失败项所在层；明细仍保留全部检查项。
+  function formatResultLayers(r) {
+    if (r.checkCategory === 'special_shape' && !r.pass && r.subRecords && r.subRecords.length) {
+      var seen = new Set();
+      var layers = r.subRecords.filter(function (sub) { return !sub.pass && sub.layer; }).map(function (sub) { return sub.layer; })
+        .filter(function (layer) {
+          var key = root.PourChecker.physicalLayerAlias(layer);
+          if (seen.has(key)) return false;
+          seen.add(key); return true;
+        });
+      if (layers.length) return layers.join(', ');
+    }
+    return r.layerListStr || r.layer || r.traceLayer || '-';
+  }
   function formatResultStatus(r) {
     return r.pass ? '符合' : ('不符合' + (r.failCount ? ' · ' + r.failCount + (r.checkCategory === 'special_shape' ? ' 项未通过' : ' 层未检出') : ''));
   }
@@ -225,7 +239,7 @@
         '<td><input type="checkbox" data-no-persist ' + (isReviewed ? 'checked' : '') + ' onchange="toggleReviewItem(\'' + safeKey + '\', this.checked)"></td>' +
         '<td><span class="badge-tag copper">' + esc(r.checkCategoryName) + '</span></td>' +
         '<td><strong>' + esc(targetStr) + '</strong></td>' +
-        '<td><span class="badge-tag gray">' + esc(r.layerListStr || r.layer || '-') + '</span></td>' +
+        '<td><span class="badge-tag gray">' + esc(formatResultLayers(r)) + '</span></td>' +
         '<td><span class="badge-tag ' + (r.pass ? 'ok' : 'bad') + '">' + esc(statusText) + '</span></td>' +
         '<td style="font-size:12px;line-height:1.45">' + esc(formatComparisonDescription(r)) + '</td>' +
         '<td><label style="font-size:12px;display:inline-flex;align-items:center;gap:4px;cursor:pointer">' +
@@ -316,7 +330,7 @@
       csv += [
         '"' + String(r.checkCategoryName || '').replace(/"/g, '""') + '"',
         '"' + String(target).replace(/"/g, '""') + '"',
-        '"' + String(r.layerListStr || r.layer || r.traceLayer || '-').replace(/"/g, '""') + '"',
+        '"' + String(formatResultLayers(r)).replace(/"/g, '""') + '"',
         '"' + (r.pass ? '符合' : '不符合') + '"',
         '"' + formatComparisonDescription(r).replace(/"/g, '""') + '"',
         '"' + isRev + '"'
@@ -544,6 +558,7 @@
   root.updateResultStatusCounts = updateResultStatusCounts;
   root.formatPourResultTarget = formatTargetIdentity;
   root.formatPourResultStatus = formatResultStatus;
+  root.formatPourResultLayers = formatResultLayers;
   root.formatPourResultProblem = formatComparisonDescription;
   root.setViewMode = setViewMode;
   root.applyFilters = applyFilters;

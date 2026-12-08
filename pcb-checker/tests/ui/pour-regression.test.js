@@ -396,7 +396,7 @@ test('判定状态与五类检查可组合筛选，孔层铺铜使用层别缺�
   w.setResultColumnFilter('status', []);
   w.setResultColumnFilter('problem', [specialProblem]);
   if (w.State.filteredResults.length !== 1 || w.State.filteredResults[0].groupKey !== 'mock_shape_fail') throw new Error('问题点枚举筛选未生效');
-  if (JSON.stringify(readColumnOptions('layer')) !== '["L4"]' || JSON.stringify(readColumnOptions('status')) !== '["不符合 · 3 项未通过"]') {
+  if (JSON.stringify(readColumnOptions('layer')) !== '["L1, L4"]' || JSON.stringify(readColumnOptions('status')) !== '["不符合 · 3 项未通过"]') {
     throw new Error('其他列筛选下拉未基于当前问题点筛选后的列表联动');
   }
   w.setResultColumnFilter('problem', []);
@@ -448,7 +448,7 @@ test('判定状态与五类检查可组合筛选，孔层铺铜使用层别缺�
   }
   w.setResultColumnFilter('target', '');
   if (JSON.stringify(readColumnOptions('status')) !== '["不符合 · 3 项未通过"]' ||
-      JSON.stringify(readColumnOptions('layer')) !== '["L4"]' ||
+      JSON.stringify(readColumnOptions('layer')) !== '["L1, L4"]' ||
       JSON.stringify(readColumnOptions('problem')) !== JSON.stringify([specialProblem])) {
     throw new Error('表头筛选下拉未按当前“不符合项 × 异型铜皮”列表统计全部可能性');
   }

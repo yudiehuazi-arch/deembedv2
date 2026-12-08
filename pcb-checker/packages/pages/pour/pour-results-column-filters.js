@@ -28,7 +28,7 @@
   function cellValue(record, key, index) {
     if (key === 'category') return String(record.checkCategoryName || '未分类');
     if (key === 'target') return root.formatPourResultTarget ? root.formatPourResultTarget(record) : String(record.targetLabel || '');
-    if (key === 'layer') return String(record.layerListStr || record.layer || '-');
+    if (key === 'layer') return root.formatPourResultLayers ? String(root.formatPourResultLayers(record)) : String(record.layerListStr || record.layer || '-');
     if (key === 'status') return root.formatPourResultStatus
       ? root.formatPourResultStatus(record)
       : (record.pass ? '符合' : ('不符合' + (record.failCount ? ' · ' + record.failCount + ' 层未检出' : '')));
