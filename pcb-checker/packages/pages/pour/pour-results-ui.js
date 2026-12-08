@@ -123,18 +123,12 @@
   }
 
   function formatTargetIdentity(r) {
-    var showPitch = r.checkCategory === 'special_shape' && root.State.categoryFilter === 'special_shape';
-    if (!showPitch && r.targetLabel && String(r.targetLabel).split('/').length >= 3) return String(r.targetLabel);
+    if (r.targetLabel && String(r.targetLabel).split('/').length >= 3) return String(r.targetLabel);
     var padstack = r.viaPadstack || '-';
     var network = r.viaNet || r.traceNet || '-';
     var target = r.viaId != null
       ? ('孔 #' + r.viaId)
       : (r.traceId != null ? ('走线 #' + r.traceId) : (r.shapeId != null ? ('铜皮 Shape #' + r.shapeId) : '-'));
-    if (showPitch) {
-      var detail = r.subRecords && r.subRecords.length ? r.subRecords[0] : r;
-      var pitch = detail.actualDifferentialCenterDistance != null ? detail.actualDifferentialCenterDistance : detail.expectedDifferentialCenterDistance;
-      return padstack + ' / ' + network + ' / ' + (pitch != null && isFinite(pitch) ? U.text(pitch) : '-') + ' / ' + target;
-    }
     return padstack + ' / ' + network + ' / ' + target;
   }
 
@@ -314,7 +308,7 @@
       return;
     }
 
-    var csv = '\uFEFF检查分类,' + (State.categoryFilter === 'special_shape' ? 'Padstack/网络/差分孔中心距/目标对象' : 'Padstack/网络/目标对象') + ',涉及层别,判定结果,问题点,复核状态\n';
+    var csv = '\uFEFF检查分类,Padstack/网络/目标对象,涉及层别,判定结果,问题点,复核状态\n';
     source.forEach(function (r, idx) {
       var key = buildItemKey(r, idx);
       var isRev = State.reviewedItems.has(key) ? '已复核' : '待复核';

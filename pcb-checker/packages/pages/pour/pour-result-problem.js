@@ -18,6 +18,11 @@
     return [record.hdiConnectionLayer || '', (record.hdiConnectionShapeIds || []).join(','),
       (record.hdiConnectionShapeNets || []).join(','), record.actualHdiViaId, record.actualHdiViaNet].join('|');
   }
+  function relevantAttempts(record) {
+    var attempts = record.templateAttempts || [];
+    var applicable = attempts.filter(function (attempt) { return !attempt.associationFailed; });
+    return applicable.length ? applicable : attempts;
+  }
   function formatSpecialShapeIssue(record, skipNetworkMismatch) {
     var prefix = (record.layer || '目标') + ' 层【' + (record.templateName || '异型模板') + '】';
     var actualLayers = record.actualShapeLayers || [];
@@ -26,12 +31,9 @@
     }
     if (record.pass) return prefix + '异型铜皮匹配';
     if (record.templateAttempts && record.templateAttempts.length > 1) {
-      return record.templateAttempts.map(function (attempt) { return formatSpecialShapeIssue(attempt, skipNetworkMismatch); }).filter(Boolean).join('；');
+      return relevantAttempts(record).map(function (attempt) { return formatSpecialShapeIssue(attempt, skipNetworkMismatch); }).filter(Boolean).join('；');
     }
     if (record.associationFailed) {
-      if (record.associationAttempts && record.associationAttempts.length > 1) return record.associationAttempts.map(function (attempt) {
-        return (record.layer || '目标') + ' 层【' + attempt.name + '】模板关联条件未命中：' + root.PourUnits.formatEngineText(attempt.summary);
-      }).join('；');
       return prefix + '模板关联条件未命中：' + root.PourUnits.formatEngineText(record.associationSummary);
     }
     var issues = [];
@@ -58,7 +60,7 @@
   }
   function formatSpecialShapeIssues(records) {
     var list = (records || []).flatMap(function (record) {
-      return !record.pass && record.templateAttempts && record.templateAttempts.length > 1 ? record.templateAttempts : [record];
+      return !record.pass && record.templateAttempts && record.templateAttempts.length > 1 ? relevantAttempts(record) : [record];
     }), networkIssues = [], details = [], seenNetworks = Object.create(null);
     list.forEach(function (record) {
       if (record.hdiNetMismatch) {

@@ -432,12 +432,12 @@ test('判定状态与五类检查可组合筛选，孔层铺铜使用层别缺�
   }
 
   w.setResultStatusFilter('defects');
-  if ($('lblResultTargetHeader').textContent.trim() !== 'Padstack / 网络 / 差分孔中心距 / 目标对象') {
-    throw new Error('选择异型铜皮后目标列标题未增加差分孔中心距');
+  if ($('lblResultTargetHeader').textContent.trim() !== 'Padstack / 网络 / 目标对象') {
+    throw new Error('选择异型铜皮后目标列标题不正确');
   }
   const specialTarget = d.querySelector('#tblResultsBody tr[data-result-key] td:nth-child(3)').textContent.trim();
-  if (!specialTarget.includes('PTH-SIG-150drill-ring0_L5_L10 / 21_N / 23.622 mil / 孔 #3')) {
-    throw new Error('异型铜皮目标列未显示差分孔中心距：' + specialTarget);
+  if (!specialTarget.includes('PTH-SIG-150drill-ring0_L5_L10 / 21_N / 孔 #3')) {
+    throw new Error('异型铜皮目标列未按目标对象显示：' + specialTarget);
   }
   d.querySelector('[data-result-column-filter="target"]').click();
   const targetSearch = $('pourColumnFilterMenu').querySelector('input[type="search"]');

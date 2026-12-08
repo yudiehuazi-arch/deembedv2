@@ -151,8 +151,9 @@
     return Array.from(groups.values(), attempts => {
       const winner = attempts.find(record => record.pass) || attempts.find(record => !record.associationFailed) || attempts[0];
       if (attempts.length === 1) return winner;
+      const applicable = attempts.filter(record => !record.associationFailed);
       return Object.assign({}, winner, { templateAttempts: attempts,
-        message: winner.pass ? winner.message : attempts.map(record => record.message).join('；') });
+        message: winner.pass ? winner.message : (applicable.length ? applicable : attempts).map(record => record.message).join('；') });
     });
   }
 
