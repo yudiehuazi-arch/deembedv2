@@ -140,10 +140,27 @@
     return mateNet ? nearestHdiCandidate(hdi, hdiByNet.get(mateNet.toLowerCase())) : null;
   }
 
+  // 每个孔的同一物理层和 Set 为独立检查项；其中任意规则通过即可。
+  function combineTemplateResults(results) {
+    const groups = new Map();
+    results.forEach(record => {
+      const key = JSON.stringify([record.viaId, physicalLayerAlias(record.layer), record.expectedSet]);
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(record);
+    });
+    return Array.from(groups.values(), attempts => {
+      const winner = attempts.find(record => record.pass) || attempts.find(record => !record.associationFailed) || attempts[0];
+      if (attempts.length === 1) return winner;
+      return Object.assign({}, winner, { templateAttempts: attempts,
+        message: winner.pass ? winner.message : attempts.map(record => record.message).join('；') });
+    });
+  }
+
   return {
     findCopperConnectedHdiCandidates,
     findTemplateHdiAssociation,
     nearestHdiCandidate,
-    findDifferentialHdiPair
+    findDifferentialHdiPair,
+    combineTemplateResults
   };
 });

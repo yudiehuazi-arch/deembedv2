@@ -4,12 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>PCB 铜皮检查工具</title>
-<link rel="stylesheet" href="assets/styles/tokens.css?v=101">
-<link rel="stylesheet" href="assets/styles/eda-shell.css?v=101">
-<link rel="stylesheet" href="assets/styles/eda-dock.css?v=101">
-<link rel="stylesheet" href="assets/styles/components.css?v=101">
-<link rel="stylesheet" href="assets/styles/pages/pour.css?v=101">
-<link rel="stylesheet" href="assets/styles/check-guide.css?v=101">
+<link rel="stylesheet" href="assets/styles/tokens.css?v=102">
+<link rel="stylesheet" href="assets/styles/eda-shell.css?v=102">
+<link rel="stylesheet" href="assets/styles/eda-dock.css?v=102">
+<link rel="stylesheet" href="assets/styles/components.css?v=102">
+<link rel="stylesheet" href="assets/styles/pages/pour.css?v=102">
+<link rel="stylesheet" href="assets/styles/check-guide.css?v=102">
 </head>
 <body class="eda-workbench">
 
@@ -140,8 +140,8 @@
       <div class="card">
         <div class="row" style="justify-content:space-between;margin-bottom:6px">
           <div>
-            <h2>2. 特定异型铜皮模板比对规则 <span class="badge-tag copper" id="lblR2Count">2 条规则</span> <span class="eda-tip" tabindex="0" data-tip="同一过孔类型可配置多条异型铜皮要求；所有关联条件命中的模板都必须逐层通过">?</span></h2>
-            <div class="hint">同一 Padstack 在不同层有不同要求时使用“复制加层”；实测面积从目标孔附近起始铜皮出发，合计同层、同 Set、同网络且边界相接的全部 Shape Item。</div>
+            <h2>2. 特定异型铜皮模板比对规则 <span class="badge-tag copper" id="lblR2Count">2 条规则</span> <span class="eda-tip" tabindex="0" data-tip="同一目标孔、物理层和 Set 的规则平等比对，任意一条通过即可；不同层或 Set 分别检查">?</span></h2>
+            <div class="hint">同一孔、物理层和 Set 的规则任意一条通过即可；不同层和 Set 分别检查。同一 Padstack 在不同层有不同要求时使用“复制加层”；实测面积从目标孔附近起始铜皮出发，合计同层、同 Set、同网络且边界相接的全部 Shape Item。</div>
           </div>
           <button type="button" class="btn pri small" onclick="openAddRule2Modal()" data-tip="粘贴 EDA Shape Item 文本自动提取边界与基准面积">+ 导入异型铜皮模板</button>
         </div>
@@ -620,27 +620,27 @@
   </div>
 </div>
 
-<script src="packages/shared/check-guide.js?v=101"></script>
-<script src="packages/shared/dom-utils.js?v=101"></script>
-<script src="packages/shared/shape-preview-canvas.js?v=101"></script>
-<script src="packages/engines/pour/pour-geom.js?v=101"></script>
-<script src="packages/engines/pour/pour-parser.js?v=101"></script>
-<script src="packages/engines/pour/pour-trace-margin.js?v=101"></script>
-<script src="packages/engines/pour/pour-hdi-association.js?v=101"></script>
-<script src="packages/engines/pour/pour-engine.js?v=101"></script>
-<script src="packages/pages/pour/pour-state.js?v=101"></script><script src="packages/pages/pour/pour-units-ui.js?v=101"></script><script src="packages/pages/pour/pour-check-runner.js?v=101"></script>
-<script src="packages/pages/pour/pour-rules-ui.js?v=101"></script>
-<script src="packages/pages/pour/pour-result-problem.js?v=101"></script>
-<script src="packages/pages/pour/pour-results-ui.js?v=101"></script>
-<script src="packages/pages/pour/pour-results-filters.js?v=101"></script>
-<script src="packages/pages/pour/pour-analysis-export.js?v=101"></script>
-<script src="packages/pages/pour/pour-results-column-filters.js?v=101"></script>
-<script src="packages/pages/pour/pour-canvas-viewer.js?v=101"></script>
-<script src="packages/pages/pour/pour-canvas-defects.js?v=101"></script>
-<script src="packages/pages/pour/pour-canvas-navigation.js?v=101"></script>
-<script src="packages/pages/pour/pour-defect-summary.js?v=101"></script>
-<script src="packages/shared/eda-tooltip.js?v=101"></script>
-<script src="packages/shared/eda-shell.js?v=101"></script>
-<script src="packages/shared/ui-prefs.js?v=101"></script>
+<script src="packages/shared/check-guide.js?v=102"></script>
+<script src="packages/shared/dom-utils.js?v=102"></script>
+<script src="packages/shared/shape-preview-canvas.js?v=102"></script>
+<script src="packages/engines/pour/pour-geom.js?v=102"></script>
+<script src="packages/engines/pour/pour-parser.js?v=102"></script>
+<script src="packages/engines/pour/pour-trace-margin.js?v=102"></script>
+<script src="packages/engines/pour/pour-hdi-association.js?v=102"></script>
+<script src="packages/engines/pour/pour-engine.js?v=102"></script>
+<script src="packages/pages/pour/pour-state.js?v=102"></script><script src="packages/pages/pour/pour-units-ui.js?v=102"></script><script src="packages/pages/pour/pour-check-runner.js?v=102"></script>
+<script src="packages/pages/pour/pour-rules-ui.js?v=102"></script>
+<script src="packages/pages/pour/pour-result-problem.js?v=102"></script>
+<script src="packages/pages/pour/pour-results-ui.js?v=102"></script>
+<script src="packages/pages/pour/pour-results-filters.js?v=102"></script>
+<script src="packages/pages/pour/pour-analysis-export.js?v=102"></script>
+<script src="packages/pages/pour/pour-results-column-filters.js?v=102"></script>
+<script src="packages/pages/pour/pour-canvas-viewer.js?v=102"></script>
+<script src="packages/pages/pour/pour-canvas-defects.js?v=102"></script>
+<script src="packages/pages/pour/pour-canvas-navigation.js?v=102"></script>
+<script src="packages/pages/pour/pour-defect-summary.js?v=102"></script>
+<script src="packages/shared/eda-tooltip.js?v=102"></script>
+<script src="packages/shared/eda-shell.js?v=102"></script>
+<script src="packages/shared/ui-prefs.js?v=102"></script>
 </body>
 </html>

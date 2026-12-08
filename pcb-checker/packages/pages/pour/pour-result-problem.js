@@ -25,7 +25,15 @@
       prefix += '（实际 Shape 层：' + actualLayers.join('、') + '）';
     }
     if (record.pass) return prefix + '异型铜皮匹配';
-    if (record.associationFailed) return prefix + '模板关联条件未命中：' + root.PourUnits.formatEngineText(record.associationSummary);
+    if (record.templateAttempts && record.templateAttempts.length > 1) {
+      return record.templateAttempts.map(function (attempt) { return formatSpecialShapeIssue(attempt, skipNetworkMismatch); }).filter(Boolean).join('；');
+    }
+    if (record.associationFailed) {
+      if (record.associationAttempts && record.associationAttempts.length > 1) return record.associationAttempts.map(function (attempt) {
+        return (record.layer || '目标') + ' 层【' + attempt.name + '】模板关联条件未命中：' + root.PourUnits.formatEngineText(attempt.summary);
+      }).join('；');
+      return prefix + '模板关联条件未命中：' + root.PourUnits.formatEngineText(record.associationSummary);
+    }
     var issues = [];
     if (record.hdiNetMismatch && !skipNetworkMismatch) issues.push(formatNetworkMismatch(record));
     if (record.targetShapeId == null) {
@@ -49,7 +57,9 @@
     return prefix + '异型铜皮不匹配：' + root.PourUnits.formatEngineText(cleanMessage(record.message));
   }
   function formatSpecialShapeIssues(records) {
-    var list = records || [], networkIssues = [], details = [], seenNetworks = Object.create(null);
+    var list = (records || []).flatMap(function (record) {
+      return !record.pass && record.templateAttempts && record.templateAttempts.length > 1 ? record.templateAttempts : [record];
+    }), networkIssues = [], details = [], seenNetworks = Object.create(null);
     list.forEach(function (record) {
       if (record.hdiNetMismatch) {
         var key = networkMismatchKey(record);

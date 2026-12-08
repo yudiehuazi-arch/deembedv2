@@ -614,7 +614,7 @@ console.log('== 铜皮五项检查引擎单元测试 ==');
   assert.strictEqual(results.length, 1184, '592 颗目标孔在 L5/L10 均应生成检查结果');
   assert.strictEqual(grouped.length, 592, '按目标对象汇总后必须完整保留 592 颗 PTH-SIG');
   assert.strictEqual(results.filter(result => result.associationFailed).length, 296, '未配置 0.8 mm 模板的 148 颗孔应在两层明确报错');
-  assert.ok(/实测中心距 31.496 mil 不满足规则 19.685 \/ 23.62 \/ 27.56 mil/.test(results.find(result => result.associationFailed).associationSummary));
+  assert.ok(/实测中心距 31.496 mil；搜索范围内规则中心距 19.685 \/ 23.62 \/ 27.56 mil/.test(results.find(result => result.associationFailed).associationSummary));
   assert.strictEqual(grouped.filter(result => result.pass).length, 442);
   assert.strictEqual(grouped.filter(result => !result.pass).length, 150, '148 颗未配置孔距加 2 颗面积异常应不符合');
   const first = results.find(result => result.viaId === 1000);

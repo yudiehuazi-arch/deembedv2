@@ -20,7 +20,7 @@ var geom = (typeof module === "object" && module.exports) ? require("./pour-geom
   var findCopperConnectedHdiCandidates = hdiAssociation.findCopperConnectedHdiCandidates,
     findTemplateHdiAssociation = hdiAssociation.findTemplateHdiAssociation,
     nearestHdiCandidate = hdiAssociation.nearestHdiCandidate,
-    findDifferentialHdiPair = hdiAssociation.findDifferentialHdiPair;
+    findDifferentialHdiPair = hdiAssociation.findDifferentialHdiPair, combineTemplateResults = hdiAssociation.combineTemplateResults;
   function checkViaLayerCoverage(vias, shapes, rules = [], availableLayers = []) {
     const results = [];
     const shapesByLayer = new Map();
@@ -79,33 +79,33 @@ var geom = (typeof module === "object" && module.exports) ? require("./pour-geom
   function viaCandidateLabel(padstack) { const name = String(padstack || '').toUpperCase(); return name.includes('SLP') ? (name.includes('HDI') ? 'HDI/SLP' : 'SLP') : 'HDI'; }
   function unmatchedAssociationSummary(via, templates, nearestHdi, pairedHdi) {
     const radii = [...new Set(templates.map(template => parseFloat(template.hdiSearchRadiusMm))
-      .filter(value => value > 0).map(value => roundN(value, 4)))].sort((a, b) => a - b);
+      .filter(value => value > 0).map(value => roundN(value, 10)))].sort((a, b) => a - b);
     const searchLimit = templates.some(template => !(parseFloat(template.hdiSearchRadiusMm) > 0)) ? '未限制' : `${radii.join(' / ')} mm`;
     const inRangeTemplates = templates.filter(template => {
       const radius = parseFloat(template.hdiSearchRadiusMm);
       return !(radius > 0) || (nearestHdi && nearestHdi.distance <= radius * MIL_PER_MM + 1e-9);
     });
     if (!nearestHdi || !inRangeTemplates.length) {
-      const nearest = nearestHdi ? `；最近同网络 ${viaCandidateLabel(nearestHdi.via.padstack)} 孔 #${nearestHdi.via.id} 关联距离 ${roundN(nearestHdi.distance, 3)} mil` : '';
+      const nearest = nearestHdi ? `；最近同网络 ${viaCandidateLabel(nearestHdi.via.padstack)} 孔 #${nearestHdi.via.id} 关联距离 ${roundN(nearestHdi.distance, 8)} mil` : '';
       return `孔 #${via.id} 在 HDI 搜索范围（${searchLimit}）内未找到同网络且 Padstack 名含 HDI 或 SLP 的孔${nearest}`;
     }
     if (!pairedHdi) {
-      return `孔 #${via.id} 已关联同网络 ${viaCandidateLabel(nearestHdi.via.padstack)} 孔 #${nearestHdi.via.id}，但未找到对应差分网络的 HDI 或 SLP 孔`;
+      return `孔 #${via.id} 的最近同网络候选 ${viaCandidateLabel(nearestHdi.via.padstack)} 孔 #${nearestHdi.via.id} 未找到对应差分网络的 HDI 或 SLP 孔`;
     }
     const centers = [...new Set(inRangeTemplates.map(template => parseFloat(template.differentialCenterDistance))
       .filter(value => value > 0).map(value => roundN(value, 4)))].sort((a, b) => a - b);
-    return `孔 #${via.id} 已在 ${roundN(nearestHdi.distance, 3)} mil 内关联同网络 ${viaCandidateLabel(nearestHdi.via.padstack)} 孔 #${nearestHdi.via.id}，` +
-      `该 ${viaCandidateLabel(nearestHdi.via.padstack)} 与差分 ${viaCandidateLabel(pairedHdi.via.padstack)} 孔 #${pairedHdi.via.id} 的实测中心距 ${roundN(pairedHdi.distance, 3)} mil 不满足规则 ${centers.join(' / ')} mil`;
+    return `孔 #${via.id} 的最近同网络候选 ${viaCandidateLabel(nearestHdi.via.padstack)} 孔 #${nearestHdi.via.id} 距离 ${roundN(nearestHdi.distance, 8)} mil，` +
+      `该 ${viaCandidateLabel(nearestHdi.via.padstack)} 与差分 ${viaCandidateLabel(pairedHdi.via.padstack)} 孔 #${pairedHdi.via.id} 的实测中心距 ${roundN(pairedHdi.distance, 8)} mil；搜索范围内规则中心距 ${centers.join(' / ')} mil，未找到满足关联条件的组合（还需满足层跨等条件）`;
   }
-  function buildUnmatchedAssociationResults(candidates, matchedVias, hdiByNet) {
+  function buildUnmatchedAssociationResults(candidates, hdiByNet) {
     const results = [];
-    candidates.forEach((info, via) => {
-      if (matchedVias.has(via)) return;
+    candidates.forEach((groups, via) => groups.forEach(info => {
       const netKey = String(via.net || '').trim().toLowerCase();
       const nearestHdi = nearestHdiCandidate(via, (hdiByNet.get(netKey) || []).filter(candidate => candidate !== via));
       const pairedHdi = findDifferentialHdiPair(nearestHdi && nearestHdi.via, hdiByNet);
-      const associationSummary = unmatchedAssociationSummary(via, info.templates, nearestHdi, pairedHdi);
-      info.layers.forEach(layer => results.push({
+      const names = info.templates.map(t => `【${t.name || t.id || '异型模板'}】`).join('、');
+      const associationSummary = unmatchedAssociationSummary(via, info.templates, nearestHdi, pairedHdi) + `；未命中关联条件的模板：${names}`;
+      const layer = info.layer; results.push({
         checkCategory: 'special_shape', checkCategoryName: '② 特定异型铜皮比对检查',
         templateIndex: null, templateId: 'special_shape_unmatched', templateName: '未匹配到适用异型铜皮模板',
         viaId: via.id, viaPadstack: via.padstack, viaNet: via.net, viaCoord: [via.x, via.y],
@@ -119,13 +119,13 @@ var geom = (typeof module === "object" && module.exports) ? require("./pour-geom
         pairedHdiViaPadstack: pairedHdi ? pairedHdi.via.padstack : null,
         actualDifferentialCenterDistance: pairedHdi ? pairedHdi.distance : null,
         expectedDifferentialCenterDistance: null, hdiSearchRadiusMm: null,
-        layer, expectedSet: Array.from(info.sets || []).join(' / ') || 'Shape', actualSet: null,
+        layer, expectedSet: info.expectedSet, actualSet: null,
         targetShapeId: null, targetShapeIds: [], actualShapeItemCount: 0,
         expectedShapeItemCount: null, actualArea: null, expectedArea: null, areaTolerance: null,
-        associationFailed: true, associationSummary, pass: false,
+        associationFailed: true, associationSummary, associationAttempts: info.templates.map(t => ({ name: t.name || t.id || '异型模板', summary: unmatchedAssociationSummary(via, [t], nearestHdi, pairedHdi) })), pass: false,
         message: `❌ 不符合：${associationSummary}`
-      }));
-    });
+      });
+    }));
     return results;
   }
   function checkSpecialShapedCopper(vias, shapes, templates = []) {
@@ -144,12 +144,12 @@ var geom = (typeof module === "object" && module.exports) ? require("./pour-geom
     const hdiIndexes = new Map(), allHdiIndex = buildPointGrid(allHdiVias, 20);
     hdiByNet.forEach((netVias, net) => hdiIndexes.set(net, buildPointGrid(netVias, 20)));
     const associationCandidates = new Map();
-    const matchedAssociationVias = new Set();
     templates.forEach((tmpl, tIdx) => {
       const padPattern = (tmpl.padstack || '').trim().toLowerCase();
       const expectedSet = normalizeSpecialShapeSet(tmpl.set, 'Shape');
-      const targetLayers = [...new Set(expandLayerRange(tmpl.layer, availableShapeLayers)
-        .map(layer => layer.trim().toUpperCase()))];
+      const seenLayers = new Set();
+      const targetLayers = expandLayerRange(tmpl.layer, availableShapeLayers).map(layer => layer.trim().toUpperCase())
+        .filter(layer => { const key = physicalLayerAlias(layer); if (seenLayers.has(key)) return false; seenLayers.add(key); return true; });
       const centerValue = parseFloat(tmpl.differentialCenterDistance);
       const radiusValue = parseFloat(tmpl.hdiSearchRadiusMm);
       const expectedCenterDistance = centerValue > 0 ? centerValue : null;
@@ -162,16 +162,6 @@ var geom = (typeof module === "object" && module.exports) ? require("./pour-geom
       const tolArea = tmpl.areaTolerance != null ? parseFloat(tmpl.areaTolerance) : 30.0;
       const matchedVias = vias.filter(via => !padPattern || padPattern === '*' ||
         via.padstack.toLowerCase().includes(padPattern));
-      if (padPattern && padPattern !== '*') matchedVias.forEach(via => {
-        let info = associationCandidates.get(via);
-        if (!info) {
-          info = { templates: [], layers: new Set(), sets: new Set() };
-          associationCandidates.set(via, info);
-        }
-        info.templates.push(tmpl);
-        info.sets.add(expectedSet);
-        targetLayers.forEach(layer => info.layers.add(layer));
-      });
       matchedVias.forEach(via => {
         const netKey = String(via.net || '').trim().toLowerCase();
         const needsHdi = expectedCenterDistance != null || hdiSearchRadiusMm != null;
@@ -181,9 +171,16 @@ var geom = (typeof module === "object" && module.exports) ? require("./pour-geom
           hdiIndexes.get(netKey), hdiSearchRadiusMil, hdiByNet, expectedCenterDistance, copperConnectedHdis);
         const nearbyHdi = association && association.nearbyHdi;
         const pairedHdi = association && association.pairedHdi;
-        if (needsHdi && !nearbyHdi) return;
-        if (expectedCenterDistance != null && !pairedHdi) return;
-        matchedAssociationVias.add(via);
+        if (needsHdi && (!nearbyHdi || (expectedCenterDistance != null && !pairedHdi))) {
+          if (!associationCandidates.has(via)) associationCandidates.set(via, new Map());
+          const groups = associationCandidates.get(via);
+          targetLayers.forEach(layer => {
+            const key = JSON.stringify([physicalLayerAlias(layer), expectedSet]);
+            if (!groups.has(key)) groups.set(key, { layer, expectedSet, templates: [] });
+            groups.get(key).templates.push(tmpl);
+          });
+          return;
+        }
         targetLayers.forEach(targetLayer => {
           const expectedIndexes = shapeIndexesBySet.get(expectedSet), bestShape = findAssociatedShapeItems(via, expectedIndexes && expectedIndexes.get(physicalLayerAlias(targetLayer)));
           const alternate = bestShape ? null : SPECIAL_SHAPE_SETS.filter(set => set !== expectedSet).map(set => ({ set, indexes: shapeIndexesBySet.get(set) }))
@@ -252,8 +249,8 @@ var geom = (typeof module === "object" && module.exports) ? require("./pour-geom
         });
       });
     });
-    results.push(...buildUnmatchedAssociationResults(associationCandidates, matchedAssociationVias, hdiByNet));
-    return results;
+    results.push(...buildUnmatchedAssociationResults(associationCandidates, hdiByNet));
+    return combineTemplateResults(results);
   }
   function checkIsolatedSmallCopper(shapes, vias, maxAreaThreshold = 500.0) {
     const results = [];
@@ -434,9 +431,9 @@ var geom = (typeof module === "object" && module.exports) ? require("./pour-geom
         if (s0.hdiSearchRadiusMm != null) hdiMetrics.push(`搜索距离 ≤ ${s0.hdiSearchRadiusMm} mm`);
         g.metricsStr = s0.associationFailed ? s0.associationSummary :
           (hdiMetrics.length ? hdiMetrics.join('；') + '；' : '') + subs.map(s => `${s.layer}【${s.templateName}】Set=${s.expectedSet}，实测 ${roundN(s.actualArea, 1)} / 要求 ${roundN(s.expectedArea, 1)} ±${s.areaTolerance} sq mil`).join('；');
-        g.message = s0.associationFailed ? s0.message : (allPass
+        g.message = allPass
           ? `✅ 符合：孔 #${g.viaId} 在目标层【${g.layerListStr}】的 ${subs.length} 项异型铜皮要求均匹配【${templateNames.join('、')}】`
-          : failedSubs.map(s => s.message).join('；'));
+          : failedSubs.map(s => s.message).join('；');
       } else if (g.checkCategory === 'trace_ref_margin') {
         const failedSubs = subs.filter(s => !s.pass);
         const s0 = subs[0];
