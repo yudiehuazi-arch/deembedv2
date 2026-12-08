@@ -541,6 +541,8 @@ function runMasterInspection() {
   $('kpiShapeCount').textContent = State.elements.shapes.length;
   renderDataIngestionBoxes();
 
+  try { if (ctx.tPour) PourChecker.validateTemplateDistances(State.rules.specialShapeTemplates || []); } catch (error) { alert(error.message); return; }
+
   State.allChecks = [
     ...runTraceEngine(ctx),
     ...runCopperEngine(ctx),

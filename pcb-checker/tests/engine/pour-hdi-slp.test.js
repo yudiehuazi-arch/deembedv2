@@ -9,7 +9,7 @@ function run(vias, params) { return P.checkSpecialShapedCopper(vias,[shape],[{..
 for (const [candidate,mate] of [['HDI_P','HDI_N'], ['slp_P','sLp_N'], ['HDI_P','SLP_N'], ['sLp_P','hDi_N']]) {
   const vias = [target, {id:2,x:2,y:0,padstack:candidate,net:'PAIR_P'}, {id:3,x:12,y:0,padstack:mate,net:'PAIR_N'}];
   for (const config of [
-    {differentialCenterDistance:10}, {hdiSearchRadiusMm:0.1},
+    {hdiSearchRadiusMm:0.1},
     {differentialCenterDistance:10,hdiSearchRadiusMm:0.1}
   ]) {
     const result = run(vias,config);
@@ -19,7 +19,7 @@ for (const [candidate,mate] of [['HDI_P','HDI_N'], ['slp_P','sLp_N'], ['HDI_P','
     if (config.differentialCenterDistance && /slp/i.test(mate)) assert.match(result.message, /差分 SLP 孔 #3/);
   }
 }
-console.log('  PASS 仅中心距、仅搜索距离及两者同时配置均支持 HDI/SLP 混合和大小写');
+console.log('  PASS 仅搜索距离及两者同时配置均支持 HDI/SLP 混合和大小写');
 const slp = {id:2,x:2,y:0,padstack:'SLP_SIGNAL',net:'PAIR_P'};
 const mate = {id:3,x:12,y:0,padstack:'SLP_MATE',net:'PAIR_N'};
 let r = run([target,slp,mate],{hdiSearchRadiusMm:0.0254});

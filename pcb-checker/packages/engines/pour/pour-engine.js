@@ -17,10 +17,8 @@ var geom = (typeof module === "object" && module.exports) ? require("./pour-geom
     buildBBoxGrid = geom.buildBBoxGrid, queryBBoxGrid = geom.queryBBoxGrid, physicalLayerAlias = geom.physicalLayerAlias;
   var expandLayerRange = parser.expandLayerRange, parsePcbElements = parser.parsePcbElements, normalizeSpecialShapeSet = parser.normalizeSpecialShapeSet, SPECIAL_SHAPE_SETS = parser.SPECIAL_SHAPE_SETS;
   var parseShapeBlock = parser.parseShapeBlock, findAssociatedShapeItems = parser.findAssociatedShapeItems, buildShapePointIndexes = parser.buildShapePointIndexes;
-  var findCopperConnectedHdiCandidates = hdiAssociation.findCopperConnectedHdiCandidates,
-    findTemplateHdiAssociation = hdiAssociation.findTemplateHdiAssociation,
-    nearestHdiCandidate = hdiAssociation.nearestHdiCandidate,
-    findDifferentialHdiPair = hdiAssociation.findDifferentialHdiPair, combineTemplateResults = hdiAssociation.combineTemplateResults;
+  var nearestHdiCandidate = hdiAssociation.nearestHdiCandidate,
+    findDifferentialHdiPair = hdiAssociation.findDifferentialHdiPair, planTemplateAssociations = hdiAssociation.planTemplateAssociations;
   function checkViaLayerCoverage(vias, shapes, rules = [], availableLayers = []) {
     const results = [];
     const shapesByLayer = new Map();
@@ -129,6 +127,7 @@ var geom = (typeof module === "object" && module.exports) ? require("./pour-geom
     return results;
   }
   function checkSpecialShapedCopper(vias, shapes, templates = []) {
+    hdiAssociation.validateTemplateDistances(templates);
     const results = [];
     const availableShapeLayers = [...new Set(shapes.map(shape => String(shape.layer || '').toUpperCase()).filter(Boolean))];
     const shapeIndexesBySet = new Map(SPECIAL_SHAPE_SETS.map(set => [set,
@@ -144,6 +143,7 @@ var geom = (typeof module === "object" && module.exports) ? require("./pour-geom
     const hdiIndexes = new Map(), allHdiIndex = buildPointGrid(allHdiVias, 20);
     hdiByNet.forEach((netVias, net) => hdiIndexes.set(net, buildPointGrid(netVias, 20)));
     const associationCandidates = new Map();
+    const plans = planTemplateAssociations(vias, templates, availableShapeLayers, shapeIndexesBySet, allHdiIndex, hdiByNet, hdiIndexes);
     templates.forEach((tmpl, tIdx) => {
       const padPattern = (tmpl.padstack || '').trim().toLowerCase();
       const expectedSet = normalizeSpecialShapeSet(tmpl.set, 'Shape');
@@ -154,7 +154,6 @@ var geom = (typeof module === "object" && module.exports) ? require("./pour-geom
       const radiusValue = parseFloat(tmpl.hdiSearchRadiusMm);
       const expectedCenterDistance = centerValue > 0 ? centerValue : null;
       const hdiSearchRadiusMm = radiusValue > 0 ? radiusValue : null;
-      const hdiSearchRadiusMil = hdiSearchRadiusMm == null ? null : hdiSearchRadiusMm * MIL_PER_MM;
       if (!targetLayers.length) return;
       const tmplName = tmpl.name || `异型铜皮模板_${tIdx + 1}`;
       const expectedArea = tmpl.expectedArea || (tmpl.shape ? tmpl.shape.area : 0);
@@ -163,12 +162,11 @@ var geom = (typeof module === "object" && module.exports) ? require("./pour-geom
       const matchedVias = vias.filter(via => !padPattern || padPattern === '*' ||
         via.padstack.toLowerCase().includes(padPattern));
       matchedVias.forEach(via => {
-        const netKey = String(via.net || '').trim().toLowerCase();
-        const needsHdi = expectedCenterDistance != null || hdiSearchRadiusMm != null;
-        const copperConnectedHdis = !needsHdi ? [] : findCopperConnectedHdiCandidates(via, targetLayers,
-          shapeIndexesBySet.get('Shape'), allHdiIndex, hdiSearchRadiusMil);
-        const association = !needsHdi ? null : findTemplateHdiAssociation(via, hdiByNet.get(netKey),
-          hdiIndexes.get(netKey), hdiSearchRadiusMil, hdiByNet, expectedCenterDistance, copperConnectedHdis);
+        const plan = plans.get(via), bounded = hdiSearchRadiusMm != null;
+        if (!plan || (plan.hasNear && !bounded) || (!plan.hasNear && plan.hasFallback && bounded)) return;
+        if (plan.hasNear && expectedCenterDistance != null && ((plan.center == null && plan.hasRadiusOnly) || (plan.center != null && Math.abs(expectedCenterDistance - plan.center) > hdiAssociation.CENTER_DISTANCE_TOLERANCE))) return;
+        const needsHdi = bounded;
+        const association = bounded && plan.entries.get(tIdx) ? plan.entries.get(tIdx).association : null;
         const nearbyHdi = association && association.nearbyHdi;
         const pairedHdi = association && association.pairedHdi;
         if (needsHdi && (!nearbyHdi || (expectedCenterDistance != null && !pairedHdi))) {
@@ -250,7 +248,7 @@ var geom = (typeof module === "object" && module.exports) ? require("./pour-geom
       });
     });
     results.push(...buildUnmatchedAssociationResults(associationCandidates, hdiByNet));
-    return combineTemplateResults(results);
+    return results;
   }
   function checkIsolatedSmallCopper(shapes, vias, maxAreaThreshold = 500.0) {
     const results = [];

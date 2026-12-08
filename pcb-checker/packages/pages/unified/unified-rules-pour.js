@@ -151,6 +151,7 @@ function savePourShapeFromModal() {
   const diffCenterDistance = centerInput > 0 ? centerInput : null;
   const hdiRadiusInput = parseFloat($('modalPourShapeInpHdiRadius').value);
   const hdiSearchRadiusMm = hdiRadiusInput > 0 ? hdiRadiusInput : null;
+  if (diffCenterDistance != null && hdiSearchRadiusMm == null) { alert('配置差分孔中心距时必须同时配置 HDI/SLP 搜索距离；请补充搜索距离或删除中心距。'); return; }
   const layer = $('modalPourShapeInpLayer').value.trim() || '02G01P';
   const set = PourChecker.normalizeSpecialShapeSet($('modalPourShapeInpSet').value, 'Shape');
   const tol = parseFloat($('modalPourShapeInpTol').value) || 30.0;

@@ -360,6 +360,7 @@ test('异型铜皮模板读取并预览全部 Shape Item，而非只取第一个
   $('modalR2InpName').value = '多 Item 模板';
   $('modalR2InpPadstack').value = 'MULTI_TARGET';
   $('modalR2InpDiffDist').value = '1';
+  $('modalR2InpHdiRadius').value = '0.175';
   $('modalR2InpLayer').value = '02G01P';
   $('modalR2InpTol').value = '0.1';
   $('modalR2TxtShape').value = MULTI_SHAPE_TXT;
@@ -1122,7 +1123,7 @@ test('大文件仅在文本框显示截断预览，并通过 Web Worker 后台�
 
   const workerSource = fs.readFileSync(path.join(__dirname, '../../packages/pages/pour/pour-check-worker.js'), 'utf8');
   if (!workerSource.includes('importScripts') || !workerSource.includes('runAllCopperChecks')) throw new Error('后台检查线程未加载铜皮引擎');
-  if ((workerSource.match(/\?v=104/g) || []).length !== 5) throw new Error('后台检查线程未使用当前铜皮引擎缓存版本');
+  if ((workerSource.match(/\?v=105/g) || []).length !== 5) throw new Error('后台检查线程未使用当前铜皮引擎缓存版本');
   const OriginalWorker = w.Worker;
   let workerUrl = '', postedText = '', terminated = false;
   function FakeWorker(url) { workerUrl = url; }

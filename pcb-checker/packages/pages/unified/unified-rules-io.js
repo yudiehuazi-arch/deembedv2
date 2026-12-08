@@ -139,7 +139,8 @@ function handleRulesFile(e) {
         UnifiedDfmLayerRules.saveDefaults();
       }
       if (r.pourRule1) State.rules.pourRule1 = r.pourRule1;
-      if (r.specialShapeTemplates) State.rules.specialShapeTemplates = normalizeSpecialShapeTemplates(r.specialShapeTemplates);
+      if (r.specialShapeTemplates) { State.rules.specialShapeTemplates = normalizeSpecialShapeTemplates(r.specialShapeTemplates);
+        try { PourChecker.validateTemplateDistances(State.rules.specialShapeTemplates); } catch (warning) { alert(warning.message); } }
       if (r.pourRule3) State.rules.pourRule3 = r.pourRule3;
       renderRulesUI();
       if (State.rawText) runMasterInspection();
@@ -424,6 +425,7 @@ function handlePourRulesFile(e) {
 
       if (r.specialShapeTemplates && Array.isArray(r.specialShapeTemplates)) {
         State.rules.specialShapeTemplates = normalizeSpecialShapeTemplates(r.specialShapeTemplates);
+        try { PourChecker.validateTemplateDistances(State.rules.specialShapeTemplates); } catch (warning) { alert(warning.message); }
       }
 
       if (r.traceMarginRules && Array.isArray(r.traceMarginRules)) {

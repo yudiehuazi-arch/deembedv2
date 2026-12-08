@@ -310,7 +310,7 @@ console.log('== 铜皮五项检查引擎单元测试 ==');
   const templates = [
     {
       id: 'tmpl_1', name: 'L2特定异型铜皮',
-      padstack: 'BGA_3510', differentialCenterDistance: 10.0, layer: '02G01P；L3',
+      padstack: 'BGA_3510', differentialCenterDistance: 10.0, hdiSearchRadiusMm: 0.175, layer: '02G01P；L3',
       expectedArea: 452.38, areaTolerance: 10.0
     }
   ];
@@ -322,7 +322,7 @@ console.log('== 铜皮五项检查引擎单元测试 ==');
   assert.ok(res.filter(item => item.layer === 'L3').every(item => !item.pass));
   assert.ok(res.every(item => item.actualDifferentialCenterDistance === 10));
   assert.ok(res.every(item => item.hdiAssociationDistance === 1));
-  assert.ok(res.every(item => [12, 13].includes(item.actualHdiViaId) && [12, 13].includes(item.pairedHdiViaId) && item.hdiSearchRadiusMm === null), '未配置 HDI 搜索距离时不得恢复默认值');
+  assert.ok(res.every(item => [12, 13].includes(item.actualHdiViaId) && [12, 13].includes(item.pairedHdiViaId) && item.hdiSearchRadiusMm === 0.175), '已配置搜索距离须保留');
   const grouped = groupResultsByTargetObject(res);
   assert.strictEqual(grouped.length, 2, '每颗差分孔的多个目标层应汇总为一个对象');
   assert.ok(grouped.every(item => !item.pass && item.failCount === 1 && item.subRecords.length === 2 && item.layerListStr.includes('L3')));
@@ -388,27 +388,26 @@ console.log('== 铜皮五项检查引擎单元测试 ==');
     { id: 213, layer: 'L2', area: 100, centroid: { x: 60, y: 0 } }
   ];
   const templates = [
-    { id: 'distance_2', name: '中心距2模板', padstack: 'TYPE_A', differentialCenterDistance: 2.009, layer: 'L2', expectedArea: 100, areaTolerance: 1 },
-    { id: 'outside_tolerance', name: '中心距超容差模板', padstack: 'TYPE_A', differentialCenterDistance: 2.011, layer: 'L2', expectedArea: 999, areaTolerance: 1 },
-    { id: 'distance_5', name: '中心距5模板', padstack: 'TYPE_A', differentialCenterDistance: 5, layer: 'L2', expectedArea: 100, areaTolerance: 1 },
-    { id: 'inclusive_boundary', name: '中心距模板（不限制搜索距离）', padstack: 'TYPE_A', differentialCenterDistance: defaultRadiusMil, layer: 'L2', expectedArea: 100, areaTolerance: 1 },
+    { id: 'distance_2', name: '中心距2模板', padstack: 'TYPE_A', differentialCenterDistance: 2.009, hdiSearchRadiusMm: 1, layer: 'L2', expectedArea: 100, areaTolerance: 1 },
+    { id: 'outside_tolerance', name: '中心距超容差模板', padstack: 'TYPE_A', differentialCenterDistance: 2.011, hdiSearchRadiusMm: 1, layer: 'L2', expectedArea: 999, areaTolerance: 1 },
+    { id: 'distance_5', name: '中心距5模板', padstack: 'TYPE_A', differentialCenterDistance: 5, hdiSearchRadiusMm: 1, layer: 'L2', expectedArea: 100, areaTolerance: 1 },
+    { id: 'inclusive_boundary', name: '中心距边界模板', padstack: 'TYPE_A', differentialCenterDistance: defaultRadiusMil, hdiSearchRadiusMm: 1, layer: 'L2', expectedArea: 100, areaTolerance: 1 },
     { id: 'narrow_search', name: '修改后搜索距离过小模板', padstack: 'TYPE_A', differentialCenterDistance: 2, hdiSearchRadiusMm: 0.05, layer: 'L2', expectedArea: 999, areaTolerance: 1 }
   ];
   const res = checkSpecialShapedCopper(vias, shapes, templates);
   const matched = res.filter(item => !item.associationFailed);
   const unmatched = res.filter(item => item.associationFailed);
-  assert.strictEqual(res.length, 4, '三颗命中模板的 Via 与一颗未命中模板的 Via 都应生成结果');
+  assert.strictEqual(res.length, 5, '三个命中方案及两条关联失败检查均须保留');
   assert.deepStrictEqual(matched.map(item => item.viaId).sort((a, b) => a - b), [20, 21, 23]);
   assert.deepStrictEqual(matched.map(item => item.templateId).sort(), ['distance_2', 'distance_5', 'inclusive_boundary']);
-  assert.ok(matched.every(item => item.pass && item.hdiSearchRadiusMm === null), '未配置搜索距离时仅应用中心距约束');
+  assert.ok(matched.every(item => item.pass && item.hdiSearchRadiusMm === 1), '搜索距离必须和中心距同时配置');
   assert.strictEqual(res.find(item => item.viaId === 20).actualHdiViaId, 30, '多个/等距候选必须稳定选择最近且 ID 较小的 HDI Via');
   assert.strictEqual(res.find(item => item.viaId === 20).actualDifferentialCenterDistance, 2);
   assert.strictEqual(res.find(item => item.viaId === 21).actualHdiViaId, 34, '网络匹配应忽略大小写');
-  assert.ok(Math.abs(res.find(item => item.viaId === 23).actualDifferentialCenterDistance - defaultRadiusMil) < 1e-9, '未配置搜索距离时仍应按中心距找到同网络 HDI 孔');
-  assert.strictEqual(unmatched.length, 1, '无同网络 HDI 候选的目标 Via 不得静默消失');
-  assert.strictEqual(unmatched[0].viaId, 22);
-  assert.ok(!unmatched[0].pass && /HDI 搜索范围.*未找到同网络/.test(unmatched[0].associationSummary));
-  assert.ok(!res.some(item => item.templateId === 'narrow_search'), '缩小可配置搜索距离后不得关联范围外 HDI Via');
+  assert.ok(Math.abs(res.find(item => item.viaId === 23).actualDifferentialCenterDistance - defaultRadiusMil) < 1e-9, '按配置的搜索距离和中心距找到同网络 HDI 孔');
+  assert.strictEqual(unmatched.length, 2, '无候选及选定方案内的超距规则均须报错');
+  assert.ok(unmatched.find(item => item.viaId === 22 && /HDI 搜索范围.*未找到同网络/.test(item.associationSummary)));
+  assert.ok(unmatched.find(item => item.viaId === 20 && /修改后搜索距离过小模板/.test(item.associationSummary)));
   assert.deepStrictEqual(matched.map(item => item.pairedHdiViaId).sort((a, b) => a - b), [37, 39, 40], '中心距必须来自同网络 HDI 与差分网络 HDI');
   console.log('  PASS  第二项：目标 Via 搜索同网络 HDI，再按差分 HDI 孔距选择模板');
 }
@@ -482,7 +481,7 @@ console.log('== 铜皮五项检查引擎单元测试 ==');
   console.log('  PASS  第二项：按 Top 铜皮定位改名 HDI 与兼容差分孔，并将铜皮/HDI 网络不一致明确判为异常');
 }
 
-// 4.2 差分孔中心距与 HDI 搜索距离分别可选，且只应用已配置字段
+// 4.2 差分中心距必须配搜索距离；两项均留空或仅搜索距离均有效
 {
   const vias = [
     { id: 40, x: 0, y: 0, padstack: 'OPT_NONE', net: 'NO_HDI' },
@@ -504,15 +503,14 @@ console.log('== 铜皮五项检查引擎单元测试 ==');
     { id: 'optional_radius', name: '仅搜索距离', padstack: 'OPT_RADIUS', differentialCenterDistance: null, hdiSearchRadiusMm: 0.1, layer: 'L2', expectedArea: 100, areaTolerance: 1 },
     { id: 'optional_both', name: '两者均配置', padstack: 'OPT_BOTH', differentialCenterDistance: 2, hdiSearchRadiusMm: 0.1, layer: 'L2', expectedArea: 100, areaTolerance: 1 }
   ];
-  const res = checkSpecialShapedCopper(vias, shapes, templates);
-  assert.strictEqual(res.length, 4, '四种可选字段组合都应生成检查结果');
+  assert.throws(() => checkSpecialShapedCopper(vias, shapes, templates), /仅中心距.*搜索距离/);
+  const res = checkSpecialShapedCopper(vias, shapes, templates.filter(t => t.id !== 'optional_center'));
+  assert.strictEqual(res.length, 3, '有效的三种字段组合都应生成检查结果');
   assert.ok(res.every(item => item.pass));
   const byTemplate = new Map(res.map(item => [item.templateId, item]));
   assert.strictEqual(byTemplate.get('optional_none').actualHdiViaId, null, '两项留空时不得要求附近存在 HDI 孔');
   assert.strictEqual(byTemplate.get('optional_none').expectedDifferentialCenterDistance, null);
   assert.strictEqual(byTemplate.get('optional_none').hdiSearchRadiusMm, null);
-  assert.strictEqual(byTemplate.get('optional_center').actualDifferentialCenterDistance, 10, '仅中心距时不得套用旧的 0.175 mm 最大搜索距离');
-  assert.strictEqual(byTemplate.get('optional_center').hdiSearchRadiusMm, null);
   assert.strictEqual(byTemplate.get('optional_radius').expectedDifferentialCenterDistance, null, '仅搜索距离时不得套用中心距默认值');
   assert.strictEqual(byTemplate.get('optional_radius').hdiAssociationDistance, 3);
   assert.strictEqual(byTemplate.get('optional_radius').actualDifferentialCenterDistance, null);
@@ -521,9 +519,8 @@ console.log('== 铜皮五项检查引擎单元测试 ==');
   assert.ok(!/HDI|中心距|搜索距离/.test(byTemplate.get('optional_none').message), '两项留空时结果描述不得虚构 HDI 约束');
   const grouped = new Map(groupResultsByTargetObject(res).map(item => [item.viaId, item]));
   assert.ok(!/中心距|搜索距离|HDI/.test(grouped.get(40).metricsStr));
-  assert.ok(/中心距规则 10 mil/.test(grouped.get(41).metricsStr) && !/搜索距离/.test(grouped.get(41).metricsStr));
   assert.ok(!/中心距规则/.test(grouped.get(42).metricsStr) && /搜索距离 ≤ 0.1 mm/.test(grouped.get(42).metricsStr));
-  console.log('  PASS  第二项：中心距与 HDI 搜索距离支持均留空、仅中心距、仅搜索距离和同时配置');
+  console.log('  PASS  第二项：中心距配置必须有搜索距离；均留空、仅搜索距离和同时配置可用');
 }
 
 // 4.3 已启用 HDI 搜索距离时，无同网络 HDI 或最近 HDI 超出范围都必须明确提示

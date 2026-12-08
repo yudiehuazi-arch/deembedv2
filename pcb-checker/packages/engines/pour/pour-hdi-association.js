@@ -140,21 +140,47 @@
     return mateNet ? nearestHdiCandidate(hdi, hdiByNet.get(mateNet.toLowerCase())) : null;
   }
 
-  // 每个孔的同一物理层和 Set 为独立检查项；其中任意规则通过即可。
-  function combineTemplateResults(results) {
-    const groups = new Map();
-    results.forEach(record => {
-      const key = JSON.stringify([record.viaId, physicalLayerAlias(record.layer), record.expectedSet]);
-      if (!groups.has(key)) groups.set(key, []);
-      groups.get(key).push(record);
+  /** 先为每颗目标孔选择有/无搜索距离类和一个实际差分中心距方案。 */
+  function planTemplateAssociations(vias, templates, availableLayers, shapeIndexesBySet, allHdiIndex, hdiByNet, hdiIndexes) {
+    const plans = new Map();
+    templates.forEach((template, index) => {
+      const pad = String(template.padstack || '').trim().toLowerCase();
+      const radius = parseFloat(template.hdiSearchRadiusMm);
+      const center = parseFloat(template.differentialCenterDistance);
+      const layers = parser.expandLayerRange(template.layer, availableLayers);
+      if (!layers.length) return;
+      vias.forEach(via => {
+        if (pad && pad !== '*' && !String(via.padstack || '').toLowerCase().includes(pad)) return;
+        if (!plans.has(via)) plans.set(via, { entries: new Map(), hasFallback: false, hasNear: false, hasRadiusOnly: false, schemes: [] });
+        const plan = plans.get(via);
+        if (!(radius > 0)) { plan.hasFallback = true; return; }
+        const net = String(via.net || '').trim().toLowerCase(), maxDistance = radius * geom.MIL_PER_MM;
+        const copper = findCopperConnectedHdiCandidates(via, layers, shapeIndexesBySet.get('Shape'), allHdiIndex, maxDistance);
+        const nearby = findTemplateHdiAssociation(via, hdiByNet.get(net), hdiIndexes.get(net), maxDistance, hdiByNet, null, copper);
+        const association = center > 0 ? findTemplateHdiAssociation(via, hdiByNet.get(net), hdiIndexes.get(net),
+          maxDistance, hdiByNet, center, copper) : nearby;
+        plan.entries.set(index, { nearby, association });
+        if (nearby) plan.hasNear = true;
+        if (nearby && !(center > 0)) plan.hasRadiusOnly = true;
+        if (association && center > 0) plan.schemes.push({ center, association });
+      });
     });
-    return Array.from(groups.values(), attempts => {
-      const winner = attempts.find(record => record.pass) || attempts.find(record => !record.associationFailed) || attempts[0];
-      if (attempts.length === 1) return winner;
-      const applicable = attempts.filter(record => !record.associationFailed);
-      return Object.assign({}, winner, { templateAttempts: attempts,
-        message: winner.pass ? winner.message : (applicable.length ? applicable : attempts).map(record => record.message).join('；') });
+    plans.forEach(plan => {
+      plan.schemes.sort((a, b) => {
+        const x = a.association.nearbyHdi, y = b.association.nearbyHdi;
+        return (x.associationMode === 'copper_connected' ? 0 : 1) - (y.associationMode === 'copper_connected' ? 0 : 1) ||
+          x.distance - y.distance || String(x.via.id).localeCompare(String(y.via.id), undefined, {numeric:true}) ||
+          Math.abs(a.association.pairedHdi.distance - a.center) - Math.abs(b.association.pairedHdi.distance - b.center) ||
+          a.center - b.center;
+      });
+      plan.center = plan.schemes.length ? plan.schemes[0].association.pairedHdi.distance : null;
     });
+    return plans;
+  }
+  function validateTemplateDistances(templates) {
+    const invalid = (templates || []).filter(t => parseFloat(t.differentialCenterDistance) > 0 && !(parseFloat(t.hdiSearchRadiusMm) > 0));
+    if (invalid.length) throw new Error('异型铜皮模板配置无效：' + invalid.map(t => '【' + (t.name || t.id || '未命名') + '】').join('、') +
+      '已配置差分孔中心距，但未配置 HDI/SLP 搜索距离；请补充搜索距离或删除中心距。');
   }
 
   return {
@@ -162,6 +188,8 @@
     findTemplateHdiAssociation,
     nearestHdiCandidate,
     findDifferentialHdiPair,
-    combineTemplateResults
+    planTemplateAssociations,
+    validateTemplateDistances,
+    CENTER_DISTANCE_TOLERANCE
   };
 });

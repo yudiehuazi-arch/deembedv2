@@ -24,7 +24,6 @@
     var number = parseFloat(value);
     return number > 0 ? number : null;
   }
-
   function normalizeRule2Set(value) {
     var PC = root.PourChecker;
     return PC && PC.normalizeSpecialShapeSet ? PC.normalizeSpecialShapeSet(value, 'Shape') :
@@ -37,7 +36,6 @@
     renderRule2Table();
     renderRule3Table();
   }
-
   function renderRule1Table() {
     var tbody = document.getElementById('tblRule1Body');
     var countEl = document.getElementById('lblR1Count');
@@ -57,13 +55,11 @@
       '</tr>';
     }).join('');
   }
-
   function drawShapeThumb(canvasId, template) {
     if (!root.drawShapePreviewCanvas) return;
     var shape = root.resolveShapePreview ? root.resolveShapePreview(template) : template.shape;
     root.drawShapePreviewCanvas(document.getElementById(canvasId), shape);
   }
-
   function renderRule2Table() {
     var tbody = document.getElementById('tblRule2Body');
     var countEl = document.getElementById('lblR2Count');
@@ -83,7 +79,7 @@
         '<td><strong>' + esc(t.name) + '</strong></td>' +
         '<td><span class="badge-tag copper">' + esc(t.padstack) + '</span></td>' +
         '<td><strong>' + (centerText == null ? '<span class="hint">未启用</span>' : esc(U.text(centerText))) + '</strong></td>' +
-        '<td><strong>' + (radiusText == null ? '<span class="hint">未启用</span>' : esc(U.text(radiusText / 0.0254))) + '</strong></td>' +
+        '<td><strong>' + (radiusText == null ? (centerText == null ? '<span class="hint">未启用</span>' : '<span class="badge-tag bad">需补充搜索距离</span>') : esc(U.text(radiusText / 0.0254))) + '</strong></td>' +
         '<td><span class="badge-tag gray">' + esc(t.layer) + '</span></td>' +
         '<td><span class="badge-tag gray">' + esc(normalizeRule2Set(t.set)) + '</span></td>' +
         '<td><strong>' + esc(areaNum) + ' ' + esc(U.unit(2)) + '</strong> ±' + esc(U.number(t.areaTolerance, 2)) + '</td>' +
@@ -101,7 +97,6 @@
       });
     });
   }
-
   function renderRule3Table() {
     var tbody = document.getElementById('tblRule3Body');
     var countEl = document.getElementById('lblR3Count');
@@ -128,12 +123,10 @@
     var m = document.getElementById(id);
     if (m) m.classList.add('open');
   }
-
   function closeModal(id) {
     var m = document.getElementById(id);
     if (m) m.classList.remove('open');
   }
-
   function openAddRule1Modal() {
     State.editingIndex = -1;
     document.getElementById('modalR1Title').textContent = '新增孔铺铜覆盖规则';
@@ -143,7 +136,6 @@
     renderHistoryChips();
     openModal('modalRule1');
   }
-
   function openEditRule1Modal(idx) {
     State.editingIndex = idx;
     var r = State.viaCoverageRules[idx];
@@ -270,6 +262,7 @@
     var diffDist = diffInput == null ? null : U.toMil(diffInput);
     var hdiInput = optionalPositive(document.getElementById('modalR2InpHdiRadius').value);
     var hdiSearchRadiusMm = hdiInput == null ? null : U.toMil(hdiInput) * 0.0254;
+    if (diffDist != null && hdiSearchRadiusMm == null) { root.alert('配置差分孔中心距时必须同时配置 HDI/SLP 搜索距离；请补充搜索距离或删除中心距。'); return; }
     var layer = document.getElementById('modalR2InpLayer').value.trim();
     var set = normalizeRule2Set(document.getElementById('modalR2InpSet').value);
     var tolInput = parseFloat(document.getElementById('modalR2InpTol').value) || U.fromMil(30, 2);
@@ -499,13 +492,15 @@
         var raw = String(e.target.result || '').replace(/^\uFEFF/, '').trim();
         var data = JSON.parse(raw);
         applyRuleSnapshot(data, true);
+        var warning = '';
+        try { root.PourChecker.validateTemplateDistances(State.specialShapeTemplates); } catch (error) { warning = error.message; root.alert(warning); }
         var statusEl = document.getElementById('lblRuleFileStatus');
         if (statusEl) {
           statusEl.style.display = 'block';
           statusEl.textContent = '已从「' + file.name + '」载入 ' +
             State.viaCoverageRules.length + ' 条孔铺铜规则、' +
             State.specialShapeTemplates.length + ' 条异型模板、' +
-            State.traceMarginRules.length + ' 条走线参考层投影与邻近铜规则。';
+            State.traceMarginRules.length + ' 条走线参考层投影与邻近铜规则。' + (warning ? ' ' + warning : '');
         }
         event.target.value = '';
       } catch (err) {
