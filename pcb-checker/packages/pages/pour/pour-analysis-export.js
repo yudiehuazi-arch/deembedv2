@@ -36,7 +36,7 @@
       '',
       '## 2. 分类规律与整改措施',
       '### ① 孔经过层铺铜覆盖检查: ' + categoryStat('via_coverage', State.summary.breakdown.viaCoverageDefects),
-      '- 整改措施: 在相关内层补充参考铜皮，或周边 30–50 mil 增设 GND 回流孔。',
+      '- 整改措施: 在相关内层补充参考铜皮，或周边 ' + root.PourUnits.number(30) + '–' + root.PourUnits.text(50) + ' 增设 GND 回流孔。',
       '',
       '### ② 特定异型铜皮比对检查: ' + categoryStat('special_shape', State.summary.breakdown.specialShapeDefects),
       '- 整改措施: 核查指定层异型铜皮自动生成规则并修复反焊盘切割区域。',

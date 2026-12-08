@@ -6,7 +6,7 @@
   if (typeof document === 'undefined') return;
 
   var State = root.State;
-  var WORKER_URL = 'packages/pages/pour/pour-check-worker.js?v=98';
+  var WORKER_URL = 'packages/pages/pour/pour-check-worker.js?v=99';
   var LARGE_FILE_LIMIT = 2 * 1024 * 1024;
   var PREVIEW_CHARS = 200000;
   var IDLE_BUTTON_TEXT = '▶ 运行铜皮五项检查';
@@ -117,6 +117,7 @@
     root.fetch('sample/铜皮数据示例.txt')
       .then(function (response) { return response.text(); })
       .then(function (text) {
+        root.PourUnits.select('mil');
         setImportedText(text, '铜皮数据示例.txt', text.length);
         executeCopperChecks();
       })
@@ -124,9 +125,10 @@
   }
 
   function readCheckConfig() {
-    State.smallCopperAreaThreshold = parseFloat(document.getElementById('rule4InpArea').value) || 500.0;
-    State.minArcRadius = parseFloat(document.getElementById('rule5InpRadius').value) || 10.0;
+    State.smallCopperAreaThreshold = root.PourUnits.toMil(parseFloat(document.getElementById('rule4InpArea').value) || root.PourUnits.fromMil(500, 2), 2);
+    State.minArcRadius = root.PourUnits.toMil(parseFloat(document.getElementById('rule5InpRadius').value) || root.PourUnits.fromMil(10), 1);
     return {
+      dataUnit: State.dataUnit,
       viaCoverageRules: State.viaCoverageRules,
       specialShapeTemplates: State.specialShapeTemplates,
       traceMarginRules: State.traceMarginRules,
@@ -174,12 +176,14 @@
   }
 
   function runOnMainThread(text, config) {
+    var runId = ++State.checkRunId;
     setRunStatus('正在执行五项几何检查...', true);
     root.setTimeout(function () {
       try {
-        completeCheck(root.PourChecker.runAllCopperChecks(text, config));
+        if (runId !== State.checkRunId) return;
+        completeCheck(root.PourChecker.runAllCopperChecks(text, config), runId);
       } catch (error) {
-        failCheck(error);
+        failCheck(error, runId);
       }
     }, 30);
   }
@@ -204,11 +208,11 @@
   }
 
   function cancelCopperChecks() {
-    if (!State.checkWorker) return false;
+    var running = !!State.checkWorker || !!(runButton() && runButton().disabled);
     State.checkRunId++;
     terminateWorker();
     resetRunStatus();
-    return true;
+    return running;
   }
 
   function executeCopperChecks() {

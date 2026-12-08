@@ -4,12 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>PCB 铜皮检查工具</title>
-<link rel="stylesheet" href="assets/styles/tokens.css?v=98">
-<link rel="stylesheet" href="assets/styles/eda-shell.css?v=98">
-<link rel="stylesheet" href="assets/styles/eda-dock.css?v=98">
-<link rel="stylesheet" href="assets/styles/components.css?v=98">
-<link rel="stylesheet" href="assets/styles/pages/pour.css?v=98">
-<link rel="stylesheet" href="assets/styles/check-guide.css?v=98">
+<link rel="stylesheet" href="assets/styles/tokens.css?v=99">
+<link rel="stylesheet" href="assets/styles/eda-shell.css?v=99">
+<link rel="stylesheet" href="assets/styles/eda-dock.css?v=99">
+<link rel="stylesheet" href="assets/styles/components.css?v=99">
+<link rel="stylesheet" href="assets/styles/pages/pour.css?v=99">
+<link rel="stylesheet" href="assets/styles/check-guide.css?v=99">
 </head>
 <body class="eda-workbench">
 
@@ -91,6 +91,13 @@
 
     <!-- ================= ① 规则约束配置 ================= -->
     <section id="tabRules" class="tab active">
+      <div class="card" id="cardPourDataUnit">
+        <h2>设置导入数据单位</h2>
+        <div class="form-item"><label for="selPourDataUnit">数据单位</label>
+          <select id="selPourDataUnit" data-no-persist><option value="mil">Mil</option><option value="inch">Inch</option><option value="micron">Micron</option><option value="mm">Millimeter</option><option value="cm">Centimeter</option></select>
+          <div class="hint" id="pourUnitHint">待检数据、异型模板、规则和结果采用所选单位；面积采用对应的平方单位。</div>
+        </div>
+      </div>
       <div class="card rule-pack-bar">
         <div class="row" style="justify-content:space-between">
           <div>
@@ -146,8 +153,8 @@
                 <th style="width:68px">缩略图</th>
                 <th>模板名称</th>
                 <th data-tip="目标过孔 Padstack 匹配关键字">过孔类型</th>
-                <th data-tip="可选；搜索范围内任一同 Net，或通过同一 Set=Shape 铜皮实际接触且层跨兼容、Padstack 名带 HDI 的孔可作为候选；接触铜皮 Net 与 HDI Net 不一致仍判为异常。候选只要与对应差分网络 HDI 的中心距命中该值即可，单位 mil，容差 0.01 mil">差分孔中心距</th>
-                <th data-tip="可选；目标过孔到同 Net，或通过同一 Set=Shape 铜皮实际接触且层跨兼容、Padstack 名含 HDI 的候选孔的最大关联距离；接触铜皮 Net 与 HDI Net 不一致仍判为异常，留空不限制距离">HDI 搜索距离 mm</th>
+                <th data-tip="可选；搜索范围内任一同 Net，或通过同一 Set=Shape 铜皮实际接触且层跨兼容、Padstack 名带 HDI 的孔可作为候选；接触铜皮 Net 与 HDI Net 不一致仍判为异常。候选只要与对应差分网络 HDI 的中心距命中该值即可，采用内置等值容差">差分孔中心距</th>
+                <th data-tip="可选；目标过孔到同 Net，或通过同一 Set=Shape 铜皮实际接触且层跨兼容、Padstack 名含 HDI 的候选孔的最大关联距离；接触铜皮 Net 与 HDI Net 不一致仍判为异常，留空不限制距离">HDI 搜索距离 <span data-pour-unit="1">mil</span></th>
                 <th data-tip="匹配 TXT Shape 的 Subset；Board Geometry 可填写 Soldermask Top、Silkscreen Top 或 Outline；多个值使用逗号、分号或斜杠分隔">目标层别</th>
                 <th data-tip="只匹配 Shape Item 中 Set 字段相同的对象">异型铜皮 Set 类别</th>
                 <th>基准面积与容差</th>
@@ -174,7 +181,7 @@
                 <th>走线信号层</th>
                 <th>上参考层</th>
                 <th>下参考层</th>
-                <th>两侧邻近铜搜索距离 mil</th>
+                <th>两侧邻近铜搜索距离 <span data-pour-unit="1">mil</span></th>
                 <th style="width:124px">操作</th>
               </tr>
             </thead>
@@ -187,8 +194,8 @@
         <div class="card" style="margin-bottom:0">
           <h2>4. 孤立小铜皮面积阈值规则 <span class="eda-tip" tabindex="0" data-tip="面积小于阈值的铜皮进入异常清单，并记录同层过孔是否落在实铜轮廓内供复核">?</span></h2>
             <div class="form-item" style="margin-top:8px">
-            <label for="rule4InpArea" data-tip="单位 sq mil，小于该面积的 Shape 进入异常清单；轮廓内同层过孔作为复核证据单独记录">小铜皮最大面积阈值 sq mil</label>
-            <input type="number" id="rule4InpArea" value="500.0" step="50.0" min="10.0" max="50000.0" onchange="recordHistory('r4_area', this.value)">
+            <label for="rule4InpArea" data-tip="采用所选单位的平方，小于该面积的 Shape 进入异常清单；轮廓内同层过孔作为复核证据单独记录">小铜皮最大面积阈值 <span data-pour-unit="2">sq mil</span></label>
+            <input type="number" id="rule4InpArea" value="500.0" step="any" min="0" onchange="recordHistory('r4_area', this.value)">
             <div class="chip-bar" id="chipsRule4Area"></div>
           </div>
         </div>
@@ -196,8 +203,8 @@
         <div class="card" style="margin-bottom:0">
           <h2>5. 铜皮最小圆弧半径规则 <span class="eda-tip" tabindex="0" data-tip="核查铜皮边界所有 Arc seg 半径，防范过小内凹圆弧造成湿法蚀刻药水滞留侧蚀">?</span></h2>
             <div class="form-item" style="margin-top:8px">
-            <label for="rule5InpRadius" data-tip="单位 mil，轮廓圆弧半径低于该值判为尖角超标">铜皮最小圆弧半径 mil</label>
-            <input type="number" id="rule5InpRadius" value="10.0" step="1.0" min="1.0" max="100.0" onchange="recordHistory('r5_radius', this.value)">
+            <label for="rule5InpRadius" data-tip="采用所选数据单位，轮廓圆弧半径低于该值判为尖角超标">铜皮最小圆弧半径 <span data-pour-unit="1">mil</span></label>
+            <input type="number" id="rule5InpRadius" value="10.0" step="any" min="0" onchange="recordHistory('r5_radius', this.value)">
             <div class="chip-bar" id="chipsRule5Radius"></div>
           </div>
         </div>
@@ -224,7 +231,7 @@
 
         <div class="form-item" style="margin-top:12px">
           <label for="txtDataInput">或直接粘贴 TXT 报告文本</label>
-          <textarea id="txtDataInput" rows="8" placeholder="Total 4 Items&#10;Item 1  < Shape >&#10;  Subset: Top&#10;  Area: 907.92028 (sq mil)&#10;  ..."></textarea>
+          <textarea id="txtDataInput" rows="8" placeholder="粘贴符合所选单位的 Shape、Via 或 Trace 数据"></textarea>
         </div>
 
         <div class="row" style="margin-top:12px">
@@ -475,7 +482,7 @@
         <div class="chip-bar" id="chipsModalR1Layers"></div>
       </div>
       <div class="form-item">
-        <label for="modalR1InpDist" data-tip="孔心到同层铜皮边缘的最大允许距离，单位 mil">距孔心最大铺铜距离 mil *</label>
+        <label for="modalR1InpDist" data-tip="孔心到同层铜皮边缘的最大允许距离，采用所选数据单位">距孔心最大铺铜距离 <span data-pour-unit="1">mil</span> *</label>
         <input type="number" id="modalR1InpDist" value="50.0" step="1.0" data-no-persist>
         <div class="chip-bar" id="chipsModalR1Dist"></div>
       </div>
@@ -506,12 +513,12 @@
         <div class="chip-bar" id="chipsModalR2Padstack"></div>
       </div>
       <div class="form-item">
-        <label for="modalR2InpDiffDist" data-tip="可选；搜索范围内任一同 Net，或通过同一 Set=Shape 铜皮实际接触且层跨兼容、Padstack 名带 HDI 的孔可作为候选；接触铜皮 Net 与 HDI Net 不一致仍判为异常。候选只要与对应差分网络 HDI 的中心距命中该值即可，单位 mil，容差 0.01 mil">差分孔中心距</label>
+        <label for="modalR2InpDiffDist" data-tip="可选；搜索范围内任一同 Net，或通过同一 Set=Shape 铜皮实际接触且层跨兼容、Padstack 名带 HDI 的孔可作为候选；接触铜皮 Net 与 HDI Net 不一致仍判为异常。候选只要与对应差分网络 HDI 的中心距命中该值即可，采用内置等值容差">差分孔中心距</label>
         <input type="number" id="modalR2InpDiffDist" value="" placeholder="留空则不检查中心距" step="0.01" min="0.01" data-no-persist>
         <div class="chip-bar" id="chipsModalR2DiffDist"></div>
       </div>
       <div class="form-item">
-        <label for="modalR2InpHdiRadius" data-tip="可选；目标过孔到同 Net，或通过同一 Set=Shape 铜皮实际接触且层跨兼容、Padstack 名含 HDI 的候选孔的最大关联距离；接触铜皮 Net 与 HDI Net 不一致仍判为异常，留空不限制距离">HDI 搜索距离 mm</label>
+        <label for="modalR2InpHdiRadius" data-tip="可选；目标过孔到同 Net，或通过同一 Set=Shape 铜皮实际接触且层跨兼容、Padstack 名含 HDI 的候选孔的最大关联距离；接触铜皮 Net 与 HDI Net 不一致仍判为异常，留空不限制距离">HDI 搜索距离 <span data-pour-unit="1">mil</span></label>
         <input type="number" id="modalR2InpHdiRadius" value="" placeholder="留空则不限制搜索距离" step="0.001" min="0.001" data-no-persist>
         <div class="chip-bar" id="chipsModalR2HdiRadius"></div>
       </div>
@@ -529,7 +536,7 @@
         </select>
       </div>
       <div class="form-item">
-        <label for="modalR2InpTol" data-tip="实测铜皮面积相对模板面积的正负容差，单位 sq mil">面积允许容差 ± sq mil</label>
+        <label for="modalR2InpTol" data-tip="实测铜皮面积相对模板面积的正负容差，采用所选单位的平方">面积允许容差 ± <span data-pour-unit="2">sq mil</span></label>
         <input type="number" id="modalR2InpTol" value="30.0" step="5.0" data-no-persist>
         <div class="chip-bar" id="chipsModalR2Tol"></div>
       </div>
@@ -537,7 +544,7 @@
 
     <div class="form-item" style="margin-top:10px">
       <label for="modalR2TxtShape" data-tip="包含 Shape、Area 与 Exterior Boundary 的 EDA 报告片段；编辑模板时可直接修改或清空">异型铜皮 Shape TXT 数据</label>
-      <textarea id="modalR2TxtShape" rows="5" placeholder="Item 2  < Shape >&#10;  Subset: 02G01P&#10;  Area: 452.38934 (sq mil)&#10;  Exterior Boundary:&#10;    Arc seg: xy [23274.13, 27990.27] ... Radius (12.0) CCW" oninput="previewModalShape()"></textarea>
+      <textarea id="modalR2TxtShape" rows="5" placeholder="粘贴符合所选单位的 Shape 模板数据" oninput="previewModalShape()"></textarea>
     </div>
 
     <div class="shape-preview-strip">
@@ -581,7 +588,7 @@
         <div class="chip-bar" id="chipsModalR3LowerRef"></div>
       </div>
       <div class="form-item">
-        <label for="modalR3InpMargin" data-tip="从实际走线边缘向外计算；整条走线左右两侧各有任意铜皮落在此距离内即可，不要求范围连续铺满，单位 mil">两侧邻近铜搜索距离 mil *</label>
+        <label for="modalR3InpMargin" data-tip="从实际走线边缘向外计算；整条走线左右两侧各有任意铜皮落在此距离内即可，不要求范围连续铺满，采用所选数据单位">两侧邻近铜搜索距离 <span data-pour-unit="1">mil</span> *</label>
         <input type="number" id="modalR3InpMargin" value="50.0" step="1.0" data-no-persist>
         <div class="chip-bar" id="chipsModalR3Margin"></div>
       </div>
@@ -613,27 +620,27 @@
   </div>
 </div>
 
-<script src="packages/shared/check-guide.js?v=98"></script>
-<script src="packages/shared/dom-utils.js?v=98"></script>
-<script src="packages/shared/shape-preview-canvas.js?v=98"></script>
-<script src="packages/engines/pour/pour-geom.js?v=98"></script>
-<script src="packages/engines/pour/pour-parser.js?v=98"></script>
-<script src="packages/engines/pour/pour-trace-margin.js?v=98"></script>
-<script src="packages/engines/pour/pour-hdi-association.js?v=98"></script>
-<script src="packages/engines/pour/pour-engine.js?v=98"></script>
-<script src="packages/pages/pour/pour-state.js?v=98"></script><script src="packages/pages/pour/pour-check-runner.js?v=98"></script>
-<script src="packages/pages/pour/pour-rules-ui.js?v=98"></script>
-<script src="packages/pages/pour/pour-result-problem.js?v=98"></script>
-<script src="packages/pages/pour/pour-results-ui.js?v=98"></script>
-<script src="packages/pages/pour/pour-results-filters.js?v=98"></script>
-<script src="packages/pages/pour/pour-analysis-export.js?v=98"></script>
-<script src="packages/pages/pour/pour-results-column-filters.js?v=98"></script>
-<script src="packages/pages/pour/pour-canvas-viewer.js?v=98"></script>
-<script src="packages/pages/pour/pour-canvas-defects.js?v=98"></script>
-<script src="packages/pages/pour/pour-canvas-navigation.js?v=98"></script>
-<script src="packages/pages/pour/pour-defect-summary.js?v=98"></script>
-<script src="packages/shared/eda-tooltip.js?v=98"></script>
-<script src="packages/shared/eda-shell.js?v=98"></script>
-<script src="packages/shared/ui-prefs.js?v=98"></script>
+<script src="packages/shared/check-guide.js?v=99"></script>
+<script src="packages/shared/dom-utils.js?v=99"></script>
+<script src="packages/shared/shape-preview-canvas.js?v=99"></script>
+<script src="packages/engines/pour/pour-geom.js?v=99"></script>
+<script src="packages/engines/pour/pour-parser.js?v=99"></script>
+<script src="packages/engines/pour/pour-trace-margin.js?v=99"></script>
+<script src="packages/engines/pour/pour-hdi-association.js?v=99"></script>
+<script src="packages/engines/pour/pour-engine.js?v=99"></script>
+<script src="packages/pages/pour/pour-state.js?v=99"></script><script src="packages/pages/pour/pour-units-ui.js?v=99"></script><script src="packages/pages/pour/pour-check-runner.js?v=99"></script>
+<script src="packages/pages/pour/pour-rules-ui.js?v=99"></script>
+<script src="packages/pages/pour/pour-result-problem.js?v=99"></script>
+<script src="packages/pages/pour/pour-results-ui.js?v=99"></script>
+<script src="packages/pages/pour/pour-results-filters.js?v=99"></script>
+<script src="packages/pages/pour/pour-analysis-export.js?v=99"></script>
+<script src="packages/pages/pour/pour-results-column-filters.js?v=99"></script>
+<script src="packages/pages/pour/pour-canvas-viewer.js?v=99"></script>
+<script src="packages/pages/pour/pour-canvas-defects.js?v=99"></script>
+<script src="packages/pages/pour/pour-canvas-navigation.js?v=99"></script>
+<script src="packages/pages/pour/pour-defect-summary.js?v=99"></script>
+<script src="packages/shared/eda-tooltip.js?v=99"></script>
+<script src="packages/shared/eda-shell.js?v=99"></script>
+<script src="packages/shared/ui-prefs.js?v=99"></script>
 </body>
 </html>

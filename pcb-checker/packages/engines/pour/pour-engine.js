@@ -502,7 +502,7 @@ var geom = (typeof module === "object" && module.exports) ? require("./pour-geom
   }
   function runAllCopperChecks(inputText, config = {}) {
     const startTime = Date.now();
-    const parsed = parsePcbElements(inputText);
+    const parsed = parsePcbElements(inputText, config.dataUnit);
     const { shapes, vias, traces, layers } = parsed;
     const viaCovRules = config.viaCoverageRules || [
       { id: 'cov_1', padstack: 'HDI_045drill_ring3_1_4', layers: 'L1-L5', coverageRadius: 50.0 },

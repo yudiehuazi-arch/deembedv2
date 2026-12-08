@@ -237,8 +237,8 @@
     var readout = document.getElementById('canvasRulerReadout');
     if (readout) {
       readout.textContent = '比例: ' + State.canvas.zoom.toFixed(2) + 'x | 视口中心: [' +
-        (-State.canvas.panX / State.canvas.zoom).toFixed(0) + ', ' +
-        (State.canvas.panY / State.canvas.zoom).toFixed(0) + ']';
+        root.PourUnits.number(-State.canvas.panX / State.canvas.zoom) + ', ' +
+        root.PourUnits.number(State.canvas.panY / State.canvas.zoom) + '] ' + root.PourUnits.label();
     }
     var ctx = canvas.getContext('2d');
     if (!ctx) return;
@@ -310,7 +310,7 @@
       ctx.stroke();
       ctx.font = 'bold 12px monospace';
       ctx.textAlign = 'center';
-      ctx.fillText('铜皮搜索范围 ≤ ' + activeProblem.requiredDist + ' mil', problemCenter.x, problemCenter.y - searchRadius - 8);
+      ctx.fillText('铜皮搜索范围 ≤ ' + root.PourUnits.text(activeProblem.requiredDist), problemCenter.x, problemCenter.y - searchRadius - 8);
       ctx.restore();
     }
     /* 2. 过孔 */
@@ -432,7 +432,7 @@
       var missingScreen = worldToScreen(activeProblem.x, activeProblem.y);
       var markerRadius = 24;
       var markerText = '当前缺铜点 · ' + (activeProblem.refLayer || '参考层') + ' [' +
-        Number(activeProblem.x).toFixed(1) + ', ' + Number(activeProblem.y).toFixed(1) + ']';
+        root.PourUnits.number(activeProblem.x) + ', ' + root.PourUnits.number(activeProblem.y) + '] ' + root.PourUnits.label();
       ctx.save();
       ctx.strokeStyle = '#fb7185'; ctx.fillStyle = 'rgba(251,113,133,.18)'; ctx.lineWidth = 4;
       ctx.setLineDash([7, 4]); ctx.beginPath(); ctx.arc(missingScreen.x, missingScreen.y, markerRadius, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
@@ -467,7 +467,7 @@
         var w1 = State.canvas.measurePoints[0];
         var w2 = State.canvas.measurePoints[1];
         var dMil = Math.hypot(w1.x - w2.x, w1.y - w2.y);
-        var txt = '实测距离: ' + (dMil * 0.0254).toFixed(3) + ' mm / ' + dMil.toFixed(2) + ' mil';
+        var txt = '实测距离: ' + root.PourUnits.text(dMil);
         var mx = (pts[0].x + pts[1].x) / 2;
         var my = (pts[0].y + pts[1].y) / 2;
         ctx.font = 'bold 12px monospace';

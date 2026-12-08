@@ -94,7 +94,7 @@ test('弹窗导入 Shape TXT 并解析异型铜皮几何与面积 (规则 2)', (
   if (Math.abs(w.State.modalShapeParsed.area - 907.92028) > 0.001) throw new Error('解析的面积不符合预期');
   w.saveRule2FromModal();
   if ($('modalRule2').classList.contains('open')) throw new Error('Modal 2 未在保存后关闭');
-  const found = w.State.specialShapeTemplates.some(t => Math.abs(t.expectedArea - 907.92028) < 0.1 && t.differentialCenterDistance === 19.68 && t.hdiSearchRadiusMm === 0.15);
+  const found = w.State.specialShapeTemplates.some(t => Math.abs(t.expectedArea - 907.92028) < 0.1 && t.differentialCenterDistance === 19.68 && Math.abs(t.hdiSearchRadiusMm - 0.15 * 0.0254) < 1e-12);
   if (!found) throw new Error('新增的规则 2 模板、差分孔中心距与 HDI 搜索距离未存入 State');
 });
 

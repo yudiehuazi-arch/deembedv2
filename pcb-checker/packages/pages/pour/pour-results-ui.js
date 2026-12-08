@@ -16,6 +16,7 @@
   var cleanMsg = root.PourCleanMsg || function (s) {
     return String(s == null ? '' : s).replace(/^[\s✅❌⚠️]+/u, '').trim();
   };
+  var U = root.PourUnits;
   function updateResultStatusCounts() {
     var State = root.State;
     var source = State.viewMode === 'flat' ? (State.rawResults || []) : (State.groupedResults || []);
@@ -132,7 +133,7 @@
     if (showPitch) {
       var detail = r.subRecords && r.subRecords.length ? r.subRecords[0] : r;
       var pitch = detail.actualDifferentialCenterDistance != null ? detail.actualDifferentialCenterDistance : detail.expectedDifferentialCenterDistance;
-      return padstack + ' / ' + network + ' / ' + (isFinite(pitch) ? Math.round(pitch * 1000) / 1000 + ' mil' : '-') + ' / ' + target;
+      return padstack + ' / ' + network + ' / ' + (isFinite(pitch) ? U.text(pitch) : '-') + ' / ' + target;
     }
     return padstack + ' / ' + network + ' / ' + target;
   }
@@ -141,9 +142,9 @@
     return r.pass ? '符合' : ('不符合' + (r.failCount ? ' · ' + r.failCount + (r.checkCategory === 'special_shape' ? ' 项未通过' : ' 层未检出') : ''));
   }
   function formatTraceReferenceIssue(record) {
-    var issues = [], distance = record.minMargin != null ? record.minMargin + ' mil' : '规则距离';
-    var missingAt = record.missingPoint ? '（首个缺铜点 [' + (Math.round(record.missingPoint.x * 10) / 10) + ', ' + (Math.round(record.missingPoint.y * 10) / 10) + ']）' : '';
-    if (record.footprintCovered === false) issues.push('完整走线投影缺铜' + missingAt + (record.missingReason ? '；原因：' + record.missingReason : ''));
+    var issues = [], distance = record.minMargin != null ? U.text(record.minMargin) : '规则距离';
+    var missingAt = record.missingPoint ? '（首个缺铜点 [' + U.number(record.missingPoint.x) + ', ' + U.number(record.missingPoint.y) + '] ' + U.label() + '）' : '';
+    if (record.footprintCovered === false) issues.push('完整走线投影缺铜' + missingAt + (record.missingReason ? '；原因：' + U.formatEngineText(record.missingReason) : ''));
     if (record.leftSideCopper === false) issues.push('走线左侧 ' + distance + ' 内无铜');
     if (record.rightSideCopper === false) issues.push('走线右侧 ' + distance + ' 内无铜');
     return issues.join('、') || '参考铜不符合要求';
@@ -167,7 +168,7 @@
     if (r.checkCategory === 'trace_ref_margin') {
       if (!hasProblem) {
         var margin = r.minMargin != null ? r.minMargin : (selected[0] && selected[0].minMargin);
-        var sideText = margin == null ? '规则距离内' : margin + ' mil 内';
+        var sideText = margin == null ? '规则距离内' : U.text(margin) + ' 内';
         return layerText + '完整覆盖走线投影，且左右两侧 ' + sideText + '均有铜';
       }
       return selected.map(function (record) {
@@ -177,7 +178,7 @@
     }
     if (r.checkCategory === 'isolated_copper') return layerText + (hasProblem ? '存在孤立小铜皮' : '未发现孤立小铜皮');
     if (r.checkCategory === 'arc_radius') return layerText + (hasProblem ? '铜皮圆弧半径过小' : '铜皮圆弧半径符合要求');
-    return cleanMsg(r.message);
+    return U.formatEngineText(cleanMsg(r.message));
   }
 
   function renderResultsTable() {
@@ -393,10 +394,10 @@
         ruleTitle = (r.traceLayer || '信号层') + '·走线参考层覆盖与邻近铜';
         padName = '走线层: ' + (r.traceLayer || '-');
       } else if (r.checkCategory === 'isolated_copper') {
-        ruleTitle = '全板孤立小铜皮 < ' + (r.areaThreshold || 500) + ' sq mil';
+        ruleTitle = '全板孤立小铜皮 < ' + U.text(r.areaThreshold || 500, 2);
         padName = '铜皮 Shape';
       } else if (r.checkCategory === 'arc_radius') {
-        ruleTitle = '全板铜皮圆弧半径 < ' + (r.requiredRadius || 10) + ' mil';
+        ruleTitle = '全板铜皮圆弧半径 < ' + U.text(r.requiredRadius || 10);
         padName = '铜皮 Shape';
       }
 
@@ -413,15 +414,15 @@
       var reasonHtml = '';
 
       if (r.checkCategory === 'via_coverage') {
-        reasonHtml = '<b style="color:var(--bad)">搜索范围内未检出铜皮</b> · 孔心 ' + esc(r.requiredDist || 50) + ' mil 范围内无铜皮';
+        reasonHtml = '<b style="color:var(--bad)">搜索范围内未检出铜皮</b> · 孔心 ' + esc(U.text(r.requiredDist || 50)) + ' 范围内无铜皮';
       } else if (r.checkCategory === 'special_shape') {
-        reasonHtml = r.associationFailed ? '<b style="color:var(--bad)">模板关联条件未命中</b> · ' + esc(r.associationSummary) : '<b style="color:var(--bad)">异型面积超差</b> · 期望 ' + esc(r.expectedArea) + ' ± ' + esc(r.areaTolerance) + ' sq mil';
+        reasonHtml = r.associationFailed ? '<b style="color:var(--bad)">模板关联条件未命中</b> · ' + esc(U.formatEngineText(r.associationSummary)) : '<b style="color:var(--bad)">异型面积超差</b> · 期望 ' + esc(U.number(r.expectedArea, 2)) + ' ± ' + esc(U.text(r.areaTolerance, 2));
       } else if (r.checkCategory === 'trace_ref_margin') {
         reasonHtml = '<b style="color:var(--bad)">参考层铺铜不符合</b> · ' + esc(r.refType) + ' ' + esc(r.refLayer) + '：' + esc(formatTraceReferenceIssue(r));
       } else if (r.checkCategory === 'isolated_copper') {
-        reasonHtml = '<b style="color:var(--bad)">无连接孤立碎铜</b> · 面积低于 ' + esc(r.areaThreshold) + ' sq mil';
+        reasonHtml = '<b style="color:var(--bad)">无连接孤立碎铜</b> · 面积低于 ' + esc(U.text(r.areaThreshold, 2));
       } else if (r.checkCategory === 'arc_radius') {
-        reasonHtml = '<b style="color:var(--bad)">圆弧半径过小</b> · 半径低于 ' + esc(r.requiredRadius) + ' mil';
+        reasonHtml = '<b style="color:var(--bad)">圆弧半径过小</b> · 半径低于 ' + esc(U.text(r.requiredRadius));
       }
 
       var subKey = lk + '|' + reasonHtml;
@@ -503,7 +504,7 @@
       '<div class="pattern-box">' +
         '<strong>高发分布与 SI 影响：</strong>异常集中在 <strong>' + topLayersText + '</strong>。过孔穿越层缺失参考铜箔或反焊盘避让过大，导致寄生电感上升、特征阻抗突跳与回流路径拉长。' +
       '</div>' +
-      '<div class="hint"><strong>整改措施：</strong>在对应内层补充接地铜皮，高速差分过孔周边 30–50 mil 增设 GND 回流伴随孔。</div>' +
+      '<div class="hint"><strong>整改措施：</strong>在对应内层补充接地铜皮，高速差分过孔周边 ' + U.number(30) + '–' + U.text(50) + ' 增设 GND 回流伴随孔。</div>' +
     '</div>';
 
     h += '<div class="pattern-card" data-analysis-category="special_shape">' +
@@ -539,7 +540,7 @@
       '<div class="pattern-box">' +
         '<strong>制程蚀刻隐患：</strong>铜皮避让密集孔群拐角处圆弧半径过小，湿法蚀刻易滞留药液产生侧蚀酸角。' +
       '</div>' +
-      '<div class="hint"><strong>整改措施：</strong>将动态铜皮平滑圆角半径统一设为 ≥ ' + esc(State.minArcRadius) + ' mil。</div>' +
+      '<div class="hint"><strong>整改措施：</strong>将动态铜皮平滑圆角半径统一设为 ≥ ' + esc(U.text(State.minArcRadius)) + '。</div>' +
     '</div>';
 
     container.innerHTML = h; if (root.applyAnalysisCategoryVisibility) root.applyAnalysisCategoryVisibility(container); if (root.PourDefectSummary && root.PourDefectSummary.mount) root.PourDefectSummary.mount(container);

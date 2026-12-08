@@ -261,7 +261,7 @@ test('规则 1/2/3 多规则配置表格与历史快捷标签初始化正常', (
   if (viaTypeIndex < 0 || rule2Headers[viaTypeIndex + 1] !== '差分孔中心距') {
     throw new Error('规则 2 的“差分孔中心距”未紧邻“过孔类型”右侧');
   }
-  if (!rule2Headers.includes('HDI 搜索距离 mm')) throw new Error('规则 2 缺少可修改的 HDI 搜索距离');
+  if (!rule2Headers.includes('HDI 搜索距离 mil')) throw new Error('规则 2 缺少可修改的 HDI 搜索距离');
   if (!rule2Headers.includes('异型铜皮 Set 类别')) throw new Error('规则 2 缺少异型铜皮 Set 类别列');
   if (!d.body.textContent.includes('合计同层、同 Set、同网络且边界相接的全部 Shape Item')) {
     throw new Error('规则 2 未说明按目标孔聚合几何连通 Shape Item');
@@ -351,7 +351,7 @@ test('异型铜皮模板读取并预览全部 Shape Item，而非只取第一个
   $('modalR2TxtShape').value = MULTI_SHAPE_TXT;
   w.previewModalShape();
   if (w.State.modalShapeParsed.itemCount !== 2 || !$('modalR2PreviewTitle').textContent.includes('2 个 Shape Item') ||
-      !$('modalR2PreviewDesc').textContent.includes('118.27 sq mil')) {
+      !$('modalR2PreviewDesc').textContent.includes('118.27433 sq mil')) {
     throw new Error('弹窗未显示多 Item 数量与合计面积');
   }
   const resolved = w.resolveShapePreview({ rawShapeText: MULTI_SHAPE_TXT });
@@ -490,7 +490,7 @@ test('弹窗新增规则 1/2/3 与异型铜皮 Shape TXT 几何解析保存', ()
   $('modalR2TxtShape').value = editedShapeTxt;
   w.saveRule2FromModal();
   const editedTemplate = w.State.specialShapeTemplates[savedTemplateIndex];
-  if (editedTemplate.padstack !== 'BGA_EDITABLE' || editedTemplate.differentialCenterDistance !== 23.62 || editedTemplate.hdiSearchRadiusMm !== 0.125 || editedTemplate.layer !== '19IS08, L5') {
+  if (editedTemplate.padstack !== 'BGA_EDITABLE' || editedTemplate.differentialCenterDistance !== 23.62 || Math.abs(editedTemplate.hdiSearchRadiusMm - 0.125 * 0.0254) > 1e-12 || editedTemplate.layer !== '19IS08, L5') {
     throw new Error('规则 2 编辑弹窗未保存过孔、中心距、HDI 搜索距离与目标层');
   }
   if (editedTemplate.rawShapeText !== editedShapeTxt || Math.abs(editedTemplate.expectedArea - 321.12345) > 0.001 || !editedTemplate.shape) {
@@ -1122,7 +1122,7 @@ test('大文件仅在文本框显示截断预览，并通过 Web Worker 后台�
 
   const workerSource = fs.readFileSync(path.join(__dirname, '../../packages/pages/pour/pour-check-worker.js'), 'utf8');
   if (!workerSource.includes('importScripts') || !workerSource.includes('runAllCopperChecks')) throw new Error('后台检查线程未加载铜皮引擎');
-  if ((workerSource.match(/\?v=98/g) || []).length !== 5) throw new Error('后台检查线程未使用当前铜皮引擎缓存版本');
+  if ((workerSource.match(/\?v=99/g) || []).length !== 5) throw new Error('后台检查线程未使用当前铜皮引擎缓存版本');
   const OriginalWorker = w.Worker;
   let workerUrl = '', postedText = '', terminated = false;
   function FakeWorker(url) { workerUrl = url; }

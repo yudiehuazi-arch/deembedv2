@@ -130,11 +130,11 @@
     var diagnosticRecord = r && r.subRecords && r.subRecords.length
       ? (r.subRecords.find(function (sub) { return sub.missingPoint; }) || r.subRecords[0]) : r;
     var reasonHtml = diagnosticRecord && diagnosticRecord.checkCategory === 'trace_ref_margin' && diagnosticRecord.missingReason
-      ? '<div style="padding:7px 9px;margin-bottom:8px;border:1px solid #f59e0b;border-radius:6px;background:rgba(245,158,11,.12);color:#fde68a;font-size:11px;line-height:1.55"><b>为什么判定缺铜：</b>' + esc(diagnosticRecord.missingReason) + '</div>' : '';
+      ? '<div style="padding:7px 9px;margin-bottom:8px;border:1px solid #f59e0b;border-radius:6px;background:rgba(245,158,11,.12);color:#fde68a;font-size:11px;line-height:1.55"><b>为什么判定缺铜：</b>' + esc(root.PourUnits.formatEngineText(diagnosticRecord.missingReason)) + '</div>' : '';
     var endpointChecks = diagnosticRecord && diagnosticRecord.endpointAntipadChecks || [];
     var endpointHtml = endpointChecks.length
       ? '<div style="padding:7px 9px;margin-bottom:8px;border:1px solid rgba(148,163,184,.35);border-radius:6px;color:#cbd5e1;font-size:11px;line-height:1.55"><b>端点反焊盘判定：</b>' +
-        endpointChecks.map(function (check) { return esc(check.endpoint + '：' + check.reason); }).join('<br>') + '</div>' : '';
+        endpointChecks.map(function (check) { return esc(check.endpoint + '：' + root.PourUnits.formatEngineText(check.reason)); }).join('<br>') + '</div>' : '';
     if (State.canvas.shapeLayerMode === 'problem' && (State.canvas.problemShapeLayers || []).length) {
       visibleLayerNotice = '当前仅显示问题层铜皮：' + State.canvas.problemShapeLayers.join('、');
     } else if (State.canvas.shapeLayerMode === 'layer' && (State.canvas.visibleShapeLayers || []).length) {
@@ -147,7 +147,7 @@
           '<span>' + (isReviewed ? '已复核 · 明细已同步' : '勾选复核此项') + '</span></label>' +
         '<button type="button" class="btn small" onclick="toggleReviewItem(\'' + safeKey + '\', ' + (!isReviewed) + ')" style="padding:3px 9px;font-size:11px;border:none;background:' + (isReviewed ? '#334155' : '#10b981') + ';color:#ffffff">' +
           (isReviewed ? '取消复核' : '确认复核') + '</button></div>' +
-      (r ? '<div style="font-size:11px;color:#cbd5e1;line-height:1.5;margin-bottom:8px">' + esc(cleanMsg(r.message)) + '</div>' : '') + reasonHtml + endpointHtml +
+      (r ? '<div style="font-size:11px;color:#cbd5e1;line-height:1.5;margin-bottom:8px">' + esc(root.PourUnits.formatEngineText(cleanMsg(r.message))) + '</div>' : '') + reasonHtml + endpointHtml +
       (visibleLayerNotice
         ? '<div style="font-size:11px;color:#bfdbfe;margin-bottom:8px">' + esc(visibleLayerNotice) + '</div>' : '') +
       ((State.canvas.highlightShapeIds || []).length

@@ -21,7 +21,7 @@
   function formatSpecialShapeIssue(record, skipNetworkMismatch) {
     var prefix = (record.layer || '目标') + ' 层【' + (record.templateName || '异型模板') + '】';
     if (record.pass) return prefix + '异型铜皮匹配';
-    if (record.associationFailed) return prefix + '模板关联条件未命中：' + record.associationSummary;
+    if (record.associationFailed) return prefix + '模板关联条件未命中：' + root.PourUnits.formatEngineText(record.associationSummary);
     var issues = [];
     if (record.hdiNetMismatch && !skipNetworkMismatch) issues.push(formatNetworkMismatch(record));
     if (record.targetShapeId == null) {
@@ -35,14 +35,14 @@
         if (difference > tolerance + 1e-9) {
           var shapeIds = record.targetShapeIds && record.targetShapeIds.length ? record.targetShapeIds : [record.targetShapeId];
           var shapeText = 'Shape #' + shapeIds.join(' + #') + ' ';
-          issues.push('面积不符：' + shapeText + '实测 ' + (Math.round(actual * 10) / 10) + ' sq mil，要求 ' +
-            (Math.round(expected * 10) / 10) + ' ±' + tolerance + ' sq mil，偏差 ' + (Math.round(difference * 10) / 10) + ' sq mil');
+          issues.push('面积不符：' + shapeText + '实测 ' + root.PourUnits.text(actual, 2) + '，要求 ' +
+            root.PourUnits.number(expected, 2) + ' ±' + root.PourUnits.text(tolerance, 2) + '，偏差 ' + root.PourUnits.text(difference, 2));
         }
       }
     }
     if (issues.length) return prefix + issues.join('；');
     if (skipNetworkMismatch && record.hdiNetMismatch) return '';
-    return prefix + '异型铜皮不匹配：' + cleanMessage(record.message);
+    return prefix + '异型铜皮不匹配：' + root.PourUnits.formatEngineText(cleanMessage(record.message));
   }
   function formatSpecialShapeIssues(records) {
     var list = records || [], networkIssues = [], details = [], seenNetworks = Object.create(null);

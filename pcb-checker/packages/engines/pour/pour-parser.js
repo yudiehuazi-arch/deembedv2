@@ -63,7 +63,15 @@
    * @param {string} text 
    * @returns {Object} { shapes, vias, traces, layers }
    */
-  function parsePcbElements(text) {
+  const POUR_UNIT_TO_MIL = { mil: 1, inch: 1000, micron: 1 / 25.4, mm: 1 / 0.0254, cm: 1 / 0.00254 };
+  function pourUnitToMil(unit) {
+    if (unit == null || unit === '') return 1;
+    if (!Object.prototype.hasOwnProperty.call(POUR_UNIT_TO_MIL, unit)) throw new Error('不支持的铜皮数据单位: ' + unit);
+    return POUR_UNIT_TO_MIL[unit];
+  }
+
+  function parsePcbElements(text, unit) {
+    const scale = pourUnitToMil(unit);
     if (!text || typeof text !== 'string') {
       return { shapes: [], vias: [], traces: [], layers: [] };
     }
@@ -81,7 +89,7 @@
 
       // === SHAPE (铜皮) ===
       if (/<(?:\s*Shape\s*)>/i.test(block)) {
-        const shapeObj = parseShapeBlock(itemNum, block);
+        const shapeObj = parseShapeBlock(itemNum, block, scale);
         if (shapeObj) {
           shapes.push(shapeObj);
           if (shapeObj.layer) layerSet.add(shapeObj.layer);
@@ -89,14 +97,14 @@
       }
       // === VIA (过孔) ===
       else if (/<(?:\s*Via\s*)>/i.test(block)) {
-        const viaObj = parseViaBlock(itemNum, block);
+        const viaObj = parseViaBlock(itemNum, block, scale);
         if (viaObj) {
           vias.push(viaObj);
         }
       }
       // === TRACE / LINE / SEG (走线) ===
       else if (/<(?:\s*Trace(?:\s*Seg)?|\s*Line(?:\s*Seg)?|\s*Seg|\s*Segment|\s*Arc)\s*>/i.test(block)) {
-        const traceObj = parseTraceBlock(itemNum, block);
+        const traceObj = parseTraceBlock(itemNum, block, scale);
         if (traceObj) {
           traces.push(traceObj);
           if (traceObj.layer) layerSet.add(traceObj.layer);
@@ -188,7 +196,7 @@
   /**
    * 解析单个 Shape 块
    */
-  function parseShapeBlock(itemNum, block) {
+  function parseShapeBlock(itemNum, block, scale = 1) {
     const subsetM = block.match(/Subset:\s*([^\r\n]+)/i);
     const layer = subsetM ? subsetM[1].trim() : 'UNKNOWN_LAYER';
     const setM = block.match(/Set:\s*([^\r\n]+)/i);
@@ -198,12 +206,17 @@
     const netM = block.match(/Net:\s*([^\r\n]+)/i);
     const net = netM ? netM[1].trim() : '';
     const areaM = block.match(/Area:\s*([\d\.\-]+)/i);
-    const area = areaM ? parseFloat(areaM[1]) : 0;
+    const area = areaM ? parseFloat(areaM[1]) * scale * scale : 0;
 
     const parsedBoundary = parseShapeBoundary(block);
     const boundary = parsedBoundary.boundary;
     const voids = parsedBoundary.voids;
     const arcs = parsedBoundary.arcs;
+    if (scale !== 1) {
+      boundary.concat(...voids.map(contour => contour.boundary)).forEach(seg => {
+        ['x1', 'y1', 'x2', 'y2', 'cx', 'cy', 'radius', 'width'].forEach(key => { if (seg[key] != null) seg[key] *= scale; });
+      });
+    }
     let minX = Infinity, maxX = -Infinity;
     let minY = Infinity, maxY = -Infinity;
 
@@ -444,7 +457,7 @@
   }
 
   /** 解析 Via 块（保留端点反焊盘诊断所需的 Padstack 层跨）。 */
-  function parseViaBlock(itemNum, block) {
+  function parseViaBlock(itemNum, block, scale = 1) {
     const origM = block.match(/(?:Origin-xy|Location|xy):\s*\[\s*([\d\.\-]+)\s*,\s*([\d\.\-]+)\s*\]/i);
     if (!origM) return null;
 
@@ -455,11 +468,11 @@
 
     return Object.assign({
       id: itemNum,
-      x: parseFloat(origM[1]),
-      y: parseFloat(origM[2]),
+      x: parseFloat(origM[1]) * scale,
+      y: parseFloat(origM[2]) * scale,
       padstack: padM ? padM[1].trim() : 'UNKNOWN_PADSTACK',
       net: netM ? netM[1].trim() : '',
-      drill: drillM ? parseFloat(drillM[1]) : 3.94,
+      drill: drillM ? parseFloat(drillM[1]) * scale : 3.94,
       connectedLayers: connM ? connM[1].split(/\s+/).filter(Boolean) : []
     }, parseViaSpan(block));
   }
@@ -467,7 +480,7 @@
   /**
    * 解析 Trace 块
    */
-  function parseTraceBlock(itemNum, block) {
+  function parseTraceBlock(itemNum, block, scale = 1) {
     const subsetM = block.match(/(?:Subset|Layer):\s*([^\r\n]+)/i);
     const netM = block.match(/Net:\s*([^\r\n]+)/i);
     const lenM = block.match(/(?:Seg\s+Length|Length):\s*([\d\.\-]+)/i);
@@ -498,11 +511,11 @@
         const fullArcText = line + ' ' + nextLine + ' ' + nextLine2;
         const am = fullArcText.match(/Arc\s+seg:\s*(?:xy\s*)?\[\s*([\d\.\-]+)\s*,\s*([\d\.\-]+)\s*\]\s*(?:to\s*|\s*xy\s*)\[\s*([\d\.\-]+)\s*,\s*([\d\.\-]+)\s*\](?:\s*Width\s*\(\s*([\d\.\-]+)\s*\))?[\s\S]*?Center-xy:\s*\[\s*([\d\.\-]+)\s*,\s*([\d\.\-]+)\s*\]\s*Radius\s*\(\s*([\d\.\-]+)\s*\)(?:\s*(CCW|CW))?/i);
         if (am) {
-          const x1 = parseFloat(am[1]), y1 = parseFloat(am[2]);
-          const x2 = parseFloat(am[3]), y2 = parseFloat(am[4]);
-          const width = am[5] ? parseFloat(am[5]) : 6.0;
-          const cx = parseFloat(am[6]), cy = parseFloat(am[7]);
-          const radius = parseFloat(am[8]);
+          const x1 = (parseFloat(am[1]) * scale), y1 = (parseFloat(am[2]) * scale);
+          const x2 = (parseFloat(am[3]) * scale), y2 = (parseFloat(am[4]) * scale);
+          const width = am[5] ? (parseFloat(am[5]) * scale) : 6.0;
+          const cx = (parseFloat(am[6]) * scale), cy = (parseFloat(am[7]) * scale);
+          const radius = (parseFloat(am[8]) * scale);
           const dir = am[9] ? am[9].toUpperCase() : (fullArcText.includes('CW') && !fullArcText.includes('CCW') ? 'CW' : 'CCW');
           const len = Math.PI * radius * 0.5;
           totalLen += len;
@@ -515,9 +528,9 @@
       else if (/^(?:Line\s+seg|Seg|Segment):/i.test(line)) {
         const lm = line.match(/(?:Line\s+seg|Seg|Segment):\s*(?:xy\s*)?\[\s*([\d\.\-]+)\s*,\s*([\d\.\-]+)\s*\]\s*(?:to\s*|\s*xy\s*)\[\s*([\d\.\-]+)\s*,\s*([\d\.\-]+)\s*\](?:\s*Width\s*\(\s*([\d\.\-]+)\s*\))?/i);
         if (lm) {
-          const x1 = parseFloat(lm[1]), y1 = parseFloat(lm[2]);
-          const x2 = parseFloat(lm[3]), y2 = parseFloat(lm[4]);
-          const width = lm[5] ? parseFloat(lm[5]) : 6.0;
+          const x1 = (parseFloat(lm[1]) * scale), y1 = (parseFloat(lm[2]) * scale);
+          const x2 = (parseFloat(lm[3]) * scale), y2 = (parseFloat(lm[4]) * scale);
+          const width = lm[5] ? (parseFloat(lm[5]) * scale) : 6.0;
           const len = dist2D(x1, y1, x2, y2);
           totalLen += len;
           segments.push({ type: 'line', x1, y1, x2, y2, width, len });
@@ -533,13 +546,15 @@
       layer,
       net,
       segments,
-      length: lenM ? parseFloat(lenM[1]) : totalLen,
+      length: lenM ? parseFloat(lenM[1]) * scale : totalLen,
       width: segments[0].width || 6.0,
       bbox: { minX, minY, maxX, maxY, spanX: maxX - minX, spanY: maxY - minY }
     };
   }
 
   return {
+    POUR_UNIT_TO_MIL: POUR_UNIT_TO_MIL,
+    pourUnitToMil: pourUnitToMil,
     SPECIAL_SHAPE_SETS: SPECIAL_SHAPE_SETS,
     normalizeSpecialShapeSet: normalizeSpecialShapeSet,
     expandLayerRange: expandLayerRange,

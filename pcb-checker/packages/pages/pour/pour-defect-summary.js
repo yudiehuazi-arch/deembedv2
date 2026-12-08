@@ -157,7 +157,7 @@
       if (isFinite(actual) && isFinite(expected) && isFinite(tolerance) && Math.abs(actual - expected) > tolerance + 1e-9) {
         var areaKey = [record.layer || '目标层', expected, tolerance].join('|');
         if (!areaGroups[areaKey]) areaGroups[areaKey] = { layer: record.layer || '目标层', actuals: {}, expected: expected, tolerance: tolerance, ids: [] };
-        areaGroups[areaKey].actuals[shortNumber(actual)] = 1;
+        areaGroups[areaKey].actuals[root.PourUnits.number(actual, 2)] = 1;
         areaGroups[areaKey].ids = areaGroups[areaKey].ids.concat(record.targetShapeIds && record.targetShapeIds.length ? record.targetShapeIds : [record.targetShapeId]);
       }
     });
@@ -178,8 +178,8 @@
     Object.keys(areaGroups).forEach(function (key) {
       var group = areaGroups[key];
       var actuals = Object.keys(group.actuals);
-      add(group.layer + '：将各目标 Shape（' + shortIds(group.ids) + '）面积调整到 ' + shortNumber(group.expected) +
-        ' ±' + shortNumber(group.tolerance) + ' sq mil（当前' + (actuals.length === 1 ? '均为 ' : '为 ') + actuals.join(' / ') + '）。');
+      add(group.layer + '：将各目标 Shape（' + shortIds(group.ids) + '）面积调整到 ' + root.PourUnits.number(group.expected, 2) +
+        ' ±' + root.PourUnits.text(group.tolerance, 2) + '（当前' + (actuals.length === 1 ? '均为 ' : '为 ') + actuals.join(' / ') + '）。');
     });
     return fixes;
   }
@@ -189,27 +189,27 @@
     if (row.category === 'special_shape') fixes = specialShapeFixes(records);
     else if (row.category === 'via_coverage') {
       records.forEach(function (record) {
-        fixes.push('在 ' + (record.layer || '目标层') + ' 的孔心 ' + shortNumber(record.requiredDist || 50) + ' mil 内补铜。');
+        fixes.push('在 ' + (record.layer || '目标层') + ' 的孔心 ' + root.PourUnits.text(record.requiredDist || 50) + ' 内补铜。');
       });
     } else if (row.category === 'trace_ref_margin') {
       records.forEach(function (record) {
         if (record.footprintCovered === false) fixes.push('补齐 ' + (record.refLayer || '参考层') + ' 的完整走线投影铜。');
-        if (record.leftSideCopper === false) fixes.push('在走线左侧 ' + shortNumber(record.minMargin) + ' mil 内补铜。');
-        if (record.rightSideCopper === false) fixes.push('在走线右侧 ' + shortNumber(record.minMargin) + ' mil 内补铜。');
+        if (record.leftSideCopper === false) fixes.push('在走线左侧 ' + root.PourUnits.text(record.minMargin) + ' 内补铜。');
+        if (record.rightSideCopper === false) fixes.push('在走线右侧 ' + root.PourUnits.text(record.minMargin) + ' 内补铜。');
       });
     } else if (row.category === 'isolated_copper') {
       fixes.push('删除 Shape ' + shortIds(records.map(function (record) { return record.shapeId; })) + '，或将其接入正确网络。');
     } else if (row.category === 'arc_radius') {
       var arcGroups = {};
       records.forEach(function (record) {
-        var radius = shortNumber(record.requiredRadius);
+        var radius = root.PourUnits.text(record.requiredRadius);
         if (!arcGroups[radius]) arcGroups[radius] = [];
         arcGroups[radius].push('#' + record.shapeId + ' 第' + (record.arcIndex || '-') + '段');
       });
       Object.keys(arcGroups).forEach(function (radius) {
         var targets = arcGroups[radius];
         fixes.push('将 ' + targets.slice(0, 4).join('、') + (targets.length > 4 ? ' 等' + targets.length + '段' : '') +
-          ' 的圆弧半径增至 ≥ ' + radius + ' mil。');
+          ' 的圆弧半径增至 ≥ ' + radius + '。');
       });
     }
     var unique = [], seen = {};
@@ -381,7 +381,7 @@
 
   function positionText(points) {
     var text = points.slice(0, 3).map(function (point) {
-      return point.targetLabel + ' [' + Number(point.x).toFixed(1) + ', ' + Number(point.y).toFixed(1) + ']';
+      return point.targetLabel + ' [' + root.PourUnits.number(point.x) + ', ' + root.PourUnits.number(point.y) + '] ' + root.PourUnits.label();
     }).join('；');
     return text + (points.length > 3 ? ' 等 ' + points.length + ' 处' : '');
   }

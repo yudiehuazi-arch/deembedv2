@@ -28,6 +28,7 @@
   }
 
   var State = {
+    dataUnit: 'mil',
     viaCoverageRules: [
       { id: 'cov_1', padstack: 'HDI_045drill_ring3_1_4', layers: 'L1-L5', coverageRadius: 50.0 },
       { id: 'cov_2', padstack: 'BGA_GND_pad1mil_0902', layers: '02G01P, 19IS08', coverageRadius: 30.0 }
@@ -157,6 +158,7 @@
   function recordHistory(key, val) {
     if (!val || typeof val !== 'string') return;
     var str = val.trim();
+    if (root.PourUnits) str = root.PourUnits.historyValue(key, str, true);
     if (!str) return;
     if (!State.history[key]) State.history[key] = [];
     var list = State.history[key];
@@ -181,10 +183,11 @@
     } catch (e) {}
   }
 
-  function renderChipBar(containerId, inputId, list, unit) {
+  function renderChipBar(containerId, inputId, list, unit, key) {
     var el = document.getElementById(containerId);
     if (!el || !list) return;
-    var u = unit ? ' ' + unit : '';
+    var u = unit ? ' ' + (root.PourUnits ? root.PourUnits.unit(unit === 'sq mil' ? 2 : 1) : unit) : '';
+    if (key && root.PourUnits) list = list.map(function (v) { return root.PourUnits.historyValue(key, v, false); });
     el.innerHTML = '<span class="hint" style="font-size:11px">快捷选项:</span>' + list.map(function (v) {
       return '<span class="chip" data-fill-target="' + esc(inputId) + '" data-fill-val="' + esc(v) + '">' + esc(v) + esc(u) + '</span>';
     }).join('');
@@ -206,22 +209,22 @@
   function renderHistoryChips() {
     renderChipBar('chipsModalR1Padstack', 'modalR1InpPadstack', State.history.r1_padstack);
     renderChipBar('chipsModalR1Layers', 'modalR1InpLayers', State.history.r1_layers);
-    renderChipBar('chipsModalR1Dist', 'modalR1InpDist', State.history.r1_dist, 'mil');
+    renderChipBar('chipsModalR1Dist', 'modalR1InpDist', State.history.r1_dist, 'mil', 'r1_dist');
 
     renderChipBar('chipsModalR2Name', 'modalR2InpName', State.history.r2_name);
     renderChipBar('chipsModalR2Padstack', 'modalR2InpPadstack', State.history.r2_padstack);
-    renderChipBar('chipsModalR2DiffDist', 'modalR2InpDiffDist', State.history.r2_diff_dist, 'mil');
-    renderChipBar('chipsModalR2HdiRadius', 'modalR2InpHdiRadius', State.history.r2_hdi_radius, 'mm');
+    renderChipBar('chipsModalR2DiffDist', 'modalR2InpDiffDist', State.history.r2_diff_dist, 'mil', 'r2_diff_dist');
+    renderChipBar('chipsModalR2HdiRadius', 'modalR2InpHdiRadius', State.history.r2_hdi_radius, 'mm', 'r2_hdi_radius');
     renderChipBar('chipsModalR2Layer', 'modalR2InpLayer', State.history.r2_layer);
-    renderChipBar('chipsModalR2Tol', 'modalR2InpTol', State.history.r2_tol, 'sq mil');
+    renderChipBar('chipsModalR2Tol', 'modalR2InpTol', State.history.r2_tol, 'sq mil', 'r2_tol');
 
     renderChipBar('chipsModalR3TraceLayer', 'modalR3InpTraceLayer', State.history.r3_tracelayer);
     renderChipBar('chipsModalR3UpperRef', 'modalR3InpUpperRef', State.history.r3_upperref);
     renderChipBar('chipsModalR3LowerRef', 'modalR3InpLowerRef', State.history.r3_lowerref);
-    renderChipBar('chipsModalR3Margin', 'modalR3InpMargin', State.history.r3_margin, 'mil');
+    renderChipBar('chipsModalR3Margin', 'modalR3InpMargin', State.history.r3_margin, 'mil', 'r3_margin');
 
-    renderChipBar('chipsRule4Area', 'rule4InpArea', State.history.r4_area, 'sq mil');
-    renderChipBar('chipsRule5Radius', 'rule5InpRadius', State.history.r5_radius, 'mil');
+    renderChipBar('chipsRule4Area', 'rule4InpArea', State.history.r4_area, 'sq mil', 'r4_area');
+    renderChipBar('chipsRule5Radius', 'rule5InpRadius', State.history.r5_radius, 'mil', 'r5_radius');
   }
 
 
