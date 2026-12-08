@@ -135,9 +135,10 @@
       if (record.hdiNetMismatch) {
         var copperNets = (record.hdiConnectionShapeNets || []).join(' / ') || record.viaNet || '-';
         var key = record.hdiConnectionLayer || '接触层';
-        if (!networkGroups[key]) networkGroups[key] = { layer: key, copperNets: {}, hdiNets: {}, shapeIds: [], hdiIds: [] };
+        if (!networkGroups[key]) networkGroups[key] = { layer: key, copperNets: {}, hdiNets: {}, shapeIds: [], hdiIds: [], kinds: {} };
         networkGroups[key].copperNets[copperNets] = 1;
         networkGroups[key].hdiNets[record.actualHdiViaNet || '-'] = 1;
+        networkGroups[key].kinds[/slp/i.test(record.actualHdiViaPadstack || '') ? 'SLP' : 'HDI'] = 1;
         networkGroups[key].shapeIds = networkGroups[key].shapeIds.concat(record.hdiConnectionShapeIds || []);
         networkGroups[key].hdiIds.push(record.actualHdiViaId);
       }
@@ -163,12 +164,12 @@
     });
     Object.keys(networkGroups).forEach(function (key) {
       var group = networkGroups[key];
-      add('将 ' + group.layer + ' 铜皮 ' + shortIds(group.shapeIds) + ' 与 HDI ' + shortIds(group.hdiIds) +
-        ' 的 Net 改为一致（当前铜皮 ' + Object.keys(group.copperNets).join(' / ') + '，HDI ' + Object.keys(group.hdiNets).join(' / ') + '）。');
+      add('将 ' + group.layer + ' 铜皮 ' + shortIds(group.shapeIds) + ' 与 ' + Object.keys(group.kinds).join('/') + ' ' + shortIds(group.hdiIds) +
+        ' 的 Net 改为一致（当前铜皮 ' + Object.keys(group.copperNets).join(' / ') + '，' + Object.keys(group.kinds).join('/') + ' ' + Object.keys(group.hdiNets).join(' / ') + '）。');
     });
-    if (noHdiVias.length) add('在孔 ' + shortIds(noHdiVias) + ' 的规则搜索范围内放置同网络、Padstack 含 HDI 的孔。');
-    if (noPairHdis.length) add('为 HDI ' + shortIds(noPairHdis) + ' 补对应差分网络的 HDI 孔。');
-    if (badPitchPairs.length) add('调整 HDI 差分对 ' + badPitchPairs.slice(0, 4).join('、') +
+    if (noHdiVias.length) add('在孔 ' + shortIds(noHdiVias) + ' 的规则搜索范围内放置同网络、Padstack 含 HDI 或 SLP 的孔。');
+    if (noPairHdis.length) add('为 HDI/SLP ' + shortIds(noPairHdis) + ' 补对应差分网络的 HDI 或 SLP 孔。');
+    if (badPitchPairs.length) add('调整 HDI/SLP 差分对 ' + badPitchPairs.slice(0, 4).join('、') +
       (badPitchPairs.length > 4 ? ' 等' + badPitchPairs.length + '对' : '') + ' 的中心距，使其命中配置模板。');
     Object.keys(missingGroups).forEach(function (key) {
       var group = missingGroups[key];

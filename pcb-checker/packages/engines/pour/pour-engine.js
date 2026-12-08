@@ -76,6 +76,7 @@ var geom = (typeof module === "object" && module.exports) ? require("./pour-geom
     }
     return results;
   }
+  function viaCandidateLabel(padstack) { const name = String(padstack || '').toUpperCase(); return name.includes('SLP') ? (name.includes('HDI') ? 'HDI/SLP' : 'SLP') : 'HDI'; }
   function unmatchedAssociationSummary(via, templates, nearestHdi, pairedHdi) {
     const radii = [...new Set(templates.map(template => parseFloat(template.hdiSearchRadiusMm))
       .filter(value => value > 0).map(value => roundN(value, 4)))].sort((a, b) => a - b);
@@ -85,23 +86,23 @@ var geom = (typeof module === "object" && module.exports) ? require("./pour-geom
       return !(radius > 0) || (nearestHdi && nearestHdi.distance <= radius * MIL_PER_MM + 1e-9);
     });
     if (!nearestHdi || !inRangeTemplates.length) {
-      const nearest = nearestHdi ? `；最近同网络 HDI 孔 #${nearestHdi.via.id} 关联距离 ${roundN(nearestHdi.distance, 3)} mil` : '';
-      return `孔 #${via.id} 在 HDI 搜索范围（${searchLimit}）内未找到同网络且 Padstack 名含 HDI 的孔${nearest}`;
+      const nearest = nearestHdi ? `；最近同网络 ${viaCandidateLabel(nearestHdi.via.padstack)} 孔 #${nearestHdi.via.id} 关联距离 ${roundN(nearestHdi.distance, 3)} mil` : '';
+      return `孔 #${via.id} 在 HDI 搜索范围（${searchLimit}）内未找到同网络且 Padstack 名含 HDI 或 SLP 的孔${nearest}`;
     }
     if (!pairedHdi) {
-      return `孔 #${via.id} 已关联同网络 HDI 孔 #${nearestHdi.via.id}，但未找到对应差分网络的 HDI 孔`;
+      return `孔 #${via.id} 已关联同网络 ${viaCandidateLabel(nearestHdi.via.padstack)} 孔 #${nearestHdi.via.id}，但未找到对应差分网络的 HDI 或 SLP 孔`;
     }
     const centers = [...new Set(inRangeTemplates.map(template => parseFloat(template.differentialCenterDistance))
       .filter(value => value > 0).map(value => roundN(value, 4)))].sort((a, b) => a - b);
-    return `孔 #${via.id} 已在 ${roundN(nearestHdi.distance, 3)} mil 内关联同网络 HDI 孔 #${nearestHdi.via.id}，` +
-      `该 HDI 与差分 HDI 孔 #${pairedHdi.via.id} 的实测中心距 ${roundN(pairedHdi.distance, 3)} mil 不满足规则 ${centers.join(' / ')} mil`;
+    return `孔 #${via.id} 已在 ${roundN(nearestHdi.distance, 3)} mil 内关联同网络 ${viaCandidateLabel(nearestHdi.via.padstack)} 孔 #${nearestHdi.via.id}，` +
+      `该 ${viaCandidateLabel(nearestHdi.via.padstack)} 与差分 ${viaCandidateLabel(pairedHdi.via.padstack)} 孔 #${pairedHdi.via.id} 的实测中心距 ${roundN(pairedHdi.distance, 3)} mil 不满足规则 ${centers.join(' / ')} mil`;
   }
   function buildUnmatchedAssociationResults(candidates, matchedVias, hdiByNet) {
     const results = [];
     candidates.forEach((info, via) => {
       if (matchedVias.has(via)) return;
       const netKey = String(via.net || '').trim().toLowerCase();
-      const nearestHdi = nearestHdiCandidate(via, hdiByNet.get(netKey));
+      const nearestHdi = nearestHdiCandidate(via, (hdiByNet.get(netKey) || []).filter(candidate => candidate !== via));
       const pairedHdi = findDifferentialHdiPair(nearestHdi && nearestHdi.via, hdiByNet);
       const associationSummary = unmatchedAssociationSummary(via, info.templates, nearestHdi, pairedHdi);
       info.layers.forEach(layer => results.push({
@@ -135,7 +136,7 @@ var geom = (typeof module === "object" && module.exports) ? require("./pour-geom
         shape.set, shape.set == null ? 'Shape' : '') === set))]));
     const hdiByNet = new Map(), allHdiVias = [];
     vias.forEach(via => {
-      if (!String(via.padstack || '').toLowerCase().includes('hdi')) return;
+      if (!/hdi|slp/i.test(String(via.padstack || ''))) return;
       allHdiVias.push(via);
       const net = String(via.net || '').trim().toLowerCase();
       if (!hdiByNet.has(net)) hdiByNet.set(net, []); hdiByNet.get(net).push(via);
@@ -192,14 +193,15 @@ var geom = (typeof module === "object" && module.exports) ? require("./pour-geom
           let targetDesc = `孔 #${via.id}`;
           if (nearbyHdi) {
             const connectionNets = (nearbyHdi.connectionShapeNets || []).join(' / ') || via.net || '-';
+            const candidateLabel = viaCandidateLabel(nearbyHdi.via.padstack);
             const netStatus = nearbyHdi.hdiNetMismatch
-              ? `接触铜皮 Net=${connectionNets}，HDI Net=${nearbyHdi.via.net || '-'}，网络不一致`
-              : `HDI Net=${nearbyHdi.via.net || '-'}`;
+              ? `接触铜皮 Net=${connectionNets}，${candidateLabel} Net=${nearbyHdi.via.net || '-'}，网络不一致`
+              : `${candidateLabel} Net=${nearbyHdi.via.net || '-'}`;
             targetDesc += nearbyHdi.associationMode === 'copper_connected'
-              ? ` 在 ${roundN(nearbyHdi.distance, 3)} mil 内通过 ${nearbyHdi.connectionLayer} 层铜皮 Shape #${nearbyHdi.connectionShapeIds.join(' + #')} 关联 HDI 孔 #${nearbyHdi.via.id}（${netStatus}）`
-              : ` 在 ${roundN(nearbyHdi.distance, 3)} mil 内关联同网络 HDI 孔 #${nearbyHdi.via.id}`;
+              ? ` 在 ${roundN(nearbyHdi.distance, 3)} mil 内通过 ${nearbyHdi.connectionLayer} 层铜皮 Shape #${nearbyHdi.connectionShapeIds.join(' + #')} 关联 ${candidateLabel} 孔 #${nearbyHdi.via.id}（${netStatus}）`
+              : ` 在 ${roundN(nearbyHdi.distance, 3)} mil 内关联同网络 ${candidateLabel} 孔 #${nearbyHdi.via.id}`;
           }
-          if (pairedHdi) targetDesc += `，HDI 孔 #${nearbyHdi.via.id} 与差分 HDI 孔 #${pairedHdi.via.id} 中心距 ${roundN(pairedHdi.distance, 3)} mil`;
+          if (pairedHdi) targetDesc += `，${viaCandidateLabel(nearbyHdi.via.padstack)} 孔 #${nearbyHdi.via.id} 与差分 ${viaCandidateLabel(pairedHdi.via.padstack)} 孔 #${pairedHdi.via.id} 中心距 ${roundN(pairedHdi.distance, 3)} mil`;
           let isMatch = false;
           let failReason = '';
           if (!bestShape) {
@@ -216,7 +218,8 @@ var geom = (typeof module === "object" && module.exports) ? require("./pour-geom
           }
           if (nearbyHdi && nearbyHdi.hdiNetMismatch) {
             const connectionNets = (nearbyHdi.connectionShapeNets || []).join(' / ') || via.net || '-';
-            const netMismatchReason = `实际接触的 ${nearbyHdi.connectionLayer} 层铜皮 Net=${connectionNets}，但 HDI 孔 #${nearbyHdi.via.id} Net=${nearbyHdi.via.net || '-'}，网络不一致，按异常处理`;
+            const candidateLabel = viaCandidateLabel(nearbyHdi.via.padstack);
+            const netMismatchReason = `实际接触的 ${nearbyHdi.connectionLayer} 层铜皮 Net=${connectionNets}，但 ${candidateLabel} 孔 #${nearbyHdi.via.id} Net=${nearbyHdi.via.net || '-'}，网络不一致，按异常处理`;
             isMatch = false;
             failReason = netMismatchReason + (failReason ? `；${failReason}` : '');
           }
@@ -416,17 +419,18 @@ var geom = (typeof module === "object" && module.exports) ? require("./pour-geom
         g.failCount = failedSubs.length;
         g.passCount = subs.length - failedSubs.length;
         const hdiMetrics = [];
+        const candidateLabel = viaCandidateLabel(s0.actualHdiViaPadstack), pairLabel = viaCandidateLabel(s0.pairedHdiViaPadstack);
         if (s0.actualHdiViaId != null) {
           const connectionNets = (s0.hdiConnectionShapeNets || []).join(' / ') || s0.viaNet || '-';
           const netMetric = s0.hdiNetMismatch
-            ? `接触铜皮 Net=${connectionNets}，HDI Net=${s0.actualHdiViaNet || '-'}，网络不一致（异常）`
-            : `HDI Net=${s0.actualHdiViaNet || '-'}`;
+            ? `接触铜皮 Net=${connectionNets}，${candidateLabel} Net=${s0.actualHdiViaNet || '-'}，网络不一致（异常）`
+            : `${candidateLabel} Net=${s0.actualHdiViaNet || '-'}`;
           hdiMetrics.push(s0.hdiAssociationMode === 'copper_connected'
-            ? `目标孔 #${s0.viaId} → ${s0.hdiConnectionLayer} 层铜皮 Shape #${(s0.hdiConnectionShapeIds || []).join(' + #')} → HDI #${s0.actualHdiViaId}（${netMetric}），关联距离 ${roundN(s0.hdiAssociationDistance, 3)} mil`
-            : `目标孔 #${s0.viaId} → 同网络 HDI #${s0.actualHdiViaId}，关联距离 ${roundN(s0.hdiAssociationDistance, 3)} mil`);
+            ? `目标孔 #${s0.viaId} → ${s0.hdiConnectionLayer} 层铜皮 Shape #${(s0.hdiConnectionShapeIds || []).join(' + #')} → ${candidateLabel} #${s0.actualHdiViaId}（${netMetric}），关联距离 ${roundN(s0.hdiAssociationDistance, 3)} mil`
+            : `目标孔 #${s0.viaId} → 同网络 ${candidateLabel} #${s0.actualHdiViaId}，关联距离 ${roundN(s0.hdiAssociationDistance, 3)} mil`);
         }
-        if (s0.pairedHdiViaId != null) hdiMetrics.push(`HDI #${s0.actualHdiViaId} ↔ 差分 HDI #${s0.pairedHdiViaId}，实测中心距 ${roundN(s0.actualDifferentialCenterDistance, 3)} mil`);
-        if (s0.expectedDifferentialCenterDistance != null) hdiMetrics.push(`HDI 中心距规则 ${s0.expectedDifferentialCenterDistance} mil`);
+        if (s0.pairedHdiViaId != null) hdiMetrics.push(`${candidateLabel} #${s0.actualHdiViaId} ↔ 差分 ${pairLabel} #${s0.pairedHdiViaId}，实测中心距 ${roundN(s0.actualDifferentialCenterDistance, 3)} mil`);
+        if (s0.expectedDifferentialCenterDistance != null) hdiMetrics.push(`${candidateLabel} 中心距规则 ${s0.expectedDifferentialCenterDistance} mil`);
         if (s0.hdiSearchRadiusMm != null) hdiMetrics.push(`搜索距离 ≤ ${s0.hdiSearchRadiusMm} mm`);
         g.metricsStr = s0.associationFailed ? s0.associationSummary :
           (hdiMetrics.length ? hdiMetrics.join('；') + '；' : '') + subs.map(s => `${s.layer}【${s.templateName}】Set=${s.expectedSet}，实测 ${roundN(s.actualArea, 1)} / 要求 ${roundN(s.expectedArea, 1)} ±${s.areaTolerance} sq mil`).join('；');

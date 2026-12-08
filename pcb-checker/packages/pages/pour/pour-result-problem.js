@@ -12,7 +12,7 @@
     var shapeIds = record.hdiConnectionShapeIds && record.hdiConnectionShapeIds.length
       ? ' #' + record.hdiConnectionShapeIds.join(' + #') : '';
     return '网络不一致：' + layer + ' 铜皮' + shapeIds + ' 为 ' + shapeNets +
-      '，HDI #' + (record.actualHdiViaId == null ? '-' : record.actualHdiViaId) + ' 为 ' + (record.actualHdiViaNet || '-');
+      '，' + (/slp/i.test(record.actualHdiViaPadstack || '') ? (/hdi/i.test(record.actualHdiViaPadstack || '') ? 'HDI/SLP' : 'SLP') : 'HDI') + ' #' + (record.actualHdiViaId == null ? '-' : record.actualHdiViaId) + ' 为 ' + (record.actualHdiViaNet || '-');
   }
   function networkMismatchKey(record) {
     return [record.hdiConnectionLayer || '', (record.hdiConnectionShapeIds || []).join(','),
