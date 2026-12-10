@@ -118,6 +118,25 @@
   font-weight: 400;
 }
 
+.dfm-pair-review {
+  display: block;
+  margin-top: 6px;
+  white-space: nowrap;
+}
+
+.dfm-pair-check-line {
+  display: flex;
+  min-height: 30px;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.dfm-pair-check-line:last-child {
+  border-bottom: 0;
+}
+
 #resTable td.num-cell {
   font-family: var(--mono);
   font-weight: 700;
@@ -125,6 +144,18 @@
 
 #resTable td.num-cell.bad { color: var(--bad); }
 #resTable td.num-cell.ok { color: var(--ok); }
+
+@keyframes dfmReturnPulse {
+  0% { box-shadow: inset 0 0 0 0 rgba(37, 99, 235, 0.75); }
+  35% { box-shadow: inset 0 0 0 3px rgba(37, 99, 235, 0.75); background: #dbeafe; }
+  100% { box-shadow: inset 0 0 0 0 rgba(37, 99, 235, 0); }
+}
+
+.dfm-return-pulse {
+  animation: dfmReturnPulse 1.2s ease-out;
+  outline: 2px solid var(--pri);
+  outline-offset: -2px;
+}
 
 /* ---------- 规律分析：缺陷类型重复模式 ---------- */
 .pat-legacy[hidden] {
@@ -134,6 +165,97 @@
 .pat-mode-title {
   font-size: 13px;
   margin: 12px 0 6px;
+}
+
+.dfm-pattern-board-cell {
+  width: 240px;
+  min-width: 240px;
+}
+
+.dfm-pattern-review-cell {
+  width: 86px;
+  min-width: 86px;
+  white-space: nowrap;
+}
+
+.dfm-pattern-review-cell label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dfm-pattern-board-open {
+  display: block;
+  width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #334155;
+  border-radius: 7px;
+  background: #07111f;
+  color: var(--pri);
+  font: inherit;
+  cursor: zoom-in;
+}
+
+.dfm-pattern-board-open span {
+  display: block;
+  padding: 4px 8px;
+  border-top: 1px solid #334155;
+  background: #0f172a;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.dfm-pattern-board {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: #07111f;
+}
+
+.dfm-pattern-board-zoom {
+  position: fixed;
+  inset: 0;
+  z-index: 13000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(17, 24, 39, 0.82);
+}
+
+.dfm-pattern-board-zoom[hidden] {
+  display: none;
+}
+
+.dfm-pattern-board-zoom-dialog {
+  width: min(1000px, 96vw);
+  max-height: 94vh;
+  padding: 12px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #ffffff;
+}
+
+.dfm-pattern-board-zoom-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.dfm-pattern-board-zoom-head b {
+  overflow-wrap: anywhere;
+}
+
+.dfm-pattern-board-zoom canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid #334155;
+  background: #07111f;
 }
 
 .pat-filter-btn {

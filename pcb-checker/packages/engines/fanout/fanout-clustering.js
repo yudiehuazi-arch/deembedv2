@@ -365,7 +365,7 @@ var parser = (typeof module === "object" && module.exports) ? require("./fanout-
         statusText: '孤立单孔',
         pass: false,
         matchedScheme: null,
-        message: `孤立单孔 (孔 #${cluster.vias[0].id}，周围 ${roundN(options.clusterThreshold || 78.74, 1)} mil 范围内无相邻过孔)`,
+        message: `孤立单孔 (孔 #${cluster.vias[0].id}，附近无相邻过孔)`,
         viaAudit: [
           {
             viaId: cluster.vias[0].id,

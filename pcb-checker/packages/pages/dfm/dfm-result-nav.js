@@ -1,7 +1,7 @@
 /* ============================================================================
  * dfm-result-nav.js —— DFM 结果明细与 2D 视口之间的往返定位
- * 点击明细行的定位按钮前记录所在行与滚动位置；从视口返回时切回结果页并恢复到原行，
- * 避免翻到第 N 页后每次返回都回到表头。
+ * 点击明细行的定位按钮前记录完整对象卡片与中栏滚动位置；从视口返回时切回结果页，
+ * 恢复定位前的位置并用短动画标出原卡片。
  * ========================================================================== */
 (function (root) {
   'use strict';
@@ -11,6 +11,7 @@
   var $ = App.$;
   var State = App.State;
   var RESTORE_FRAMES = 3;   // 返回后行高可能还在重排，连续对齐几帧
+  var PULSE_MS = 1400;
 
   function scrollXY() {
     var de = document.documentElement;
@@ -20,15 +21,28 @@
     };
   }
 
-  /** 记录 button 所在结果行的 id、视口内位置与页面滚动，并显示视口工具栏的返回按钮。 */
+  function mainScroller() { return document.querySelector('.eda-center-col > main'); }
+
+  /** 明细子行中的定位按钮也回到所属的完整走线对象卡片，而不是只记住嵌套表格行。 */
+  function resultCardFor(element) {
+    if (!element || !element.closest) return null;
+    var detail = element.closest('tr.dfm-object-detail');
+    if (detail && detail.previousElementSibling && detail.previousElementSibling.classList.contains('dfm-object-row')) {
+      return detail.previousElementSibling;
+    }
+    return element.closest('tr.dfm-object-row') || element.closest('tr');
+  }
+
+  /** 记录定位按钮所属完整卡片、卡片在视口内的位置，以及中栏和页面的滚动位置。 */
   function rememberDfmResultPosition(button) {
-    var row = button && button.closest('tr');
+    var row = resultCardFor(button);
     if (!row) return;
     if (!row.id) row.id = 'dfmReturnRow_' + Date.now();
-    var sc = scrollXY();
+    var sc = scrollXY(), main = mainScroller();
     State.resultReturnPosition = {
       rowId: row.id,
       rowTop: row.getBoundingClientRect().top,
+      mainScrollTop: main ? main.scrollTop : 0,
       scrollX: sc.x,
       scrollY: sc.y
     };
@@ -37,28 +51,46 @@
   }
 
   function restoreOnce(saved) {
+    var main = mainScroller();
+    if (root.scrollTo) root.scrollTo(saved.scrollX, saved.scrollY);
+    if (main && typeof saved.mainScrollTop === 'number') main.scrollTop = saved.mainScrollTop;
     var row = saved.rowId && document.getElementById(saved.rowId);
-    if (!row) { root.scrollTo(saved.scrollX, saved.scrollY); return; }
+    if (!row) return null;
     var delta = row.getBoundingClientRect().top - saved.rowTop;
-    root.scrollTo(saved.scrollX, scrollXY().y + delta);
+    if (main && Math.abs(delta) > 0.5) main.scrollTop += delta;
+    else if (!main && root.scrollTo) root.scrollTo(saved.scrollX, saved.scrollY + delta);
+    return row;
   }
 
-  /** 切回「检查结果明细」页签并把滚动恢复到记录的行。没有记录时只切页签。 */
+  function pulseCard(row) {
+    if (!row) return;
+    var targets = [row];
+    if (row.nextElementSibling && row.nextElementSibling.classList.contains('dfm-object-detail')) targets.push(row.nextElementSibling);
+    targets.forEach(function (target) {
+      target.classList.remove('dfm-return-pulse');
+      void target.offsetWidth;
+      target.classList.add('dfm-return-pulse');
+      setTimeout(function () { target.classList.remove('dfm-return-pulse'); }, PULSE_MS);
+    });
+  }
+
+  /** 切回结果页，恢复完整对象卡片与中栏滚动，并短暂标记返回目标。 */
   function returnToDfmResults() {
     var saved = State.resultReturnPosition;
     var tabBtn = document.querySelector('nav#tabs button[data-tab="result"]');
     if (tabBtn) tabBtn.click();
     if (!saved) return;
-    var attempts = 0;
+    var attempts = 0, row = null;
     var step = function () {
       attempts++;
-      restoreOnce(saved);
+      row = restoreOnce(saved) || row;
       if (attempts < RESTORE_FRAMES && root.requestAnimationFrame) root.requestAnimationFrame(step);
+      else pulseCard(row);
     };
     if (root.requestAnimationFrame) root.requestAnimationFrame(step); else step();
   }
 
   root.rememberDfmResultPosition = rememberDfmResultPosition;
   root.returnToDfmResults = returnToDfmResults;
-  App.ResultNav = { remember: rememberDfmResultPosition, back: returnToDfmResults };
+  App.ResultNav = { remember: rememberDfmResultPosition, back: returnToDfmResults, cardFor: resultCardFor };
 })(typeof window !== 'undefined' ? window : globalThis);

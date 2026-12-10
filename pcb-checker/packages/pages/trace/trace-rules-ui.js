@@ -12,11 +12,15 @@
   var fmt = TE.fmt;
   var esc = TE.esc;
 
-  function boundsFrom(mode, nums) {
-    if (mode === 'range') return { list: [], min: nums[0] != null ? nums[0] : NaN, max: nums[1] != null ? nums[1] : NaN };
-    if (mode === 'min') return { list: [], min: nums[0] != null ? nums[0] : NaN, max: NaN };
-    if (mode === 'list') return { list: nums, min: NaN, max: NaN };
-    return { list: [], min: NaN, max: NaN };
+  function boundsFrom(mode, nums, raw) {
+    if (mode === 'range') return { list: [], ranges: [], min: nums[0] != null ? nums[0] : NaN, max: nums[1] != null ? nums[1] : NaN };
+    if (mode === 'min') return { list: [], ranges: [], min: nums[0] != null ? nums[0] : NaN, max: NaN };
+    if (mode === 'list') return { list: nums, ranges: [], min: NaN, max: NaN };
+    if (mode === 'mixed') {
+      var criteria = TE.parseMixedLengthCriteria(raw);
+      return { list: criteria.list, ranges: criteria.ranges, min: NaN, max: NaN };
+    }
+    return { list: [], ranges: [], min: NaN, max: NaN };
   }
 
   function syncMasterSwitches() {
@@ -45,47 +49,36 @@
     syncOne('chkRad', '.rCR', 'defCheckRad');
   }
 
-  function collectRules() {
-    S.rules = [];
-    document.querySelectorAll('#ruleRows .rulegrid').forEach(function (el) {
-      var lenMode = el.querySelector('.rM').value;
-      var radMode = el.querySelector('.rRM').value;
-      var ln = boundsFrom(lenMode, TE.parseNumList(el.querySelector('.rL').value));
-      var rn = boundsFrom(radMode, TE.parseNumList(el.querySelector('.rR').value));
-      var wInp = el.querySelector('.rW');
-      var wText = wInp ? wInp.value.trim() : '';
-      var wCombos = TE.parseWidthCombos(wText);
-      var widthsList = [];
-      wCombos.forEach(function (c) {
-        c.seq.forEach(function (w) { if (widthsList.indexOf(w) < 0) widthsList.push(w); });
-      });
-      var wlInp = el.querySelector('.rWL');
-      var wlText = wlInp ? wlInp.value.trim() : '';
-      var chkWL = el.querySelector('.rCWL') ? el.querySelector('.rCWL').checked : true;
-      S.rules.push({
-        enabled: el.querySelector('.rE').checked,
-        layer: el.querySelector('.rN').value.trim(),
-        checkWidth: el.querySelector('.rCW').checked,
-        widthsText: wText,
-        widthCombos: wCombos,
-        widths: widthsList,
-        checkLen: el.querySelector('.rCL').checked,
-        lenMode: lenMode,
-        lengths: ln.list,
-        lenMin: ln.min,
-        lenMax: ln.max,
-        checkWidthLen: chkWL,
-        widthLensText: wlText,
-        widthLenRules: TE.parseWidthLengthRules(wlText),
-        checkRad: el.querySelector('.rCR').checked,
-        radMode: radMode,
-        radii: rn.list,
-        radMin: rn.min,
-        radMax: rn.max
-      });
+  function collectLayerRule(el) {
+    var lenMode = el.querySelector('.rM').value;
+    var radMode = el.querySelector('.rRM').value;
+    var lenText = el.querySelector('.rL').value.trim();
+    var ln = boundsFrom(lenMode, TE.parseNumList(lenText), lenText);
+    var rn = boundsFrom(radMode, TE.parseNumList(el.querySelector('.rR').value));
+    var wText = el.querySelector('.rW').value.trim();
+    var wCombos = TE.parseWidthCombos(wText), widthsList = [];
+    wCombos.forEach(function (c) {
+      c.seq.forEach(function (w) { if (widthsList.indexOf(w) < 0) widthsList.push(w); });
     });
+    var wlText = el.querySelector('.rWL').value.trim();
+    return {
+      enabled: el.querySelector('.rE').checked,
+      layer: el.querySelector('.rN').value.trim(),
+      checkWidth: el.querySelector('.rCW').checked,
+      widthsText: wText, widthCombos: wCombos, widths: widthsList,
+      checkLen: el.querySelector('.rCL').checked,
+      lenMode: lenMode, lenText: lenText, lengths: ln.list, lenRanges: ln.ranges, lenMin: ln.min, lenMax: ln.max,
+      checkWidthLen: el.querySelector('.rCWL') ? el.querySelector('.rCWL').checked : true,
+      widthLensText: wlText, widthLenRules: TE.parseWidthLengthRules(wlText),
+      checkRad: el.querySelector('.rCR').checked,
+      radMode: radMode, radii: rn.list, radMin: rn.min, radMax: rn.max
+    };
+  }
 
-    var lnDef = boundsFrom($('defLenMode').value, TE.parseNumList($('defLengths').value));
+  function collectRules() {
+    S.rules = Array.from(document.querySelectorAll('#ruleRows .rulegrid')).map(collectLayerRule);
+    var defLenText = $('defLengths').value.trim();
+    var lnDef = boundsFrom($('defLenMode').value, TE.parseNumList(defLenText), defLenText);
     var rnDef = boundsFrom($('defRadMode').value, TE.parseNumList($('defRadii').value));
     var defWInp = $('defWidths');
     var defWText = defWInp ? defWInp.value.trim() : '';
@@ -103,7 +96,9 @@
       widths: defWidthsList,
       checkLen: $('defCheckLen').checked,
       lenMode: $('defLenMode').value,
+      lenText: defLenText,
       lengths: lnDef.list,
+      lenRanges: lnDef.ranges,
       lenMin: lnDef.min,
       lenMax: lnDef.max,
       checkWidthLen: $('defCheckWidthLen') ? $('defCheckWidthLen').checked : true,
@@ -152,12 +147,13 @@
           '<span data-tip="多个允许组合以逗号分隔，正序与倒序均匹配">线宽组合</span>' +
           '<span class="pair"><input type="text" class="rW" value="' + esc(widthsText) + '" placeholder="如 6.9-6-3.94, 6.9-5.7-6.9"></span>' +
           '<label class="chk fld"><input type="checkbox" class="rCW"' + (chkW ? ' checked' : '') + '> 检查</label>' +
-          '<span data-tip="列表模式填写允许长度集合；范围模式填写 最小,最大">总线长</span>' +
+          '<span data-tip="列表填写离散长度；范围填写最小,最大；综合可混填离散值和起止范围">总线长</span>' +
           '<span class="pair"><select class="rM">' +
             '<option value="off"' + (lenMode === 'off' || !lenMode ? ' selected' : '') + '>不检查</option>' +
             '<option value="list"' + (lenMode === 'list' ? ' selected' : '') + '>列表</option>' +
-            '<option value="range"' + (lenMode === 'range' ? ' selected' : '') + '>范围</option></select>' +
-            '<input type="text" class="rL" value="' + esc(lenText || '') + '" placeholder="列表 1000,1500 或 范围 800,2500"></span>' +
+            '<option value="range"' + (lenMode === 'range' ? ' selected' : '') + '>范围</option>' +
+            '<option value="mixed"' + (lenMode === 'mixed' ? ' selected' : '') + '>综合</option></select>' +
+            '<input type="text" class="rL" value="' + esc(lenText || '') + '" placeholder="综合 13970,25400,5130-5270.5"></span>' +
           '<label class="chk fld"><input type="checkbox" class="rCL"' + (chkL ? ' checked' : '') + '> 检查</label>' +
           '<span data-tip="限定特定线宽段总长度，语法如 6.9=10/20 或 6.9:8~12 或 6.9<=10">指定线宽线长</span>' +
           '<span class="pair"><input type="text" class="rWL" value="' + esc(widthLensText) + '" placeholder="如 6.9=10/20 或 6.9:8~12"></span>' +
@@ -237,9 +233,11 @@
         widthsText: widthCombosTextOf(r),
         checkLen: !!r.checkLen,
         lenMode: r.lenMode || 'off',
-        lenText: r.lenMode === 'range'
+        lenText: r.lenText != null ? r.lenText : (r.lenMode === 'range'
           ? [r.lenMin, r.lenMax].filter(function (x) { return !isNaN(x); }).join(',')
-          : (r.lengths || []).join(','),
+          : (r.lenMode === 'mixed'
+            ? TE.formatMixedLengthCriteria(TE.mixedLengthCriteria(r)).replace(/ \/ /g, ',')
+            : (r.lengths || []).join(','))),
         checkWidthLen: r.checkWidthLen !== false,
         widthLensText: r.widthLensText || '',
         checkRad: !!r.checkRad,
@@ -249,7 +247,7 @@
     };
     return {
       kind: 'pcb-trace-rules',
-      version: 3,
+      version: 4,
       rules: S.rules.map(pack),
       def: pack(S.defaultRule),
       tol: S.tol,
@@ -292,7 +290,11 @@
     $('chkLen').checked = d.checkLen !== false;
     if ($('chkWidthLen')) $('chkWidthLen').checked = d.checkWidthLen !== false;
     $('chkRad').checked = d.checkRad !== false;
-    if (d.unit) $('selUnit').value = d.unit;
+    if (d.unit && $('selUnit')) {
+      $('selUnit').value = d.unit;
+      if (!$('selUnit').value) $('selUnit').value = 'mil';
+      $('selUnit').dispatchEvent(new Event('change'));
+    }
     syncMasterSwitches();
   }
 

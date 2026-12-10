@@ -117,6 +117,9 @@
       }
       return rule.lengths.map(fmt).join(' / ') + u;
     }
+    if (rule.lenMode === 'mixed') {
+      return TE.formatMixedLengthCriteria(TE.mixedLengthCriteria(rule)) + u;
+    }
     if (rule.lenMode === 'range') {
       var hasMin = !isNaN(rule.lenMin), hasMax = !isNaN(rule.lenMax);
       if (hasMin && hasMax) return fmt(rule.lenMin) + '~' + fmt(rule.lenMax) + u;

@@ -86,7 +86,6 @@ function exportMasterRules() {
       layerRules: UnifiedDfmLayerRules.rows
     },
     fanout: {
-      clusterRadius: parseFloat($('cfgClusterDist')?.value) || 2.0,
       geomTol: parseFloat($('cfgGeomTol')?.value) || 0.5,
       centerDistTol: parseFloat($('cfgCenterDistTol')?.value) || 1.0
     },
@@ -140,7 +139,8 @@ function handleRulesFile(e) {
         UnifiedDfmLayerRules.saveDefaults();
       }
       if (r.pourRule1) State.rules.pourRule1 = r.pourRule1;
-      if (r.specialShapeTemplates) State.rules.specialShapeTemplates = normalizeSpecialShapeTemplates(r.specialShapeTemplates);
+      if (r.specialShapeTemplates) { State.rules.specialShapeTemplates = normalizeSpecialShapeTemplates(r.specialShapeTemplates);
+        try { PourChecker.validateTemplateDistances(State.rules.specialShapeTemplates); } catch (warning) { alert(warning.message); } }
       if (r.pourRule3) State.rules.pourRule3 = r.pourRule3;
       renderRulesUI();
       if (State.rawText) runMasterInspection();
@@ -361,7 +361,6 @@ function handleFanoutRulesFile(e) {
       if (res.success && res.schemes && res.schemes.length > 0) {
         State.rules.fanoutSchemes = res.schemes;
         const meta = res.meta || {};
-        if (meta.clusterRadiusMm && $('cfgClusterDist')) $('cfgClusterDist').value = meta.clusterRadiusMm;
         if (meta.geomTolMil && $('cfgGeomTol')) $('cfgGeomTol').value = meta.geomTolMil;
         if (meta.centerDistTolMil && $('cfgCenterDistTol')) $('cfgCenterDistTol').value = meta.centerDistTolMil;
         renderFanoutSchemesGrid();
@@ -426,6 +425,7 @@ function handlePourRulesFile(e) {
 
       if (r.specialShapeTemplates && Array.isArray(r.specialShapeTemplates)) {
         State.rules.specialShapeTemplates = normalizeSpecialShapeTemplates(r.specialShapeTemplates);
+        try { PourChecker.validateTemplateDistances(State.rules.specialShapeTemplates); } catch (warning) { alert(warning.message); }
       }
 
       if (r.traceMarginRules && Array.isArray(r.traceMarginRules)) {
@@ -473,9 +473,10 @@ function handlePourShapeTxtFile(e) {
             id: `tmpl_txt_${Date.now()}_${idx}`,
             name: `${sh.layer || 'L2'}导入异型铜皮_${State.rules.specialShapeTemplates.length + 1}`,
             padstack: 'BGA_3510',
-            differentialCenterDistance: 10.0,
-            hdiSearchRadiusMm: 0.175,
+            differentialCenterDistance: null,
+            hdiSearchRadiusMm: null,
             layer: sh.layer || '02G01P',
+            set: PourChecker.normalizeSpecialShapeSet(sh.set, 'Shape'),
             expectedArea: parseFloat((sh.area || 452.4).toFixed(1)),
             areaTolerance: 30.0,
             rawTxt: sh.rawText || text,
@@ -491,9 +492,10 @@ function handlePourShapeTxtFile(e) {
           id: `tmpl_txt_${Date.now()}`,
           name: `${file.name.replace(/\.[^.]+$/, '')}`,
           padstack: 'BGA_3510',
-          differentialCenterDistance: 10.0,
-          hdiSearchRadiusMm: 0.175,
+          differentialCenterDistance: null,
+          hdiSearchRadiusMm: null,
           layer: '02G01P',
+          set: 'Shape',
           expectedArea: 452.4,
           areaTolerance: 30.0
         });

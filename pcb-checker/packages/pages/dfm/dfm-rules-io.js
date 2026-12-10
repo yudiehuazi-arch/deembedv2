@@ -8,8 +8,8 @@
   var $ = App.$;
   var escHtml = App.escHtml;
   var State = App.State;
+  var Units = App.Units;
   var HistoryManager = App.HistoryManager;
-  var runCheck = function (s) { if (root.runCheck) root.runCheck(s); };
 
   var LayerRules = {
     key: 'pcb.dfm.layerRules.v1',
@@ -30,18 +30,18 @@
         if (!raw) return null;
         var arr = JSON.parse(raw);
         if (!Array.isArray(arr)) return null;
+        var storedUnit = root.localStorage.getItem(this.key + '.unit') || 'mil';
+        var convert = function (value) { return Units.fromMil((parseFloat(value) || 0) * Units.scale(storedUnit)); };
         return arr.filter(function (r) { return r && typeof r.layers === 'string'; }).map(function (r) {
-          return {
-            layers: r.layers,
-            gnd: parseFloat(r.gnd) || 0,
-            sig: parseFloat(r.sig) || 0,
-            pad: parseFloat(r.pad) || 0
-          };
+          return { layers: r.layers, gnd: convert(r.gnd), sig: convert(r.sig), pad: convert(r.pad) };
         });
       } catch (e) { return null; }
     },
     save: function () {
-      try { root.localStorage.setItem(this.key, JSON.stringify(this.read())); } catch (e) {}
+      try {
+        root.localStorage.setItem(this.key, JSON.stringify(this.read()));
+        root.localStorage.setItem(this.key + '.unit', Units.selected());
+      } catch (e) {}
     },
     read: function () {
       var body = $('layerRuleBody');
@@ -90,6 +90,7 @@
       list.push(rule || { layers: '', gnd: this.defOf('inpThresholdGnd'), sig: this.defOf('inpThresholdSignal'), pad: this.defOf('inpThresholdPadPair') });
       this.render(list);
       this.save();
+      if (root.invalidateDfmCheck) root.invalidateDfmCheck();
       var inputs = $('layerRuleBody').querySelectorAll('tr[data-row] .lrLayers');
       if (inputs.length) inputs[inputs.length - 1].focus();
     },
@@ -117,10 +118,16 @@
     }
   };
 
+  function fanoutSchemeCount(data) {
+    var list = Array.isArray(data) ? data : (data && (data.schemes || data.fanoutSchemes));
+    if (!Array.isArray(list) || !list.length) return 0;
+    return list.every(function (item) { return item && typeof item === 'object' && typeof item.name === 'string' && Array.isArray(item.vias); }) ? list.length : 0;
+  }
+
   var DfmRuleConfig = {
     kind: 'pcb-dfm-rule-config',
     version: 1,
-    fieldIds: ['selMode', 'inpGndPadDiam', 'inpSignalPadDiam', 'inpGndFirstDrill', 'inpSignalFirstDrill', 'selNetFilter', 'selPadShape', 'inpGndPadW', 'inpGndPadH', 'inpSigPadW', 'inpSigPadH', 'inpPadCorner', 'inpPadRot', 'inpThresholdGnd', 'inpThresholdSignal', 'inpThresholdPadPair'],
+    fieldIds: ['dfmDataUnit', 'selMode', 'inpThresholdViaCenterSameNet', 'inpThresholdViaCenterDiffNet', 'inpGndPadDiam', 'inpSignalPadDiam', 'inpGndFirstDrill', 'inpSignalFirstDrill', 'selNetFilter', 'selPadShape', 'inpGndPadW', 'inpGndPadH', 'inpSigPadW', 'inpSigPadH', 'inpPadCorner', 'inpPadRot', 'inpThresholdGnd', 'inpThresholdSignal', 'inpThresholdPadPair'],
     snapshot: function () {
       var fields = {};
       this.fieldIds.forEach(function (id) { var el = $(id); if (el) fields[id] = el.value; });
@@ -131,8 +138,19 @@
       App.RuleExport.open(JSON.stringify(this.snapshot(), null, 2));
     },
     loadFromObject: function (data) {
+      var fanoutCount = fanoutSchemeCount(data);
+      if (fanoutCount) {
+        throw new Error('当前文件是扇出方案库（' + fanoutCount + ' 套），不是加工能力规则。请到“扇出方案检查”页面的方案库使用“导入 JSON”。');
+      }
       if (!data || data.kind !== this.kind || data.version !== this.version || !data.fields || typeof data.fields !== 'object') {
-        throw new Error('文件格式不正确，或不是受支持的加工能力规则文件。');
+        throw new Error('文件格式不正确。请读取从本页“保存规则到本地”导出的加工能力规则 JSON。');
+      }
+      var savedUnit = data.fields.dfmDataUnit;
+      if (/^(mil|um|mm)$/.test(savedUnit || '')) {
+        var oldUnit = Units.selected();
+        if (oldUnit !== savedUnit) Units.convertInputs(oldUnit, savedUnit);
+        $('dfmDataUnit').value = savedUnit;
+        Units.adopt(savedUnit, false);
       }
       this.fieldIds.forEach(function (id) {
         if (!Object.prototype.hasOwnProperty.call(data.fields, id)) return;
@@ -154,7 +172,8 @@
       LayerRules.save();
       if (App.PadstackRules) App.PadstackRules.load(data.padstackRules);
       HistoryManager.renderAll();
-      if (State.checkResult && State.vias.length && State.traces.length) runCheck(true);
+      if (root.refreshDfmLoadedGeometry && State.rawText) root.refreshDfmLoadedGeometry();
+      else if (root.invalidateDfmCheck) root.invalidateDfmCheck('规则已载入，请导入数据后手动运行检查。');
     }
   };
 

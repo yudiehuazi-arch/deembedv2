@@ -307,6 +307,16 @@
     var dz = $('dropzone');
     dz.onclick = function () { $('fileInput').click(); };
     $('fileInput').onchange = function (e) { if (e.target.files[0]) App.loadFile(e.target.files[0]); };
+    if ($('selUnit')) {
+      $('selUnit').addEventListener('change', function () {
+        S.unit = this.value || 'mil';
+        if (!S.records.length) return;
+        if (typeof App.renderOverview === 'function') App.renderOverview();
+        if (S.checkRes && typeof App.renderResults === 'function') App.renderResults();
+        if (S.diffDone && typeof App.renderDiff === 'function') App.renderDiff();
+        if (typeof App.renderTraceCanvas === 'function') App.renderTraceCanvas();
+      });
+    }
     ['dragover', 'dragenter'].forEach(function (ev) {
       dz.addEventListener(ev, function (e) { e.preventDefault(); dz.classList.add('over'); });
     });

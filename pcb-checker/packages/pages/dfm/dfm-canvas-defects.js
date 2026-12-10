@@ -6,9 +6,12 @@
   if (typeof document === 'undefined') return;
 
   var App = root.DfmApp;
+  var Units = App.Units;
   var LINE_GND_COLOR = '#f59e0b';
   var LINE_SIGNAL_COLOR = '#fb7185';
   var PAD_PAIR_COLOR = '#a78bfa';
+
+  function pairVias(pair) { return root.DfmCheck.viaPairVias(pair); }
 
   function textOfVia(via) {
     return [via && via.padstack, via && via.net].map(function (value) {
@@ -19,8 +22,8 @@
   function matchesPadPairQuery(defect, query) {
     var normalized = String(query || '').trim().toLowerCase();
     if (!normalized) return true;
-    return textOfVia(defect.gndVia).indexOf(normalized) >= 0 ||
-      textOfVia(defect.sigVia).indexOf(normalized) >= 0;
+    var vias = pairVias(defect);
+    return textOfVia(vias[0]).indexOf(normalized) >= 0 || textOfVia(vias[1]).indexOf(normalized) >= 0;
   }
 
   /**
@@ -34,7 +37,9 @@
     var line = result.defectPairs || (result.pairs || []).filter(function (pair) {
       return pair.status === '不满足';
     });
-    var pad = result.padPairDefects || [];
+    var pad = (Array.isArray(result.padPairDefects) || Array.isArray(result.viaCenterDefects))
+      ? (result.padPairDefects || []).concat(result.viaCenterDefects || [])
+      : (result.viaPairDefects || []);
 
     if (mode === 'none' || mode === 'pad') line = [];
     if (mode === 'line') {
@@ -101,21 +106,22 @@
     if (o.showLabels && o.vp.zoom > 0.6) {
       ctx.fillStyle = color;
       ctx.font = 'bold 11px ui-monospace, sans-serif';
-      ctx.fillText((isGnd ? '线→GND ' : '线→信号 ') + Number(pair.evalDist).toFixed(2) + ' mil', tracePoint[0] + 8, tracePoint[1] - 8);
+      ctx.fillText((isGnd ? '线→GND ' : '线→信号 ') + Units.text(pair.evalDist, 2), tracePoint[0] + 8, tracePoint[1] - 8);
     }
     ctx.restore();
   }
 
   function drawPadPairDefect(ctx, defect, o) {
-    var gndWorld = defect.gndVia.origin;
-    var sigWorld = defect.sigVia.origin;
+    var vias = pairVias(defect), gndVia = vias[0], sigVia = vias[1];
+    var gndWorld = gndVia.origin;
+    var sigWorld = sigVia.origin;
     var midWorld = [(gndWorld[0] + sigWorld[0]) / 2, (gndWorld[1] + sigWorld[1]) / 2];
     if (!inBounds(gndWorld, o.bounds, 50) && !inBounds(sigWorld, o.bounds, 50) && !inBounds(midWorld, o.bounds, 50)) return;
     var gndPoint = o.worldToScreen(gndWorld[0], gndWorld[1]);
     var sigPoint = o.worldToScreen(sigWorld[0], sigWorld[1]);
     var midPoint = o.worldToScreen(midWorld[0], midWorld[1]);
-    var gndRadius = Math.max(7, (defect.gndVia.padRadius || 3) * o.vp.zoom + 5);
-    var sigRadius = Math.max(7, (defect.sigVia.padRadius || 3) * o.vp.zoom + 5);
+    var gndRadius = Math.max(7, (gndVia.padRadius || 3) * o.vp.zoom + 5);
+    var sigRadius = Math.max(7, (sigVia.padRadius || 3) * o.vp.zoom + 5);
 
     ctx.save();
     drawRing(ctx, gndPoint, gndRadius, PAD_PAIR_COLOR, 'rgba(167,139,250,0.18)');
@@ -129,7 +135,7 @@
     if (o.showLabels && o.vp.zoom > 0.6) {
       ctx.fillStyle = PAD_PAIR_COLOR;
       ctx.font = 'bold 11px ui-monospace, sans-serif';
-      ctx.fillText('孔→孔 ' + Number(defect.padAirgap).toFixed(2) + ' mil', midPoint[0] + 9, midPoint[1] - 9);
+      ctx.fillText('孔→孔 ' + Units.text(defect.evalDist != null ? defect.evalDist : defect.padAirgap, 2), midPoint[0] + 9, midPoint[1] - 9);
     }
     ctx.restore();
   }

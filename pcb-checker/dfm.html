@@ -4,12 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>PCB 加工能力与空间间距检查工具</title>
-<link rel="stylesheet" href="assets/styles/tokens.css?v=36">
-<link rel="stylesheet" href="assets/styles/eda-shell.css?v=36">
-<link rel="stylesheet" href="assets/styles/eda-dock.css?v=36">
-<link rel="stylesheet" href="assets/styles/components.css?v=36">
-<link rel="stylesheet" href="assets/styles/pages/dfm.css?v=36">
-<link rel="stylesheet" href="assets/styles/pages/dfm-panels.css?v=36">
+<link rel="stylesheet" href="assets/styles/tokens.css?v=105">
+<link rel="stylesheet" href="assets/styles/eda-shell.css?v=105">
+<link rel="stylesheet" href="assets/styles/eda-dock.css?v=105">
+<link rel="stylesheet" href="assets/styles/components.css?v=105">
+<link rel="stylesheet" href="assets/styles/pages/dfm.css?v=105"><link rel="stylesheet" href="assets/styles/check-guide.css?v=105">
+<link rel="stylesheet" href="assets/styles/pages/dfm-panels.css?v=105">
 </head>
 <body class="eda-workbench">
 
@@ -29,20 +29,20 @@
       <a href="index.html" data-code="TRC" data-tip="网络走线线宽组合顺序、线长区间与差分对等长核对">走线检查</a>
       <a href="copper.html" data-code="CON" data-tip="叠层约束表解析、过孔配对与反焊盘逐层尺寸核对">约束检查</a>
       <a href="dfm.html" class="active" data-code="DFM" data-tip="孔-孔、线-孔及异网孔盘 Airgap 几何间距测量与分层判定">加工能力检查</a>
-      <a href="fanout.html" data-code="FAN" data-tip="过孔连通聚类、刚体变换方案匹配与孔心距分色预览">扇出方案检查</a>
-      <a href="pour.html" data-code="POR" data-tip="孔经过层铺铜、异型铜皮比对、参考层超宽、碎铜与圆弧半径核对">铜皮检查</a>
+      <a href="fanout.html" data-code="FAN" data-tip="出线信号孔触发、刚体变换方案匹配与孔心距分色预览">扇出方案检查</a>
+      <a href="pour.html" data-code="POR" data-tip="孔经过层铺铜、异型铜皮比对、参考层走线投影与两侧邻近铜、碎铜与圆弧半径核对">铜皮检查</a>
       <a href="unified.html" data-code="UNI" data-tip="四槽位数据输入与五大检查引擎联动汇总工作台">综合一体化检查</a>
     </div>
   </div>
 
   <div class="eda-rail-section">
-    <div class="eda-rail-label">工序流程 <span data-tip="支持快捷键 Alt+1..5 快速切换工序">Alt+1..5</span></div>
+    <div class="eda-rail-label">工序流程 <span data-tip="支持快捷键 Alt+1..6 快速切换工序">Alt+1..6</span></div>
     <nav id="tabs">
       <button type="button" data-tab="import" class="active" data-tip="导入 Via/Trace 坐标 TXT 并设置焊盘几何与分层间距阈值">① 规则与数据导入</button>
       <button type="button" data-tab="canvas" data-tip="交互式 2D 几何画布、标尺测量与定位复核">② 空间几何视口与测量</button>
-      <button type="button" data-tab="result" data-tip="出线层网络聚合视图、对偶明细表与孔盘间距明细">③ 检查结果明细</button>
+      <button type="button" data-tab="result" data-tip="孔到孔按物理孔对逐行展示，孔到线按逻辑走线汇总并可展开明细">③ 检查结果明细</button>
       <button type="button" data-tab="analysis" data-tip="按信号孔或按走线维度归纳全板间距缺陷分布与集中度">④ 规律分析</button>
-      <button type="button" data-tab="legend" data-tip="精确几何模型、双判定口径与盲埋孔穿层判定规则">⑤ 判定原理与算法</button>
+      <button type="button" data-tab="legend" data-tip="精确几何模型、双判定口径与盲埋孔穿层判定规则">⑤ 判定原理与算法</button><button type="button" data-tab="guide" data-tip="查看本模块完整操作流程、检查方案与符合/不符合验证标准">⑥ 检查说明</button>
     </nav>
   </div>
 
@@ -59,18 +59,18 @@
       <span class="bc-stage" id="edaActiveStageLabel">① 规则与数据导入</span>
     </div>
     <div class="eda-stage-bar-right">
-      <button type="button" class="eda-next-step-btn" id="btnEdaNextStage">下一工序 →</button>
+      <button type="button" class="eda-prev-step-btn" id="btnEdaPrevStage" hidden>← 上一工序</button><button type="button" class="eda-next-step-btn" id="btnEdaNextStage">下一工序 →</button>
     </div>
   </div>
 
-  <main>
+  <main><section class="tab" id="tab-guide"><div data-check-guide-module="dfm"></div></section>
     <!-- ================= ① 规则与数据导入 ================= -->
     <section class="tab active" id="tab-import">
       <div class="card">
-        <h2>1. 导入 PCB 坐标数据 <span class="eda-tip" tabindex="0" data-tip="支持包含 Via Origin-xy / Padstack Defined 与 Trace Seg / Arc seg 坐标信息的 EDA 报告 TXT">?</span></h2>
-        <div class="dropzone" id="dropArea" data-tip="支持 .txt / .log / .csv 文件拖拽或点击选择">
-          <div class="t1">点击选择坐标 TXT 报告，或拖拽至此处</div>
-          <div class="t2">自动解析通孔/盲埋孔跨层定义与直线/圆弧走线段</div>
+        <h2>1. 导入 PCB 坐标数据 <span class="eda-tip" tabindex="0" data-tip="支持包含 Via Origin-xy / Padstack Defined 与 Trace Seg / Arc seg 坐标信息的 EDA 报告 TXT">?</span></h2><div class="row" style="margin-bottom:12px"><label class="form-item" for="dfmDataUnit" data-tip="必须先按 EDA 导出设置选择单位，再导入坐标数据">数据单位<select id="dfmDataUnit" required><option value="">请选择单位</option><option value="mil">mil</option><option value="um">µm</option><option value="mm">mm</option></select></label><span class="hint">加工能力规则、结果、规律分析、视口测量与导出统一使用此单位。</span></div>
+        <div class="dropzone" id="dropArea" data-tip="先选择数据单位，再拖拽或点击选择 .txt / .log / .csv 文件">
+          <div class="t1">选择单位后，点击选择坐标 TXT 报告，或拖拽至此处</div>
+          <div class="t2">按所选单位解析通孔/盲埋孔与直线/圆弧走线段</div>
           <input type="file" id="fileInput" accept=".txt,.log,.csv" style="display:none">
         </div>
         <div class="row" style="margin-top:10px">
@@ -84,11 +84,11 @@
         <div class="row" style="justify-content:space-between;margin-bottom:8px">
           <h2 style="margin:0">2. 加工能力规则与间距配置 <span class="eda-tip" tabindex="0" data-tip="TXT 中的 Circle Drill 仅作完成孔径记录；空间间距严格按下方焊盘直径与一钻直径精确求距">?</span></h2>
           <div class="row" style="gap:6px">
-            <button type="button" class="btn sec small" onclick="applyPresetScheme('eda_project')" data-tip="GND 4.01575 / 信号 5.04725 / 孔盘 6.0 mil">EDA 工程预设</button>
-            <button type="button" class="btn sec small" onclick="applyPresetScheme('std_6mil')" data-tip="GND 6.0 / 信号 6.0 / 孔盘 6.0 mil">6.0 mil 预设</button>
-            <button type="button" class="btn sec small" onclick="applyPresetScheme('high_density_5mil')" data-tip="GND 5.0 / 信号 5.0 / 孔盘 5.0 mil">5.0 mil 高密预设</button>
+            <button type="button" class="btn sec small" onclick="applyPresetScheme('eda_project')" data-tip="按当前单位载入 EDA 工程默认加工能力参数">EDA 工程预设</button>
+            <button type="button" class="btn sec small" id="btnDfmPreset6" onclick="applyPresetScheme('std_6mil')" data-tip="标准间距预设，数值按当前单位显示">6.0 mil 预设</button>
+            <button type="button" class="btn sec small" id="btnDfmPreset5" onclick="applyPresetScheme('high_density_5mil')" data-tip="高密间距预设，数值按当前单位显示">5.0 mil 高密预设</button>
             <button type="button" class="btn sec small" id="btnSaveDfmRules" data-tip="下载当前完整加工能力参数与分层规则为 JSON">保存规则到本地</button>
-            <button type="button" class="btn sec small" id="btnLoadDfmRules" data-tip="从本地 JSON 文件恢复加工能力规则">读取本地规则</button>
+            <button type="button" class="btn sec small" id="btnLoadDfmRules" data-tip="仅读取从本页“保存规则到本地”导出的加工能力规则 JSON；扇出方案库请到扇出页面导入">读取本地规则</button>
             <input type="file" id="fileDfmRules" accept=".json,application/json" style="display:none">
           </div>
         </div>
@@ -103,6 +103,7 @@
               <option value="center_to_center">过孔中心到走线中心</option>
             </select>
           </div>
+          <div class="form-item"><label for="inpThresholdViaCenterSameNet" data-tip="仅核对网络名相同、两端均为实际钻孔 Via 且 Padstack Defined 起止连接层完全相同的孔对；only on Top/Bot 单层铜皮不参与，填 0 关闭">同网络孔的中心距大于等于 <span class="dfm-unit-label">mil</span></label><input type="number" id="inpThresholdViaCenterSameNet" value="0" step="0.00001" min="0"></div><div class="form-item"><label for="inpThresholdViaCenterDiffNet" data-tip="仅核对网络名不同、两端均为实际钻孔 Via 且 Padstack Defined 起止连接层完全相同的孔对；only on Top/Bot 单层铜皮不参与，填 0 关闭">不同网络孔的中心距大于等于 <span class="dfm-unit-label">mil</span></label><input type="number" id="inpThresholdViaCenterDiffNet" value="0" step="0.00001" min="0"></div>
 
           <div class="dfm-default-sizes" hidden aria-hidden="true">
             <input type="number" id="inpGndPadDiam" value="7.906" step="0.001" min="0.1" tabindex="-1">
@@ -138,7 +139,7 @@
                 </select>
               </div>
               <div class="form-item">
-                <label for="inpGndPadW">GND 焊盘 长 × 宽 mil</label>
+                <label for="inpGndPadW">GND 焊盘 长 × 宽 <span class="dfm-unit-label">mil</span></label>
                 <div style="display:flex;gap:6px;align-items:center">
                   <input type="number" id="inpGndPadW" value="7.906" step="0.001" min="0.1" style="width:100%">
                   <span>×</span>
@@ -146,7 +147,7 @@
                 </div>
               </div>
               <div class="form-item">
-                <label for="inpSigPadW">信号焊盘 长 × 宽 mil</label>
+                <label for="inpSigPadW">信号焊盘 长 × 宽 <span class="dfm-unit-label">mil</span></label>
                 <div style="display:flex;gap:6px;align-items:center">
                   <input type="number" id="inpSigPadW" value="9.94" step="0.001" min="0.1" style="width:100%">
                   <span>×</span>
@@ -154,7 +155,7 @@
                 </div>
               </div>
               <div class="form-item">
-                <label for="inpPadCorner" data-tip="填 0 时圆角矩形按短边 1/4 自适应">圆角半径 mil</label>
+                <label for="inpPadCorner" data-tip="填 0 时圆角矩形按短边 1/4 自适应">圆角半径 <span class="dfm-unit-label">mil</span></label>
                 <input type="number" id="inpPadCorner" value="0" step="0.001" min="0">
               </div>
               <div class="form-item">
@@ -169,10 +170,10 @@
           <summary>Padstack 尺寸覆盖 <span class="eda-tip" tabindex="0" data-tip="按导入文件中的 Padstack Name 单独设置焊盘直径与一钻直径；未启用单独尺寸的 Padstack 使用 GND、信号默认尺寸；勾选多行后可批量应用同一组尺寸">?</span></summary>
           <div class="eda-fold-body">
             <div class="row dfm-padstack-bulk">
-              <label class="form-item" for="inpBulkPadDiameter">批量焊盘直径 mil
+              <label class="form-item" for="inpBulkPadDiameter">批量焊盘直径 <span class="dfm-unit-label">mil</span>
                 <input id="inpBulkPadDiameter" type="number" step="0.001" min="0.1" value="10.5" data-no-persist>
               </label>
-              <label class="form-item" for="inpBulkFirstDrill">批量一钻直径 mil
+              <label class="form-item" for="inpBulkFirstDrill">批量一钻直径 <span class="dfm-unit-label">mil</span>
                 <input id="inpBulkFirstDrill" type="number" step="0.001" min="0.1" value="4.5" data-no-persist>
               </label>
               <button type="button" class="btn sec small" id="btnApplyPadstackBulk" data-tip="把批量尺寸写入已勾选的 Padstack 行并启用单独尺寸">应用到勾选行</button>
@@ -186,8 +187,8 @@
                     <th>Padstack Name</th>
                     <th class="dfm-ps-col-kind">网络类型</th>
                     <th class="dfm-ps-col-en">单独尺寸</th>
-                    <th class="dfm-ps-col-num">焊盘直径 mil</th>
-                    <th class="dfm-ps-col-num">一钻直径 mil</th>
+                    <th class="dfm-ps-col-num">焊盘直径 <span class="dfm-unit-label">mil</span></th>
+                    <th class="dfm-ps-col-num">一钻直径 <span class="dfm-unit-label">mil</span></th>
                   </tr>
                 </thead>
                 <tbody id="padstackRuleBody"><tr><td colspan="6" class="hint dfm-ps-empty">导入数据后列出 Padstack</td></tr></tbody>
@@ -211,9 +212,9 @@
             <thead>
               <tr>
                 <th style="width:180px">适用层</th>
-                <th>线到 GND 孔 mil</th>
-                <th>线到信号孔 mil</th>
-                <th>GND 孔盘到信号孔盘 mil</th>
+                <th>线到 GND 孔 <span class="dfm-unit-label">mil</span></th>
+                <th>线到信号孔 <span class="dfm-unit-label">mil</span></th>
+                <th>GND 孔盘到信号孔盘 <span class="dfm-unit-label">mil</span></th>
                 <th style="width:110px">本次命中</th>
                 <th style="width:62px"></th>
               </tr>
@@ -338,31 +339,28 @@
         </div>
         <div class="stat-box">
           <div class="num" id="statMinDist">0.00</div>
-          <div class="lbl">最小实测间距 mil</div>
+          <div class="lbl">最小实测间距 <span class="dfm-unit-label">mil</span></div>
         </div>
-        <div class="stat-box">
-          <div class="num" id="statPadPairBadCount">未启用</div>
-          <div class="lbl">GND 孔盘 ↔ 信号孔盘</div>
-        </div>
+        <div class="stat-box"><div class="num" id="statPadPairBadCount">未启用</div><div class="lbl">GND 孔盘 ↔ 信号孔盘</div></div><div class="stat-box"><div class="num" id="statSameNetCenterBadCount">未启用</div><div class="lbl">同网络孔中心距</div></div><div class="stat-box"><div class="num" id="statDiffNetCenterBadCount">未启用</div><div class="lbl">不同网络孔中心距</div></div>
       </div>
 
       <div class="card">
         <div class="row" style="justify-content:space-between;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid var(--line)">
           <div class="row" style="gap:8px">
-            <button type="button" class="btn pri" id="btnViewNetGroup">视图一：出线层 × 走线网络聚合</button>
-            <button type="button" class="btn sec" id="btnViewPairList">视图二：过孔 × 走线对偶明细</button>
+            <button type="button" class="btn pri" id="btnViewNetGroup" data-tip="每行一组物理孔对，合并展示适用于这组孔对的全部规则检查">孔到孔</button>
+            <button type="button" class="btn sec" id="btnViewPairList" data-tip="以一条走线为对象，汇总它与周围孔的间距检查">孔到线</button>
           </div>
-          <div class="hint" id="viewModeHint">以出线层走线网络为目标汇总超标处数</div>
+          <div class="hint" id="viewModeHint">每行一组孔对，直接展示两孔属性及这组孔对的全部规则检查情况</div>
         </div>
 
         <div class="row" style="margin-bottom:12px">
           <div class="search-bar" style="margin-bottom:0;flex:1;min-width:240px">
-            <input type="text" id="inpSearch" placeholder="搜索网络名、出线层名或过孔编号…" data-no-persist data-tip="支持输入网络名如 63_P、层名如 19IS08、过孔号如 Via 275">
+            <input type="text" id="inpSearch" placeholder="搜索孔、走线、网络、状态或间距…" data-no-persist data-tip="孔到孔按孔对行及全部规则匹配，孔到线按走线对象及全部明细匹配，不区分大小写">
           </div>
           <div class="row" style="gap:6px">
             <button type="button" class="btn sec small" id="btnFilterAll">全部</button>
             <button type="button" class="btn bad small" id="btnFilterBad">只看不满足</button>
-            <button type="button" class="btn sec small" id="btnFilterBadUnreviewed" data-tip="只列不满足且尚未勾选复核的记录，含线到孔对偶与孔到孔对">未复核不满足</button>
+            <button type="button" class="btn sec small" id="btnFilterBadUnreviewed" data-tip="只列仍有不满足规则尚未复核的孔对或走线对象">未复核不满足</button>
             <button type="button" class="btn sec small" id="btnFilterGnd">GND 孔超标</button>
             <button type="button" class="btn sec small" id="btnFilterSig">信号孔超标</button>
             <button type="button" class="btn sec small" id="btnFilterOk">只看满足</button>
@@ -375,15 +373,15 @@
             <table id="netGroupTable">
               <thead>
                 <tr>
-                  <th style="width:45px">序号</th>
-                  <th style="width:90px">出线层</th>
-                  <th style="width:130px">走线目标网络</th>
-                  <th style="width:140px">段数 / 总长</th>
-                  <th style="min-width:200px">间距核对汇总</th>
-                  <th style="width:110px">最小间距</th>
-                  <th style="width:100px">最大偏差</th>
-                  <th>冲突过孔</th>
-                  <th style="width:120px">操作</th>
+                  <th style="width:52px">序号</th>
+                  <th style="width:82px">总体 / 复核<br><label class="dfm-review-all"><input type="checkbox" id="ckReviewViaVisible" data-no-persist aria-label="总复核当前显示孔对">总复核</label></th>
+                  <th style="min-width:190px">孔 A</th>
+                  <th style="min-width:190px">孔 B</th>
+                  <th style="min-width:150px">检查项目</th>
+                  <th style="width:125px">实测间距</th>
+                  <th style="width:125px">规则阈值</th>
+                  <th style="width:115px">偏差值</th>
+                  <th style="width:110px">操作</th>
                 </tr>
               </thead>
               <tbody id="netGroupTableBody"></tbody>
@@ -401,7 +399,7 @@
                   <option value="100">100 条</option>
                   <option value="200">200 条</option>
                   <option value="500">500 条</option>
-                  <option value="all" data-tip="孔盘对超过 1000 条时自动退回每页 200 条">全部显示</option>
+                  <option value="all" data-tip="对象超过 1000 条时自动退回每页 200 条">全部显示</option>
                 </select>
               </label>
               <button type="button" class="btn sec small" id="btnFirstPage">« 首页</button>
@@ -416,14 +414,14 @@
               <thead>
                 <tr>
                   <th style="width:52px">序号</th>
-                  <th style="width:76px" data-tip="已复核的记录在「未复核不满足」筛选下隐藏">复核状态<br><label class="dfm-review-all"><input type="checkbox" id="ckReviewVisible" data-no-persist aria-label="总复核当前显示项目">总复核</label></th>
-                  <th style="width:105px">判定类型</th>
-                  <th data-tip="Padstack、网络与孔号">过孔</th>
-                  <th data-tip="线到孔显示走线所在层与网络；孔到孔显示配对的信号过孔">走线或配对过孔</th>
-                  <th style="width:145px" data-tip="按间距判定口径显示的实测值">实测间距</th>
-                  <th style="width:105px">规则阈值</th>
-                  <th style="width:100px">偏差值</th>
-                  <th style="width:85px">操作</th>
+                  <th style="width:82px">复核状态<br><label class="dfm-review-all"><input type="checkbox" id="ckReviewVisible" data-no-persist aria-label="总复核当前显示走线对象">总复核</label></th>
+                  <th style="min-width:170px">走线对象</th>
+                  <th style="min-width:150px">出线层与网络</th>
+                  <th style="min-width:180px">周围过孔</th>
+                  <th style="width:135px">核对汇总</th>
+                  <th style="width:125px">最小孔线间距</th>
+                  <th style="width:115px">最大亏欠</th>
+                  <th style="width:150px">操作</th>
                 </tr>
               </thead>
               <tbody id="resTableBody"></tbody>
@@ -468,8 +466,8 @@
           <h4 class="pat-mode-title">线到孔 <span class="eda-tip" tabindex="0" data-tip="过孔 × 走线；按孔类别、Padstack、焊盘与一钻尺寸、出线层、线宽、判定口径、阈值、实测间距归并">?</span></h4>
           <div class="tbl-wrap">
             <table id="tblPatViaTraceModes">
-              <thead><tr><th>重复模式 / 几何特征 <button type="button" class="pat-filter-btn" data-pat-table="line" data-pat-col="0" data-tip="筛选此列">筛选</button></th><th>规则阈值 <button type="button" class="pat-filter-btn" data-pat-table="line" data-pat-col="1" data-tip="筛选此列">筛选</button></th><th>实测间距 <button type="button" class="pat-filter-btn" data-pat-table="line" data-pat-col="2" data-tip="筛选此列">筛选</button></th><th>最大亏欠 <button type="button" class="pat-filter-btn" data-pat-table="line" data-pat-col="3" data-tip="筛选此列">筛选</button></th><th>不满足数 <button type="button" class="pat-filter-btn" data-pat-table="line" data-pat-col="4" data-tip="筛选此列">筛选</button></th><th>代表对象 过孔 / 走线 <button type="button" class="pat-filter-btn" data-pat-table="line" data-pat-col="5" data-tip="筛选此列">筛选</button></th></tr></thead>
-              <tbody id="patViaTraceModes"><tr><td colspan="6" class="hint empty-cell">导入数据并运行检查后生成</td></tr></tbody>
+              <thead><tr><th>重复模式 / 几何特征 <button type="button" class="pat-filter-btn" data-pat-table="line" data-pat-col="0" data-tip="筛选此列">筛选</button></th><th>规则阈值 <button type="button" class="pat-filter-btn" data-pat-table="line" data-pat-col="1" data-tip="筛选此列">筛选</button></th><th>实测间距 <button type="button" class="pat-filter-btn" data-pat-table="line" data-pat-col="2" data-tip="筛选此列">筛选</button></th><th>最大亏欠 <button type="button" class="pat-filter-btn" data-pat-table="line" data-pat-col="3" data-tip="筛选此列">筛选</button></th><th>不满足数 <button type="button" class="pat-filter-btn" data-pat-table="line" data-pat-col="4" data-tip="筛选此列">筛选</button></th><th>代表对象 过孔 / 走线 <button type="button" class="pat-filter-btn" data-pat-table="line" data-pat-col="5" data-tip="筛选此列">筛选</button></th><th>复核</th></tr></thead>
+              <tbody id="patViaTraceModes"><tr><td colspan="7" class="hint empty-cell">导入数据并运行检查后生成</td></tr></tbody>
             </table>
           </div>
         </div>
@@ -477,8 +475,8 @@
           <h4 class="pat-mode-title">孔到孔 <span class="eda-tip" tabindex="0" data-tip="GND 孔盘 × 信号孔盘；按两侧 Padstack、焊盘尺寸、阈值、孔盘间距归并">?</span></h4>
           <div class="tbl-wrap">
             <table id="tblPatViaViaModes">
-              <thead><tr><th>重复模式 / 几何特征 <button type="button" class="pat-filter-btn" data-pat-table="pad" data-pat-col="0" data-tip="筛选此列">筛选</button></th><th>规则阈值 <button type="button" class="pat-filter-btn" data-pat-table="pad" data-pat-col="1" data-tip="筛选此列">筛选</button></th><th>实测间距 <button type="button" class="pat-filter-btn" data-pat-table="pad" data-pat-col="2" data-tip="筛选此列">筛选</button></th><th>最大亏欠 <button type="button" class="pat-filter-btn" data-pat-table="pad" data-pat-col="3" data-tip="筛选此列">筛选</button></th><th>不满足数 <button type="button" class="pat-filter-btn" data-pat-table="pad" data-pat-col="4" data-tip="筛选此列">筛选</button></th><th>代表过孔对 <button type="button" class="pat-filter-btn" data-pat-table="pad" data-pat-col="5" data-tip="筛选此列">筛选</button></th></tr></thead>
-              <tbody id="patViaViaModes"><tr><td colspan="6" class="hint empty-cell">导入数据并运行检查后生成</td></tr></tbody>
+              <thead><tr><th>重复模式 / 几何特征 <button type="button" class="pat-filter-btn" data-pat-table="pad" data-pat-col="0" data-tip="筛选此列">筛选</button></th><th>规则阈值 <button type="button" class="pat-filter-btn" data-pat-table="pad" data-pat-col="1" data-tip="筛选此列">筛选</button></th><th>实测间距 <button type="button" class="pat-filter-btn" data-pat-table="pad" data-pat-col="2" data-tip="筛选此列">筛选</button></th><th>最大亏欠 <button type="button" class="pat-filter-btn" data-pat-table="pad" data-pat-col="3" data-tip="筛选此列">筛选</button></th><th>不满足数 <button type="button" class="pat-filter-btn" data-pat-table="pad" data-pat-col="4" data-tip="筛选此列">筛选</button></th><th>板上位置</th><th>复核</th></tr></thead>
+              <tbody id="patViaViaModes"><tr><td colspan="7" class="hint empty-cell">导入数据并运行检查后生成</td></tr></tbody>
             </table>
           </div>
         </div>
@@ -500,11 +498,11 @@
         </div>
         <div class="stat-box">
           <div class="num" id="patKpiMinDist">-</div>
-          <div class="lbl">最小实测间距 mil</div>
+          <div class="lbl">最小实测间距 <span class="dfm-unit-label">mil</span></div>
         </div>
         <div class="stat-box warn">
           <div class="num" id="patKpiMaxDeficit">-</div>
-          <div class="lbl">最大亏欠量 mil</div>
+          <div class="lbl">最大亏欠量 <span class="dfm-unit-label">mil</span></div>
         </div>
         <div class="stat-box">
           <div class="num" id="patKpiConcentration">-</div>
@@ -556,13 +554,13 @@
         <h3>1. 判定口径与分层规则</h3>
         <ul class="hint" style="margin-left:20px">
           <li><b>线到 GND 孔与信号孔独立阈值</b>：分别核对走线边缘到 GND 焊盘与信号焊盘的物理边缘净距。</li>
-          <li><b>GND 孔盘到信号孔盘最小间距</b>：核对异网 GND 过孔与信号过孔焊盘边缘空气间隙 Pad to Pad Airgap，仅当两孔跨层范围存在重叠时纳入计算，阈值填 0 关闭。</li>
+          <li><b>GND 孔盘到信号孔盘最小间距</b>：核对异网 GND 过孔与信号过孔焊盘边缘空气间隙 Pad to Pad Airgap，仅当两孔跨层范围存在重叠时纳入计算，阈值填 0 关闭。</li><li><b>同网络孔与不同网络孔中心距</b>：按网络名相同或不同分别应用独立的最小中心距规则，仅当两端都是实际钻孔 Via 且 Padstack Defined 起止连接层完全相同时参与判定；L1-L3 与 L3-L5 这类仅有重叠层的孔对不判定，连接层信息缺失时也跳过；Padstack Defined only on Top 或 only on Bot 表示单层铜皮焊盘，不作为 Via 参与这两类中心距检查；任一阈值填 0 可单独关闭该规则。</li>
           <li><b>分层规则按层覆盖</b>：适用层支持 <code>Top、Bot</code>、<code>内层</code>、<code>L2-L5</code> 表达式；走线按自身层号自上而下取首条命中规则，孔盘对取重叠层最严阈值，未命中层回退默认行。</li>
         </ul>
 
         <h3>2. 非圆焊盘与圆弧精确几何模型</h3>
         <ul class="hint" style="margin-left:20px">
-          <li><b>凸多边形闵可夫斯基和</b>：圆形、长圆、圆角矩形及任意旋转矩形焊盘统一建模为凸核与圆角半径之和，几何求距精度优于 0.01 mil，重叠必判 ≤ 0。</li>
+          <li><b>凸多边形闵可夫斯基和</b>：圆形、长圆、圆角矩形及任意旋转矩形焊盘统一建模为凸核与圆角半径之和，几何求距精度优于 <span data-dfm-length-mil="0.01">0.01 mil</span>，重叠必判 ≤ 0。</li>
           <li><b>圆弧扫掠角求距</b>：基于起止点与 CW/CCW 方向精确限定弧段角度区间并经黄金分割收敛，杜绝弧背缺口误判。</li>
         </ul>
 
@@ -611,26 +609,27 @@
 
 <div class="tooltip" id="canvasTooltip"></div>
 
-<script src="packages/shared/dom-utils.js?v=36"></script>
-<script src="packages/geometry/pad-primitives.js?v=36"></script>
-<script src="packages/geometry/pad-region.js?v=36"></script>
-<script src="packages/engines/dfm/dfm-layers.js?v=36"></script>
-<script src="packages/engines/dfm/dfm-parser.js?v=36"></script>
-<script src="packages/engines/dfm/dfm-engine.js?v=36"></script>
-<script src="packages/engines/dfm/dfm-pattern.js?v=36"></script>
-<script src="packages/pages/dfm/dfm-config.js?v=36"></script>
-<script src="packages/pages/dfm/dfm-padstack-rules.js?v=36"></script>
-<script src="packages/pages/dfm/dfm-rule-export.js?v=36"></script>
-<script src="packages/pages/dfm/dfm-rules-io.js?v=36"></script>
-<script src="packages/pages/dfm/dfm-result-nav.js?v=36"></script>
-<script src="packages/pages/dfm/dfm-results-pairs.js?v=36"></script>
-<script src="packages/pages/dfm/dfm-results-ui.js?v=36"></script>
-<script src="packages/pages/dfm/dfm-pattern-ui.js?v=36"></script>
-<script src="packages/pages/dfm/dfm-pattern-filter-popover.js?v=36"></script>
-<script src="packages/pages/dfm/dfm-pattern-modes.js?v=36"></script>
-<script src="packages/pages/dfm/dfm-canvas-vias.js?v=36"></script><script src="packages/pages/dfm/dfm-canvas-defects.js?v=36"></script><script src="packages/pages/dfm/dfm-canvas-viewer.js?v=36"></script>
-<script src="packages/shared/eda-tooltip.js?v=36"></script>
-<script src="packages/shared/eda-shell.js?v=36"></script>
-<script src="packages/shared/ui-prefs.js?v=36"></script>
+<script src="packages/shared/check-guide.js?v=105"></script><script src="packages/shared/dom-utils.js?v=105"></script>
+<script src="packages/geometry/pad-primitives.js?v=105"></script>
+<script src="packages/geometry/pad-region.js?v=105"></script>
+<script src="packages/engines/dfm/dfm-layers.js?v=105"></script>
+<script src="packages/engines/dfm/dfm-parser.js?v=105"></script><script src="packages/engines/dfm/dfm-via-pairs.js?v=105"></script>
+<script src="packages/engines/dfm/dfm-engine.js?v=105"></script>
+<script src="packages/engines/dfm/dfm-pattern.js?v=105"></script>
+<script src="packages/pages/dfm/dfm-units.js?v=105"></script><script src="packages/pages/dfm/dfm-config.js?v=105"></script>
+<script src="packages/pages/dfm/dfm-padstack-rules.js?v=105"></script>
+<script src="packages/pages/dfm/dfm-rule-export.js?v=105"></script>
+<script src="packages/pages/dfm/dfm-rules-io.js?v=105"></script>
+<script src="packages/pages/dfm/dfm-result-nav.js?v=105"></script>
+<script src="packages/pages/dfm/dfm-results-pairs.js?v=105"></script>
+<script src="packages/pages/dfm/dfm-results-ui.js?v=105"></script>
+<script src="packages/pages/dfm/dfm-pattern-ui.js?v=105"></script>
+<script src="packages/pages/dfm/dfm-pattern-filter-popover.js?v=105"></script>
+<script src="packages/pages/dfm/dfm-pattern-board.js?v=105"></script>
+<script src="packages/pages/dfm/dfm-pattern-modes.js?v=105"></script>
+<script src="packages/pages/dfm/dfm-canvas-vias.js?v=105"></script><script src="packages/pages/dfm/dfm-canvas-defects.js?v=105"></script><script src="packages/pages/dfm/dfm-canvas-viewer.js?v=105"></script>
+<script src="packages/shared/eda-tooltip.js?v=105"></script>
+<script src="packages/shared/eda-shell.js?v=105"></script>
+<script src="packages/shared/ui-prefs.js?v=105"></script>
 </body>
 </html>

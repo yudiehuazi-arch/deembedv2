@@ -39,6 +39,7 @@
     const showDistances = !!options.showDistances;
     const hoveredIndex = options.hoveredIndex != null ? Number(options.hoveredIndex) : -1;
     const measureText = typeof options.measureText === 'function' ? options.measureText : null;
+    const formatNumber = typeof options.formatNumber === 'function' ? options.formatNumber : value => Number(value || 0).toFixed(1);
 
     const rawVias = (scheme && Array.isArray(scheme.vias)) ? scheme.vias : [];
     const N = rawVias.length;
@@ -80,7 +81,7 @@
     rawVias.forEach((v, i) => {
       const padStr = String(v.padstack || 'VIA_PAD');
       const roleTxt = (v.role && v.role !== 'Signal' && v.role !== 'GND') ? v.role : (isSignalVia(v) ? '信号孔' : 'GND地孔');
-      const coordTxt = showCoords ? ` [${(parseFloat(v.x) || 0).toFixed(1)}, ${(parseFloat(v.y) || 0).toFixed(1)}]` : '';
+      const coordTxt = showCoords ? ` [${formatNumber(parseFloat(v.x) || 0)}, ${formatNumber(parseFloat(v.y) || 0)}]` : '';
       if (compactMode) {
         const line = `#${i + 1} ${padStr}${coordTxt}`;
         const tw = measureText ? measureText(line, padFontPx, true) : estimateTextPx(line, padFontPx, true);
@@ -219,7 +220,7 @@
 
       // 先构建每个孔的标注文本与宽高
       const specs = vias.map(v => {
-        const coordPart = showCoords ? ` (${v.x.toFixed(1)}, ${v.y.toFixed(1)})` : '';
+        const coordPart = showCoords ? ` (${formatNumber(v.x)}, ${formatNumber(v.y)})` : '';
         if (compactMode) {
           const line1 = `#${v.labelNum} ${v.padstack}${coordPart}`;
           const tw = measureText ? measureText(line1, padFontPx, true) : estimateTextPx(line1, padFontPx, true);

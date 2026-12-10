@@ -17,23 +17,29 @@ var parser = (typeof module === "object" && module.exports) ? require("./fanout-
   var isSignalVia = parser.isSignalVia;
   var syncLibraryPadstackColors = palette.syncLibraryPadstackColors;
   var resetPadstackColorRegistry = palette.resetPadstackColorRegistry;
+  function normalizeSchemeNet(via) {
+    const net = String(via.net || '').trim();
+    if (net) return net;
+    const type = String(via.type || '').trim().toLowerCase();
+    return type === 'gnd' ? 'GND' : (type === 'signal' || type === 'sig' ? 'SIG' : '');
+  }
   class FanoutScheme {
     constructor(options = {}) {
       this.id = options.id || `scheme_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
       this.name = options.name || '未命名扇出方案';
       this.category = options.category || '通用扇出';
       this.description = options.description || '';
-      this.unit = options.unit || 'mil';
+      this.unit = parser.normalizeFanoutDataUnit ? parser.normalizeFanoutDataUnit(options.unit || 'mil') : (options.unit || 'mil');
       const rawVias = options.vias || [];
-      const unitScale = this.unit === 'mm' ? MIL_PER_MM : 1.0;
+      const unitScale = parser.fanoutUnitToMil ? parser.fanoutUnitToMil(1, this.unit) : (this.unit === 'mm' || this.unit === 'millimeter' ? MIL_PER_MM : 1.0);
       this.vias = rawVias.map((v, idx) => ({
         id: v.id != null ? v.id : idx + 1,
         x: (v.x || 0) * unitScale,
         y: (v.y || 0) * unitScale,
         padstack: (v.padstack || 'STANDARD_VIA').trim(),
-        net: (v.net || '').trim(),
+        net: normalizeSchemeNet(v),
         role: (v.role || '').trim(),
-        drill: v.drill || 0
+        drill: (v.drill || 0) * unitScale
       }));
       this.viaCount = this.vias.length;
       this._computeGeometry();
@@ -373,8 +379,10 @@ var parser = (typeof module === "object" && module.exports) ? require("./fanout-
     if (central) return '中心对称';
     return '非对称';
   }
-  function parseMultiSchemeTxt(text, existingCount = 0) {
+  function parseMultiSchemeTxt(text, existingCount = 0, inputUnit = 'mil') {
     if (!text || typeof text !== 'string') return [];
+    const sourceUnit = parser.normalizeFanoutDataUnit ? parser.normalizeFanoutDataUnit(inputUnit) : inputUnit;
+    const sourceToMil = parser.fanoutUnitToMil ? parser.fanoutUnitToMil(1, sourceUnit) : 1;
     const clean = String(text).replace(/^\uFEFF/, '').trim();
     if (!clean) return [];
     const DELIM_REGEX = /(?:^|\r?\n)\s*[~=-]*\s*end\s*[~=-]*\s*(?:\r?\n|$)/i;
@@ -461,7 +469,7 @@ var parser = (typeof module === "object" && module.exports) ? require("./fanout-
       }
       if (vias.length >= 1) {
         const maxCoord = Math.max(...vias.map(v => Math.max(Math.abs(v.rawX), Math.abs(v.rawY))));
-        if (maxCoord > 200) {
+        if (maxCoord * sourceToMil > 200) {
           const base = vias.find(v => v.type === 'signal') || vias[0];
           const bx = base.rawX;
           const by = base.rawY;
@@ -478,12 +486,15 @@ var parser = (typeof module === "object" && module.exports) ? require("./fanout-
             familyCounts.set(family, (familyCounts.get(family) || 0) + 1);
           });
           const family = [...familyCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] || '通用';
+          // 自动名称中的 P 值只取 Padstack 名含 HDI/SLP 的差分 P/N 信号孔中心距。
+          const pitchSignals = signals.filter(v => /HDI|SLP/i.test(String(v.padstack || v.padstackName || '')));
           const pairDistances = [];
+          const pitchNets = [...new Set(pitchSignals.map(v => String(v.net || '').trim()))];
           const nets = [...new Set(signals.map(v => String(v.net || '').trim()))];
-          nets.filter(net => /_P$/i.test(net)).forEach(netP => {
+          pitchNets.filter(net => /_P$/i.test(net)).forEach(netP => {
             const netN = netP.replace(/_P$/i, '_N');
-            const pVias = signals.filter(v => v.net === netP);
-            const nVias = signals.filter(v => v.net === netN);
+            const pVias = pitchSignals.filter(v => String(v.net || '').toUpperCase() === netP.toUpperCase());
+            const nVias = pitchSignals.filter(v => String(v.net || '').toUpperCase() === netN.toUpperCase());
             if (!nVias.length) return;
             pVias.forEach(pv => {
               const nearest = nVias.reduce((best, nv) => {
@@ -495,14 +506,14 @@ var parser = (typeof module === "object" && module.exports) ? require("./fanout-
           });
           const pitchCounts = new Map();
           pairDistances.forEach(d => {
-            const rounded = Math.round((d / 39.37007874) * 100) / 100;
+            const rounded = Math.round((d * sourceToMil * MM_PER_MIL) * 100) / 100;
             pitchCounts.set(rounded, (pitchCounts.get(rounded) || 0) + 1);
           });
           const pitchValues = [...pitchCounts.entries()]
             .sort((a, b) => b[1] - a[1] || a[0] - b[0])
             .slice(0, 2).map(x => x[0]).sort((a, b) => a - b);
           const pitchLabel = pitchValues.length
-            ? `P${pitchValues.map(d => d.toFixed(2).replace(/0+$/, '').replace(/\\.$/, '')).join('/')}mm`
+            ? `P${pitchValues.map(d => d.toFixed(2).replace(/0+$/, '').replace(/\.$/, '')).join('/')}mm`
             : '';
           const hasPN = nets.some(net => /_P$/i.test(net)) && nets.some(net => /_N$/i.test(net));
           const pairCount = hasPN ? Math.floor(signals.length / 2) : 0;
@@ -532,7 +543,7 @@ var parser = (typeof module === "object" && module.exports) ? require("./fanout-
           category: category,
           tag: category,
           description: `从批量文本导入，包含 ${vias.length} 个过孔`,
-          unit: 'mil',
+          unit: sourceUnit,
           vias: vias
         }); }
   });

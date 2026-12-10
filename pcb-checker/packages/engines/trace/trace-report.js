@@ -11,6 +11,8 @@
   "use strict";
   var fmt = rules.fmt;
   var inList = rules.inList;
+  var mixedLengthCriteria = rules.mixedLengthCriteria;
+  var formatMixedLengthCriteria = rules.formatMixedLengthCriteria;
   var recordRadii = rules.recordRadii;
   var findRule = rules.findRule;
   var computePairDiff = rules.computePairDiff;
@@ -129,6 +131,16 @@ function generateUnifiedReportData(records, checkRes, rules, defaultRule, opts, 
             netWithLayer,
             '线长超标：实测 ' + fmt(r.length) + '，不在设计列表 {' + (rule.lengths || []).map(fmt).join(', ') + '}',
             '调整走线总长为设计值 ' + (rule.lengths || []).map(fmt).join(' / '),
+            revText
+          ]);
+        } else if(rule.lenMode === 'mixed'){
+          var criteriaText = formatMixedLengthCriteria(mixedLengthCriteria(rule));
+          problemCount++;
+          rows.push([
+            problemCount,
+            netWithLayer,
+            '线长超标：实测 ' + fmt(r.length) + '，不在综合允许值 {' + criteriaText + '}',
+            '调整走线总长，使其满足综合允许值 ' + criteriaText,
             revText
           ]);
         } else if(rule.lenMode === 'range'){

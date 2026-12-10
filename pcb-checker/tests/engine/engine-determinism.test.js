@@ -92,7 +92,7 @@ test('扇出引擎：26 孔夹具 + 标准方案库两次检查输出一致', ()
   const run = () => {
     const lib = new FanoutChecker.FanoutLibrary();
     lib.loadStandardPresets();
-    return FanoutChecker.runFanoutInspection(txt, lib, { clusterThreshold: 78.740157, distanceTolerance: 2.0 });
+    return FanoutChecker.runFanoutInspection(txt, lib, { distanceTolerance: 2.0 });
   };
   const a = run(), b = run();
   assert(a.success && b.success, '扇出检查未成功：' + (a.errorMessage || b.errorMessage || ''));

@@ -51,7 +51,7 @@ const FAMILIES = {
     unionGlobal: 'TraceEngine'
   },
   copper: {
-    files: ['engines/copper/via-constraint-inference.js', 'engines/copper/copper-engine.js', 'engines/copper/constraint-parser.js'],
+    files: ['engines/copper/via-constraint-inference.js', 'engines/copper/route-keepout-shape.js', 'engines/copper/copper-engine.js', 'engines/copper/constraint-parser.js'],
     globals: {
       CopperViaInference: ['groupVias', 'attachDifferentialPitch', 'selectConstraint'],
       CopperCheck: ['parseBoardItems', 'runCopperCheck', 'selectRule'],
@@ -63,21 +63,22 @@ const FAMILIES = {
   dfm: {
     // dfm-engine 浏览器模式从全局 PadGeom 取几何内核，几何包必须先加载（与 dfm.html 顺序一致）
     files: ['geometry/pad-primitives.js', 'geometry/pad-region.js',
-      'engines/dfm/dfm-layers.js', 'engines/dfm/dfm-parser.js', 'engines/dfm/dfm-engine.js', 'engines/dfm/dfm-pattern.js'],
+      'engines/dfm/dfm-layers.js', 'engines/dfm/dfm-parser.js', 'engines/dfm/dfm-via-pairs.js', 'engines/dfm/dfm-engine.js', 'engines/dfm/dfm-pattern.js'],
     globals: { DfmCheck: ['parseDfmItems', 'runDfmCheck', 'buildDfmPatternAnalysis', 'parseLayerSpec'] },
     nodeEntry: 'engines/dfm',
     unionGlobal: 'DfmCheck'
   },
   fanout: {
     files: ['engines/fanout/fanout-parser.js', 'engines/fanout/fanout-palette.js', 'engines/fanout/fanout-scheme.js',
-      'engines/fanout/fanout-clustering.js', 'engines/fanout/fanout-inspector.js', 'engines/fanout/fanout-layout.js',
+      'engines/fanout/fanout-clustering.js', 'engines/fanout/fanout-topology.js', 'engines/fanout/fanout-inspector.js', 'engines/fanout/fanout-layout.js',
       'engines/fanout/fanout-canvas.js'],
     globals: { FanoutChecker: ['parseFanoutInputData', 'runFanoutInspection', 'computeSchemeViewLayout', 'renderSchemeEnlargedCanvas'] },
     nodeEntry: 'engines/fanout',
     unionGlobal: 'FanoutChecker'
   },
   pour: {
-    files: ['engines/pour/pour-geom.js', 'engines/pour/pour-parser.js', 'engines/pour/pour-engine.js'],
+    files: ['engines/pour/pour-geom.js', 'engines/pour/pour-parser.js', 'engines/pour/pour-trace-margin.js',
+      'engines/pour/pour-hdi-association.js', 'engines/pour/pour-engine.js'],
     globals: { PourChecker: ['parsePcbElements', 'runAllCopperChecks', 'checkIsolatedSmallCopper'] },
     nodeEntry: 'engines/pour',
     unionGlobal: 'PourChecker'

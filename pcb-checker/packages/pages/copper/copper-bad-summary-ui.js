@@ -15,9 +15,9 @@
     return 'L' + nums.join('/');
   }
 
-  function expectedText(value) {
-    var text = String(value == null || value === '' ? '无' : value);
-    return /^-?\d+(?:\.\d+)?$/.test(text) ? (text + ' mil') : text;
+  function expectedText(value, expectMil) {
+    if (expectMil != null && expectMil !== '' && isFinite(Number(expectMil))) return App.dataLengthText(Number(expectMil));
+    return String(value == null || value === '' ? '无' : value);
   }
 
   function dimensionName(checkType) {
@@ -58,11 +58,20 @@
       addCauseScope(named, group);
       return;
     }
-    var dim = dimensionName(row.checkType), missing = row.actual === '无铜皮' || row.statusNote === '缺失层';
-    var key = [row.checkType, row.expect, missing ? 'missing' : 'value', dim ? '' : row.actual].join('|');
+    var dim = dimensionName(row.checkType), missing = !!row.missing || row.statusNote === '缺失层';
+    if (row.reason && !missing && !dim) {
+      var measured = entry.namedCauses[row.reason] || (entry.namedCauses[row.reason] = newCauseBucket({ text: row.reason }));
+      addCauseScope(measured, group); return;
+    }
+    var shapeReason = row.expectedShape && row.shapeKind && row.expectedShape !== row.shapeKind
+      ? ('反焊盘形状应为' + row.expectedShape + '，实际为' + row.shapeKind) : '';
+    var actualMilValues = (row.actualRadii || [row.actual]).map(Number).filter(isFinite);
+    var actualKey = dim && !missing ? actualMilValues.join('/') : '';
+    var key = [row.checkType, row.expectMil, missing ? 'missing' : 'value', shapeReason, actualKey, dim ? '' : (row.actualText || row.actual)].join('|');
     var bucket = entry.causes[key] || (entry.causes[key] = newCauseBucket({
-      checkType: row.checkType || '检查项', dim: dim, expect: row.expect, actual: row.actual,
-      missing: missing, layers: {}
+      checkType: row.checkType || '检查项', dim: dim, expect: row.expect, expectMil: row.expectMil,
+      actual: row.actualText || row.actual, actualMilValues: actualMilValues,
+      shapeReason: shapeReason, missing: missing, layers: {}
     }));
     if (typeof row.layer === 'number' && row.layer > 0) bucket.layers[row.layer] = 1;
     addCauseScope(bucket, group);
@@ -80,9 +89,13 @@
   function causeText(cause) {
     if (cause.text) return cause.text;
     var layers = layerText(cause.layers), where = layers ? (layers + ' ') : '';
-    if (cause.dim) return cause.missing
-      ? (where + '缺' + cause.dim + '，规则值为 ' + expectedText(cause.expect))
-      : (where + '实际' + cause.dim + '应为 ' + expectedText(cause.expect));
+    if (cause.dim) {
+      var actualValues = (cause.actualMilValues || []).map(function (value) { return App.dataLengthText(value); }).join(' / ');
+      var dimensionRule = cause.missing
+        ? ('缺' + cause.dim + '，规则值为 ' + expectedText(cause.expect, cause.expectMil))
+        : ('实际' + cause.dim + '为 ' + (actualValues || String(cause.actual)) + '，应为 ' + expectedText(cause.expect, cause.expectMil));
+      return where + (cause.shapeReason ? (cause.shapeReason + '；') : '') + dimensionRule;
+    }
     return where + cause.checkType + '不符合：实际 ' + String(cause.actual) + '，规则值 ' + String(cause.expect || '无');
   }
 
@@ -140,7 +153,7 @@
     var points = [], minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     (UI.items || []).forEach(function (item) {
       var point = itemPoint(item);
-      if (!point || (item.type !== 'via' && !item.circle)) return;
+      if (!point || (item.type !== 'via' && !item.arcShape && !item.circle)) return;
       points.push({ x: point[0], y: point[1], via: item.type === 'via' });
       minX = Math.min(minX, point[0]); maxX = Math.max(maxX, point[0]);
       minY = Math.min(minY, point[1]); maxY = Math.max(maxY, point[1]);
@@ -149,12 +162,34 @@
     return { points: points, minX: minX, maxX: maxX, minY: minY, maxY: maxY };
   }
 
+  function focusedBounds(entry, geometry, viewWidth, viewHeight) {
+    var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    (entry.groups || []).forEach(function (group) {
+      (group.vias && group.vias.length ? group.vias : [group.via]).forEach(function (via) {
+        var point = itemPoint(via);
+        if (!point) return;
+        minX = Math.min(minX, point[0]); maxX = Math.max(maxX, point[0]);
+        minY = Math.min(minY, point[1]); maxY = Math.max(maxY, point[1]);
+      });
+    });
+    if (!isFinite(minX)) return { minX: geometry.minX, maxX: geometry.maxX, minY: geometry.minY, maxY: geometry.maxY };
+    var boardDx = Math.max(1, geometry.maxX - geometry.minX), boardDy = Math.max(1, geometry.maxY - geometry.minY);
+    var dx = Math.max(maxX - minX, boardDx * 0.04, 1) * 1.16;
+    var dy = Math.max(maxY - minY, boardDy * 0.04, 1) * 1.16;
+    var ratio = Math.max(0.1, viewWidth / viewHeight), cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+    if (dx / dy > ratio) dy = dx / ratio;
+    else dx = dy * ratio;
+    return { minX: cx - dx / 2, maxX: cx + dx / 2, minY: cy - dy / 2, maxY: cy + dy / 2 };
+  }
+
   function boardImage(entry, geometry) {
     var width = 960, height = 570, pad = 28;
-    var dx = Math.max(1, geometry.maxX - geometry.minX), dy = Math.max(1, geometry.maxY - geometry.minY);
+    var focus = focusedBounds(entry, geometry, width - pad * 2, height - pad * 2);
+    var dx = Math.max(1, focus.maxX - focus.minX), dy = Math.max(1, focus.maxY - focus.minY);
     var scale = Math.min((width - pad * 2) / dx, (height - pad * 2) / dy);
+    var offsetX = (width - dx * scale) / 2, offsetY = (height - dy * scale) / 2;
     function xy(point) {
-      return [pad + (point[0] - geometry.minX) * scale, height - pad - (point[1] - geometry.minY) * scale];
+      return [offsetX + (point[0] - focus.minX) * scale, height - offsetY - (point[1] - focus.minY) * scale];
     }
     var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height + '" viewBox="0 0 ' + width + ' ' + height + '">' +
       '<rect width="100%" height="100%" fill="#07111f"/>';
@@ -166,9 +201,12 @@
       var gy = (height * gridY / 3).toFixed(2);
       svg += '<line x1="0" y1="' + gy + '" x2="' + width + '" y2="' + gy + '" stroke="#94a3b8" stroke-opacity=".16" stroke-width="1"/>';
     }
-    var step = Math.max(1, Math.ceil(geometry.points.length / 3000));
-    for (var i = 0; i < geometry.points.length; i += step) {
-      var point = geometry.points[i], p = xy([point.x, point.y]);
+    var visiblePoints = geometry.points.filter(function (point) {
+      return point.x >= focus.minX && point.x <= focus.maxX && point.y >= focus.minY && point.y <= focus.maxY;
+    });
+    var step = Math.max(1, Math.ceil(visiblePoints.length / 3000));
+    for (var i = 0; i < visiblePoints.length; i += step) {
+      var point = visiblePoints[i], p = xy([point.x, point.y]);
       svg += '<circle cx="' + p[0].toFixed(2) + '" cy="' + p[1].toFixed(2) + '" r="' + (point.via ? '2.3' : '1.7') + '" fill="' + (point.via ? '#60a5fa' : '#f59e0b') + '" fill-opacity=".52"/>';
     }
     var marked = {}, count = entry.viaList.length;
@@ -283,5 +321,5 @@
     });
   }
 
-  root.CopperBadSummary = { render: render, buildRows: buildRows, plainTable: plainTable };
+  root.CopperBadSummary = { render: render, buildRows: buildRows, plainTable: plainTable, focusedBounds: focusedBounds };
 })(typeof window !== 'undefined' ? window : globalThis);

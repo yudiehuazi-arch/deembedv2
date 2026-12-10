@@ -1,5 +1,5 @@
 /* ============================================================================
- * dfm-results-ui.js —— DFM 加工能力检查：结果聚合/对偶表、孔盘间距表、规律分析与 CSV 导出
+ * dfm-results-ui.js —— DFM 检查结果统计、孔对/走线对象视图切换与 CSV 导出
  * ========================================================================== */
 (function (root) {
   'use strict';
@@ -7,140 +7,31 @@
 
   var App = root.DfmApp;
   var $ = App.$;
-  var escHtml = App.escHtml;
   var State = App.State;
-  var NET_COLORS = App.NET_COLORS;
+  var Units = App.Units;
 
-  /** 统计卡：孔到孔超标数 / 检查数。缺陷行统一显示在视图二明细表，这里不再有独立卡片。 */
+  function statText(value) {
+    return value && value.enabled ? (value.fail.toLocaleString() + ' / ' + value.total.toLocaleString()) : '未启用';
+  }
+
   function renderPadPairResults() {
-    var r = State.checkResult;
-    var pp = (r && r.padPairStats) || { enabled: false, total: 0, fail: 0 };
-    if ($('statPadPairBadCount')) {
-      $('statPadPairBadCount').textContent = pp.enabled
-        ? (pp.fail.toLocaleString() + ' / ' + pp.total.toLocaleString())
-        : '未启用';
-    }
+    var r = State.checkResult || {};
+    if ($('statPadPairBadCount')) $('statPadPairBadCount').textContent = statText(r.padPairStats);
+    if ($('statSameNetCenterBadCount')) $('statSameNetCenterBadCount').textContent = statText(r.sameNetCenterStats);
+    if ($('statDiffNetCenterBadCount')) $('statDiffNetCenterBadCount').textContent = statText(r.diffNetCenterStats);
   }
 
   function renderNetGroupView() {
-    var r = State.checkResult;
-    var tbody = $('netGroupTableBody');
-    if (!tbody) return;
-    if (!r || !r.netLayerAnalysis || !r.netLayerAnalysis.length) {
-      tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:var(--sub);padding:24px">暂无走线网络聚合结果</td></tr>';
-      return;
-    }
-
-    var query = (State.searchQuery || '').toLowerCase().trim();
-    var filter = State.activeFilter;
-    var filteredNets = r.netLayerAnalysis.filter(function (item) {
-      if (filter === 'bad' && item.failCount === 0) return false;
-      if (filter === 'bad_unreviewed' && (item.failCount === 0 || (item.defects || []).every(function (p) { return State.reviewedKeys[p.via.id + '_' + p.trace.id]; }))) return false;
-      if (filter === 'ok' && item.failCount > 0) return false;
-      if (filter === 'gnd' && item.gndFailCount === 0) return false;
-      if (filter === 'signal' && item.signalFailCount === 0) return false;
-      if (query) {
-        var qText = (item.layer + ' ' + item.net).toLowerCase();
-        var matchVia = item.uniqueViaIds && item.uniqueViaIds.some(function (id) { return ('via ' + id + ' ' + id).toLowerCase().indexOf(query) >= 0; });
-        if (qText.indexOf(query) < 0 && !matchVia) return false;
-      }
-      return true;
-    });
-
-    if (!filteredNets.length) {
-      tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:var(--sub);padding:24px">未找到符合当前筛选条件的走线网络</td></tr>';
-      return;
-    }
-
-    var html = '';
-    filteredNets.forEach(function (item, idx) {
-      var isBad = item.failCount > 0;
-      var rowKey = item.layer + '___' + item.net;
-      var isExpanded = !!State.expandedNetKeys[rowKey];
-      var netColor = NET_COLORS[item.net] || '#38bdf8';
-
-      var failSummaryBadge = isBad
-        ? ('<span class="tag-badge bad">存在 <b>' + item.failCount + '</b> 处不满足</span>' +
-           '<div style="font-size:11px;color:var(--sub);margin-top:4px">到GND孔: <b>' + item.gndFailCount + '</b> 处 | 到信号孔: <b>' + item.signalFailCount + '</b> 处 · 涉及 <b>' + item.uniqueViaCount + '</b> 孔</div>')
-        : '<span class="tag-badge ok">全部满足</span>';
-
-      var viasSnippet = '<span style="color:var(--sub)">无冲突过孔</span>';
-      if (item.uniqueViaIds && item.uniqueViaIds.length > 0) {
-        var visibleIds = item.uniqueViaIds.slice(0, 6).map(function (id) {
-          return '<span class="tag-badge" style="background:#f1f5f9;color:#374151;margin:1px 2px">Via ' + id + '</span>';
-        }).join('');
-        var moreCount = item.uniqueViaIds.length - 6;
-        viasSnippet = visibleIds + (moreCount > 0 ? ('<span style="font-size:11px;color:var(--sub)"> 等共' + item.uniqueViaIds.length + '个</span>') : '');
-      }
-
-      var minClearanceHtml = item.minDist === Infinity ? '-' :
-        ('<b style="color:' + (isBad ? 'var(--bad)' : 'var(--ok)') + ';font-size:13px;font-family:var(--mono)">' + item.minDist.toFixed(2) + ' mil</b>');
-      var maxDevHtml = item.maxDeviation > 0
-        ? ('<b style="color:var(--bad);font-family:var(--mono)">-' + item.maxDeviation.toFixed(2) + ' mil</b>')
-        : '<span style="color:var(--ok);font-family:var(--mono)">0.00 mil</span>';
-
-      html += '<tr class="' + (isBad ? 'fail-row' : '') + '">' +
-        '<td style="font-weight:700">' + (idx + 1) + '</td>' +
-        '<td><span class="tag-badge">' + escHtml(item.layer) + '</span></td>' +
-        '<td><div style="display:flex;align-items:center;gap:6px"><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:' + netColor + '"></span><b>' + escHtml(item.net) + '</b></div></td>' +
-        '<td style="font-family:var(--mono);font-size:11px"><b>' + item.traceSegments + '</b> 段 · ' + item.totalLength.toFixed(1) + ' mil</td>' +
-        '<td>' + failSummaryBadge + '</td>' +
-        '<td>' + minClearanceHtml + '</td>' +
-        '<td>' + maxDevHtml + '</td>' +
-        '<td>' + viasSnippet + '</td>' +
-        '<td><div style="display:flex;gap:4px;flex-direction:column">' +
-          (isBad ? ('<button type="button" class="btn sec small btn-toggle-net-defects" data-key="' + escHtml(rowKey) + '">' + (isExpanded ? '▲ 收起明细' : ('展开明细 · ' + item.failCount)) + '</button>') : '') +
-          '<button type="button" class="btn pri small btn-locate-net-route" data-layer="' + escHtml(item.layer) + '" data-net="' + escHtml(item.net) + '">画布高亮</button>' +
-        '</div></td></tr>';
-
-      if (isBad && isExpanded) {
-        var defectRows = item.defects.map(function (p, dIdx) {
-          var pKey = p.via.id + '_' + p.trace.id;
-          var isRev = !!State.reviewedKeys[pKey];
-          return '<tr class="' + (isRev ? 'reviewed' : '') + '" style="background:#fff">' +
-            '<td>' + (dIdx + 1) + '</td>' +
-            '<td><b>Via ' + p.via.id + '</b> · ' + escHtml(p.via.net) + ' · ' + escHtml(p.via.spanLabel || '通孔') + '</td>' +
-            '<td>' + escHtml(p.targetType) + '</td>' +
-            '<td>Trace ' + p.trace.id + ' · ' + p.trace.width + ' mil</td>' +
-            '<td style="font-family:var(--mono)">[' + p.proj[0].toFixed(1) + ', ' + p.proj[1].toFixed(1) + ']</td>' +
-            '<td><b class="tag-badge bad">' + p.evalDist.toFixed(2) + ' mil</b></td>' +
-            '<td>≥ ' + p.threshold.toFixed(2) + ' mil</td>' +
-            '<td style="color:var(--bad);font-weight:700">' + p.diff.toFixed(2) + ' mil</td>' +
-            '<td><button type="button" class="btn sec small btn-locate" data-via="' + p.via.id + '" data-trace="' + p.trace.id + '">定位图</button></td></tr>';
-        }).join('');
-
-        html += '<tr style="background:#f8fafc"><td colspan="9" style="padding:10px 16px">' +
-          '<div style="background:#fff;border:1px solid #cbd5e1;border-radius:6px;padding:8px 12px">' +
-            '<table class="net-defects-table"><thead><tr><th>序号</th><th>冲突过孔</th><th>判定类型</th><th>走线段</th><th>最近点坐标</th><th>实测间距</th><th>规则阈值</th><th>偏差值</th><th>操作</th></tr></thead>' +
-            '<tbody>' + defectRows + '</tbody></table></div></td></tr>';
-      }
-    });
-
-    tbody.innerHTML = html;
-
-    tbody.querySelectorAll('.btn-toggle-net-defects').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        var k = btn.dataset.key;
-        State.expandedNetKeys[k] = !State.expandedNetKeys[k];
-        renderNetGroupView();
-      });
-    });
-    tbody.querySelectorAll('.btn-locate-net-route').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        root.rememberDfmResultPosition(btn);
-        if (root.locateNetRoute) root.locateNetRoute(btn.dataset.layer, btn.dataset.net);
-      });
-    });
-    tbody.querySelectorAll('.btn-locate').forEach(function (b) {
-      b.addEventListener('click', function () {
-        root.rememberDfmResultPosition(b);
-        if (root.locateInCanvas) root.locateInCanvas(parseInt(b.dataset.via, 10), parseInt(b.dataset.trace, 10));
-      });
-    });
+    if (App.ObjectViews) App.ObjectViews.renderVia();
   }
 
   function renderPairListView() {
-    App.PairList.render();
+    if (App.ObjectViews) App.ObjectViews.renderTrace();
+  }
+
+  function renderActiveView() {
+    if (State.resViewMode === 'trace_object') renderPairListView();
+    else renderNetGroupView();
   }
 
   function renderResults() {
@@ -152,112 +43,95 @@
       if ($('statPassCount')) $('statPassCount').textContent = '0';
       if ($('statTotalCount')) $('statTotalCount').textContent = '0';
       if ($('statMinDist')) $('statMinDist').textContent = '0.00';
-      if ($('netGroupTableBody')) $('netGroupTableBody').innerHTML = '<tr><td colspan="9" style="text-align:center;color:var(--sub);padding:24px">暂无走线网络聚合结果</td></tr>';
-      if ($('resTableBody')) $('resTableBody').innerHTML = '<tr><td colspan="9" class="empty-cell">暂无检查结果</td></tr>';
-      if ($('pageInfo')) $('pageInfo').textContent = '显示 0 / 0 条记录';
+      if ($('netGroupTableBody')) $('netGroupTableBody').innerHTML = '<tr><td colspan="9" class="empty-cell">暂无孔到孔检查结果</td></tr>';
+      if ($('resTableBody')) $('resTableBody').innerHTML = '<tr><td colspan="9" class="empty-cell">暂无孔到线检查结果</td></tr>';
+      if ($('pageInfo')) $('pageInfo').textContent = '显示 0 / 0 条结果记录';
       if ($('pageCurrent')) $('pageCurrent').textContent = '第 1 / 1 页';
-      if ($('statPadPairBadCount')) $('statPadPairBadCount').textContent = '未启用';
+      renderPadPairResults();
       return;
     }
-
     $('statBadCount').textContent = r.failCount.toLocaleString();
     if ($('statGndBadCount')) $('statGndBadCount').textContent = r.gndStats.fail.toLocaleString() + ' / ' + r.gndStats.total.toLocaleString();
     if ($('statSigBadCount')) $('statSigBadCount').textContent = r.signalStats.fail.toLocaleString() + ' / ' + r.signalStats.total.toLocaleString();
     $('statPassCount').textContent = r.passCount.toLocaleString();
     $('statTotalCount').textContent = r.totalChecked.toLocaleString();
-    $('statMinDist').textContent = r.minObservedDist.toFixed(2);
-
-    renderNetGroupView();
-    renderPairListView();
+    $('statMinDist').textContent = Units.number(r.minObservedDist, 2);
     renderPadPairResults();
-  }
-
-  function renderPatternAnalysis() {
-    if (typeof root.renderPatternAnalysis === "function") root.renderPatternAnalysis();
+    renderActiveView();
   }
 
   function exportDfmCsv() {
-    if (!State.checkResult || !State.checkResult.pairs.length) { alert('暂无检查数据'); return; }
-    var headers = ['序号,状态,判定类型,过孔编号,过孔网络,过孔跨层类型,过孔连接起止层,过孔X,过孔Y,走线编号,走线层,走线网络,走线线宽,走线最近点X,走线最近点Y,实测间距(mil),规则要求(mil),偏差(mil),一钻孔径(mil),焊盘直径(mil)'];
-    var rows = State.checkResult.pairs.map(function (p, idx) {
+    var result = State.checkResult;
+    var linePairs = (result && result.pairs) || [];
+    var padDefects = result && (Array.isArray(result.padPairDefects) || Array.isArray(result.viaCenterDefects))
+      ? (result.padPairDefects || []).concat(result.viaCenterDefects || []) : ((result && result.viaPairDefects) || []);
+    if (!linePairs.length && !padDefects.length) { alert('暂无检查数据'); return; }
+    var unit = Units.label();
+    var headers = ['序号,状态,判定类型,过孔编号,过孔网络,过孔跨层类型,过孔连接起止层,过孔X(' + unit + '),过孔Y(' + unit + '),走线编号,走线层,走线网络,走线线宽(' + unit + '),走线最近点X(' + unit + '),走线最近点Y(' + unit + '),实测间距(' + unit + '),规则要求(' + unit + '),偏差(' + unit + '),一钻孔径(' + unit + '),焊盘直径(' + unit + ')'];
+    var rows = linePairs.map(function (p, idx) {
       return [
         idx + 1, p.status, '"' + p.targetType + '"', p.via.id, '"' + p.via.net + '"',
         '"' + (p.via.viaTypeLabel || '通孔') + '"', '"' + (p.via.definedRaw || 'Top to Bottom') + '"',
-        p.via.origin[0], p.via.origin[1], p.trace.id, '"' + p.trace.subset + '"', '"' + p.trace.net + '"',
-        p.trace.width, p.proj[0].toFixed(4), p.proj[1].toFixed(4), p.evalDist.toFixed(4),
-        p.threshold.toFixed(2), p.diff.toFixed(4), p.via.firstDrill.toFixed(2),
-        (p.via.padDiameter || p.via.padRadius * 2).toFixed(2)
+        Units.number(p.via.origin[0], 4), Units.number(p.via.origin[1], 4), p.trace.id, '"' + p.trace.subset + '"', '"' + p.trace.net + '"',
+        Units.number(p.trace.width, 4), Units.number(p.proj[0], 4), Units.number(p.proj[1], 4), Units.number(p.evalDist, 4),
+        Units.number(p.threshold, 4), Units.number(p.diff, 4), Units.number(p.via.firstDrill, 4),
+        Units.number(p.via.padDiameter || p.via.padRadius * 2, 4)
       ].join(',');
     });
-    var ppDefects = State.checkResult.padPairDefects || [];
-    var ppStats = State.checkResult.padPairStats || { enabled: false };
-    if (ppStats.enabled && ppDefects.length) {
+    var viaStats = result.viaPairStats || result.padPairStats || { enabled: false };
+    if (viaStats.enabled && padDefects.length) {
       rows.push('');
-      rows.push('"GND 孔盘到信号孔盘间距（阈值 ' + ppStats.threshold + ' mil，共 ' + ppDefects.length + ' 对不满足）"');
-      rows.push('序号,GND孔号,GND网络,GND跨层,信号孔号,信号网络,信号跨层,中心距(mil),孔盘间距实测(mil),规则阈值(mil),亏欠(mil),GND焊盘直径(mil),信号焊盘直径(mil)');
-      ppDefects.forEach(function (d, i) {
+      rows.push('"孔到孔间距不满足（共 ' + padDefects.length + ' 对规则记录）"');
+      rows.push('序号,规则类型,孔A编号,孔A网络,孔A跨层,孔B编号,孔B网络,孔B跨层,中心距(' + unit + '),实测间距(' + unit + '),规则阈值(' + unit + '),偏差(' + unit + '),孔A焊盘直径(' + unit + '),孔B焊盘直径(' + unit + ')');
+      padDefects.forEach(function (item, i) {
+        var vias = root.DfmCheck.viaPairVias(item), a = vias[0], b = vias[1];
         rows.push([
-          i + 1, d.gndVia.id, '"' + d.gndVia.net + '"', '"' + (d.spanGnd || d.gndVia.viaTypeLabel || '通孔') + '"',
-          d.sigVia.id, '"' + d.sigVia.net + '"', '"' + (d.spanSig || d.sigVia.viaTypeLabel || '通孔') + '"',
-          d.centerDist.toFixed(4), d.padAirgap.toFixed(4), d.threshold.toFixed(2), d.diff.toFixed(4),
-          d.gndPadDiameter.toFixed(2), d.sigPadDiameter.toFixed(2)
+          i + 1, '"' + (item.targetType || '孔到孔') + '"', a.id, '"' + a.net + '"', '"' + (a.spanShort || a.viaTypeLabel || '通孔') + '"',
+          b.id, '"' + b.net + '"', '"' + (b.spanShort || b.viaTypeLabel || '通孔') + '"', Units.number(item.centerDist, 4),
+          Units.number(item.evalDist, 4), Units.number(item.threshold, 4), Units.number(item.diff, 4),
+          Units.number(a.padDiameter || a.padRadius * 2, 4), Units.number(b.padDiameter || b.padRadius * 2, 4)
         ].join(','));
       });
     }
     var blob = new Blob(['\uFEFF' + headers.concat(rows).join('\n')], { type: 'text/csv;charset=utf-8' });
-    var a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'PCB_加工能力间距检查报告_' + new Date().toISOString().slice(0, 10) + '.csv';
-    a.click();
+    var link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = 'PCB_加工能力间距检查报告_' + new Date().toISOString().slice(0, 10) + '.csv';
+    link.click();
+  }
+
+  function showView(mode) {
+    var viaMode = mode === 'via_object';
+    State.resViewMode = mode;
+    State.currentPage = 1;
+    $('btnViewNetGroup').className = viaMode ? 'btn pri' : 'btn sec';
+    $('btnViewPairList').className = viaMode ? 'btn sec' : 'btn pri';
+    $('netGroupViewContainer').style.display = viaMode ? 'block' : 'none';
+    $('pairListViewContainer').style.display = viaMode ? 'none' : 'block';
+    if ($('viewModeHint')) $('viewModeHint').textContent = viaMode
+      ? '每行一组孔对，直接展示两孔属性及这组孔对的全部规则检查情况'
+      : '以一条走线为对象，汇总这条走线与周围孔的间距情况';
+    renderActiveView();
   }
 
   function bindResultsEvents() {
-    if ($('btnViewNetGroup')) {
-      $('btnViewNetGroup').addEventListener('click', function () {
-        State.resViewMode = 'net_group';
-        $('btnViewNetGroup').className = 'btn pri';
-        $('btnViewPairList').className = 'btn sec';
-        $('netGroupViewContainer').style.display = 'block';
-        $('pairListViewContainer').style.display = 'none';
-        if ($('viewModeHint')) $('viewModeHint').textContent = '以出线层走线网络为目标汇总超标处数';
-        renderNetGroupView();
-      });
-    }
-    if ($('btnViewPairList')) {
-      $('btnViewPairList').addEventListener('click', function () {
-        State.resViewMode = 'pair_list';
-        $('btnViewNetGroup').className = 'btn sec';
-        $('btnViewPairList').className = 'btn pri';
-        $('netGroupViewContainer').style.display = 'none';
-        $('pairListViewContainer').style.display = 'block';
-        if ($('viewModeHint')) $('viewModeHint').textContent = '逐条查看过孔与走线对偶坐标、实测间距与偏差';
-        renderPairListView();
-      });
-    }
-
+    if ($('btnViewNetGroup')) $('btnViewNetGroup').addEventListener('click', function () { showView('via_object'); });
+    if ($('btnViewPairList')) $('btnViewPairList').addEventListener('click', function () { showView('trace_object'); });
     if ($('selPageSize')) $('selPageSize').addEventListener('change', function (e) { State.pageSize = e.target.value; State.currentPage = 1; renderResults(); });
     if ($('btnFirstPage')) $('btnFirstPage').addEventListener('click', function () { State.currentPage = 1; renderResults(); });
     if ($('btnPrevPage')) $('btnPrevPage').addEventListener('click', function () { if (State.currentPage > 1) { State.currentPage--; renderResults(); } });
     if ($('btnNextPage')) $('btnNextPage').addEventListener('click', function () { State.currentPage++; renderResults(); });
     if ($('btnLastPage')) $('btnLastPage').addEventListener('click', function () { State.currentPage = 999999; renderResults(); });
-
     if ($('btnFilterAll')) $('btnFilterAll').addEventListener('click', function () { State.activeFilter = 'all'; renderResults(); });
     if ($('btnFilterBad')) $('btnFilterBad').addEventListener('click', function () { State.activeFilter = 'bad'; renderResults(); });
     if ($('btnFilterBadUnreviewed')) $('btnFilterBadUnreviewed').addEventListener('click', function () { State.activeFilter = 'bad_unreviewed'; renderResults(); });
     if ($('btnFilterGnd')) $('btnFilterGnd').addEventListener('click', function () { State.activeFilter = 'gnd'; renderResults(); });
     if ($('btnFilterSig')) $('btnFilterSig').addEventListener('click', function () { State.activeFilter = 'signal'; renderResults(); });
     if ($('btnFilterOk')) $('btnFilterOk').addEventListener('click', function () { State.activeFilter = 'ok'; renderResults(); });
-    document.querySelectorAll('#resStatsGrid .stat-box').forEach(function (b) {
-      b.addEventListener('click', function () {
-        if (b.dataset.filter) { State.activeFilter = b.dataset.filter; renderResults(); }
-      });
+    document.querySelectorAll('#resStatsGrid .stat-box').forEach(function (box) {
+      box.addEventListener('click', function () { if (box.dataset.filter) { State.activeFilter = box.dataset.filter; renderResults(); } });
     });
-    if ($('inpSearch')) {
-      $('inpSearch').addEventListener('input', function (e) {
-        State.searchQuery = e.target.value;
-        renderResults();
-      });
-    }
+    if ($('inpSearch')) $('inpSearch').addEventListener('input', function (e) { State.searchQuery = e.target.value; State.currentPage = 1; renderResults(); });
     if ($('btnExportCsv')) $('btnExportCsv').addEventListener('click', exportDfmCsv);
     if ($('dockDfmExport')) $('dockDfmExport').addEventListener('click', exportDfmCsv);
   }
@@ -267,6 +141,6 @@
   root.renderPairListView = renderPairListView;
   root.renderPadPairResults = renderPadPairResults;
   root.exportDfmCsv = exportDfmCsv;
-
+  root.showDfmResultView = showView;
   bindResultsEvents();
-})(typeof window !== "undefined" ? window : globalThis);
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -9,97 +9,7 @@
   var State = root.State;
   var escapeHtml = root.escapeHtml;
   var getTraceLayerColor = root.getTraceLayerColor;
-
-  function setClusterThresh(val, unit) {
-    unit = unit || 'mm';
-    document.getElementById('inpClusterDist').value = val;
-    document.getElementById('selClusterUnit').value = unit;
-    State.clusterDist = val;
-    State.clusterDistUnit = unit;
-  }
-
-  function toggleClusterUnit() {
-    var selUnit = document.getElementById('selClusterUnit').value;
-    var inp = document.getElementById('inpClusterDist');
-    var currentVal = parseFloat(inp.value) || 2.0;
-    if (selUnit === 'mil' && State.clusterDistUnit === 'mm') inp.value = (currentVal / 0.0254).toFixed(2);
-    else if (selUnit === 'mm' && State.clusterDistUnit === 'mil') inp.value = (currentVal * 0.0254).toFixed(2);
-    State.clusterDistUnit = selUnit;
-    State.clusterDist = parseFloat(inp.value) || 2.0;
-  }
-
-  function syncClusterDistUnit() {
-    State.clusterDist = parseFloat(document.getElementById('inpClusterDist').value) || 2.0;
-  }
-
-  function setDistTol(val) {
-    document.getElementById('inpDistTol').value = val;
-    State.distTolerance = val;
-  }
-
-  function handleViaFileUpload(event) {
-    var file = event.target.files && event.target.files[0];
-    if (!file) return;
-    var reader = new FileReader();
-    reader.onload = function (e) {
-      var raw = e.target.result;
-      State.rawText = raw;
-      var ta = document.getElementById('txtViaInput');
-      if (raw.length > 100000) {
-        ta.value = '[ 已加载大型文件: ' + file.name + ' ]\n' + raw.split(/\r?\n/).slice(0, 15).join('\n');
-      } else {
-        ta.value = raw;
-      }
-      setTimeout(executeFanoutCheck, 30);
-    };
-    reader.readAsText(file);
-    event.target.value = '';
-  }
-
-  function loadSample26Vias() {
-    if (typeof root.fetch !== 'function') return;
-    root.fetch('sample/via_trace_airgap_sample.txt')
-      .then(function (r) { return r.text(); })
-      .then(function (txt) {
-        State.rawText = '';
-        document.getElementById('txtViaInput').value = txt;
-        executeFanoutCheck();
-      })
-      .catch(function () { alert('无法载入示例文件'); });
-  }
-
-  function loadSampleTraceOnly() {
-    if (typeof root.fetch !== 'function') return;
-    root.fetch('sample/走线示例.txt')
-      .then(function (r) { return r.text(); })
-      .then(function (txt) {
-        State.rawText = '';
-        document.getElementById('txtViaInput').value = txt;
-        executeFanoutCheck();
-      })
-      .catch(function () { alert('无法载入走线示例文件'); });
-  }
-
-  var importPreviewTimer = null;
-  function scheduleImportPreviewUpdate() {
-    if (importPreviewTimer) clearTimeout(importPreviewTimer);
-    importPreviewTimer = setTimeout(function () {
-      var rawInMemory = State.rawText || '';
-      var ta = document.getElementById('txtViaInput');
-      var taVal = ta ? ta.value.trim() : '';
-      var txt = (rawInMemory && taVal.indexOf('[ 已加载大型文件:') === 0) ? rawInMemory : taVal;
-      if (!txt) {
-        var card = document.getElementById('cardImportedTraceOverview');
-        if (card) card.style.display = 'none';
-        return;
-      }
-      if (txt.length <= 350000 && FC.parseFanoutInputData) {
-        var parsed = FC.parseFanoutInputData(txt);
-        State.previewTraces = parsed.traces;
-        renderImportedTraceOverview(parsed.vias, parsed.traces, parsed.traceSummary);
-      }
-    }, 150);
-  }
+  var ResultDetails = root.FanoutResultDetails;
 
   function syncTraceLayerSelectors(traceSummary) {
     var layers = (traceSummary && Array.isArray(traceSummary.layers)) ? traceSummary.layers : [];
@@ -157,12 +67,14 @@
     var displaySlice = filtered.slice(0, 300);
     tbody.innerHTML = displaySlice.map(function (t) {
       var col = getTraceLayerColor(t.layer);
-      var widthsStr = (t.widths && t.widths.length) ? t.widths.join(' / ') : String(t.width || '-');
+      var widthsStr = (t.widths && t.widths.length)
+        ? t.widths.map(function (width) { return root.formatFanoutNumber(width); }).join(' / ')
+        : (isFinite(t.width) ? root.formatFanoutNumber(t.width) : '-');
       var segDesc = t.arcCount > 0 && t.lineCount > 0
         ? (t.segmentCount + '段 · 直' + t.lineCount + '+弧' + t.arcCount)
         : (t.arcCount > 0 ? (t.arcCount + '段圆弧') : (t.lineCount + '段直线'));
-      var pStart = t.start ? ('[' + t.start[0].toFixed(1) + ', ' + t.start[1].toFixed(1) + ']') : '-';
-      var pEnd = t.end ? ('[' + t.end[0].toFixed(1) + ', ' + t.end[1].toFixed(1) + ']') : '-';
+      var pStart = t.start ? ('[' + root.formatFanoutNumber(t.start[0]) + ', ' + root.formatFanoutNumber(t.start[1]) + ']') : '-';
+      var pEnd = t.end ? ('[' + root.formatFanoutNumber(t.end[0]) + ', ' + root.formatFanoutNumber(t.end[1]) + ']') : '-';
       return '<tr>' +
         '<td style="font-family:var(--mono);font-weight:700">#' + t.id + '</td>' +
         '<td><span class="badge-tag">&lt;' + escapeHtml(t.tag) + '&gt;</span></td>' +
@@ -170,7 +82,7 @@
         '<td style="font-family:var(--mono);font-weight:700;color:var(--pri-d)">' + escapeHtml(t.net) + '</td>' +
         '<td style="font-size:12px">' + segDesc + '</td>' +
         '<td style="font-family:var(--mono)">' + escapeHtml(widthsStr) + '</td>' +
-        '<td style="font-family:var(--mono)">' + t.length.toFixed(2) + '</td>' +
+        '<td style="font-family:var(--mono)">' + root.formatFanoutNumber(t.length) + '</td>' +
         '<td style="font-family:var(--mono);font-size:11px;color:var(--sub)">' + pStart + ' → ' + pEnd + '</td>' +
         '<td><button type="button" class="btn small sec" onclick="locateTraceInCanvas(' + t.id + ')">定位</button></td></tr>';
     }).join('') + (filtered.length > 300 ? ('<tr><td colspan="9" style="text-align:center;color:var(--sub);font-size:11px">仅展示前 300 条，共 ' + filtered.length + ' 条</td></tr>') : '');
@@ -188,13 +100,24 @@
     State.previewTraces = tList;
     syncTraceLayerSelectors(ts);
 
-    var sigViaCnt = vList.filter(function (v) { return !v.net || v.net.toUpperCase().indexOf('GND') < 0; }).length;
+    var signalVias = vList.filter(function (v) { return !v.net || v.net.toUpperCase().indexOf('GND') < 0; });
+    var sigViaCnt = signalVias.length;
+    var eligibleSigViaCnt = signalVias.filter(function (v) {
+      return Boolean(v.isFanoutEligible != null ? v.isFanoutEligible : v.hasTraceConnections);
+    }).length;
+    var recoveredSigViaCnt = signalVias.filter(function (v) { return v.isFanoutNetRecovered; }).length;
+    var companionSigViaCnt = signalVias.filter(function (v) { return v.isFanoutCompanion && !v.isFanoutNetRecovered; }).length;
+    var excludedSigViaCnt = sigViaCnt - eligibleSigViaCnt;
     var gndViaCnt = vList.length - sigViaCnt;
+    var signalHint = '信号孔段 ' + sigViaCnt + '（参与检查 ' + eligibleSigViaCnt +
+      (companionSigViaCnt > 0 ? ' / 伴随顶层 Pin ' + companionSigViaCnt : '') +
+      (recoveredSigViaCnt > 0 ? ' / 几何恢复 Net ' + recoveredSigViaCnt : '') +
+      (excludedSigViaCnt > 0 ? ' / 无 Trace 连接资格 ' + excludedSigViaCnt + ' 不参与' : '') + '） / 地孔 ' + gndViaCnt;
     var hint = document.getElementById('lblImportParseHint');
     if (hint) {
       hint.textContent = tList.length > 0
-        ? ('共读取 ' + vList.length + ' 个过孔 · 信号孔 ' + sigViaCnt + ' / 地孔 ' + gndViaCnt + ' 与 ' + ts.totalTraces + ' 条走线 / ' + ts.totalTraceSegments + ' 段。')
-        : ('共读取 ' + vList.length + ' 个过孔 · 信号孔 ' + sigViaCnt + ' / 地孔 ' + gndViaCnt + '，未含走线块。');
+        ? ('共读取 ' + vList.length + ' 个过孔 · ' + signalHint + ' 与 ' + ts.totalTraces + ' 条走线 / ' + ts.totalTraceSegments + ' 段。')
+        : ('共读取 ' + vList.length + ' 个过孔 · ' + signalHint + '，未含走线块。');
     }
 
     var metricsEl = document.getElementById('pnlImportTraceMetrics');
@@ -221,40 +144,83 @@
     renderImportedTraceTable();
   }
 
+  function getFanoutLibrarySignature() {
+    return JSON.stringify(State.library && State.library.toJSON ? State.library.toJSON() : []);
+  }
+
+  function getFanoutResultLibrary() {
+    return State.inspectionLibrarySnapshot || State.library;
+  }
+
+  function updateFanoutLibraryStaleNotice() {
+    var notice = document.getElementById('fanoutLibraryStaleNotice');
+    if (notice) notice.hidden = !State.resultsStale;
+  }
+
+  function markFanoutResultsStale() {
+    if (!State.clusters.length || !State.inspectionLibrarySignature) return false;
+    var stale = getFanoutLibrarySignature() !== State.inspectionLibrarySignature;
+    var changed = stale !== State.resultsStale;
+    State.resultsStale = stale;
+    updateFanoutLibraryStaleNotice();
+    if (changed) renderResultsTable();
+    return stale;
+  }
+
+  function captureFanoutInspectionLibrary() {
+    var json = State.library && State.library.toJSON ? State.library.toJSON() : [];
+    var cloned = JSON.parse(JSON.stringify(json));
+    State.inspectionLibrarySnapshot = { schemes: cloned };
+    State.inspectionLibrarySignature = JSON.stringify(json);
+    State.resultsStale = false;
+    updateFanoutLibraryStaleNotice();
+  }
+
   function executeFanoutCheck() {
     var rawInMemory = State.rawText || '';
     var taVal = document.getElementById('txtViaInput').value.trim();
     var txt = (rawInMemory && taVal.indexOf('[ 已加载大型文件:') === 0) ? rawInMemory : taVal;
     if (!txt) { alert('请先上传或粘贴 PCB 过孔 / 走线数据 TXT'); return; }
 
-    var clusterVal = parseFloat(document.getElementById('inpClusterDist').value) || 2.0;
-    var clusterUnit = document.getElementById('selClusterUnit').value;
-    var clusterDistInMil = clusterUnit === 'mm' ? clusterVal / 0.0254 : clusterVal;
-    var distTol = parseFloat(document.getElementById('inpDistTol').value) || 2.0;
+    syncDistTolerance();
+    var distTol = State.distToleranceMil;
     var allowRot = document.getElementById('chkAllowRotation').checked;
     var allowMir = document.getElementById('chkAllowMirror').checked;
     var allowArb = document.getElementById('chkAllowArbitraryRotation') ? document.getElementById('chkAllowArbitraryRotation').checked : false;
-    var allowSubset = document.getElementById('chkAllowSubsetMatch') ? document.getElementById('chkAllowSubsetMatch').checked : true;
-    var redundantPolicy = document.getElementById('selRedundantPolicy') ? document.getElementById('selRedundantPolicy').value : 'ANY_GND_REDUNDANT';
 
-    var res = FC.runFanoutInspection(txt, State.library, {
-      clusterThreshold: clusterDistInMil,
+    root.cancelFanoutImportPreview();
+    root.setFanoutRunHint('正在运行扇出方案检查...');
+    var parsedInput = FC.parseFanoutInputData(txt, root.fanoutUnitToMil(1));
+    var res = FC.runFanoutInspection({ vias: parsedInput.vias, traces: parsedInput.traces }, State.library, {
       distanceTolerance: distTol,
       allowRotation: allowRot,
       allowMirror: allowMir,
       allowArbitraryRotation: allowArb,
-      allowSubsetMatch: allowSubset,
-      redundantViaPolicy: redundantPolicy
+      allowSubsetMatch: false,
+      redundantViaPolicy: 'REJECT_REDUNDANT'
     });
 
-    if (!res.success) { alert(res.error || '检查失败'); return; }
+    if (!res.success) {
+      root.setFanoutRunHint('检查失败，请核对待检数据。');
+      alert(res.error || '检查失败');
+      return;
+    }
 
+    captureFanoutInspectionLibrary();
     State.vias = res.vias;
     State.traces = res.traces || [];
     State.traceSummary = res.traceSummary || null;
     State.clusters = res.clusters;
     State.summary = res.summary;
+    State.inspectionDataUnit = State.dataUnit;
+    State.unitResultsStale = false;
+    var unitNotice = document.getElementById('fanoutUnitStaleNotice');
+    if (unitNotice) unitNotice.hidden = true;
+    State.selectedClusterId = null;
     State.selectedTraceId = null;
+    State.canvas.returnPosition = null;
+    var returnButton = document.getElementById('btnReturnFanoutResults');
+    if (returnButton) returnButton.style.display = 'none';
     if (root.buildCanvasSpatialGrid) root.buildCanvasSpatialGrid();
     State.page = 1;
     State.canvas.hasInitialFit = false;
@@ -262,6 +228,7 @@
     renderImportedTraceOverview(State.vias, State.traces, State.traceSummary);
     root.updateTopKPIs();
     applyFilters();
+    root.setFanoutRunHint('检查完成：共生成 ' + State.clusters.length + ' 个检查孔群。');
     root.switchTab(res.pureTraceMode ? 'tabCanvas' : 'tabResults');
   }
 
@@ -271,7 +238,6 @@
     var filterBtns = {
       all: 'btnFilterAll',
       pass: 'btnFilterPass',
-      subset: 'btnFilterSubset',
       fail: 'btnFilterFail',
       padstack: 'btnFilterPadstack',
       dist: 'btnFilterDist',
@@ -292,10 +258,9 @@
       var res = c.matchResult;
       if (!res) return true;
       if (State.filter === 'pass' && !res.pass) return false;
-      if (State.filter === 'subset' && (!res.pass || !res.isSubsetMatch)) return false;
       if (State.filter === 'fail' && res.pass) return false;
       if (State.filter === 'padstack' && res.status !== 'PADSTACK_MISMATCH' && res.status !== 'SUBSET_PADSTACK_MISMATCH') return false;
-      if (State.filter === 'dist' && res.status !== 'DISTANCE_MISMATCH') return false;
+      if (State.filter === 'dist' && res.status !== 'DISTANCE_MISMATCH' && res.status !== 'GND_QUANTITY_MISMATCH') return false;
       if (State.filter === 'isolated' && res.status !== 'ISOLATED_VIA' && res.status !== 'NO_MATCH_TOPOLOGY') return false;
       if (schemeFilter && res.schemeName !== schemeFilter) return false;
 
@@ -307,7 +272,8 @@
             (v.padstack && v.padstack.toLowerCase().indexOf(query) >= 0);
         });
         var matchScheme = !!(res.schemeName && res.schemeName.toLowerCase().indexOf(query) >= 0);
-        var matchMsg = !!(res.message && res.message.toLowerCase().indexOf(query) >= 0);
+        var detailText = ResultDetails ? ResultDetails.toText(c, getFanoutResultLibrary(), State.distToleranceMil).toLowerCase() : '';
+        var matchMsg = !!((res.message && res.message.toLowerCase().indexOf(query) >= 0) || detailText.indexOf(query) >= 0);
         var matchTraceLayer = !!(c.traceSummary && Array.isArray(c.traceSummary.layers) &&
           c.traceSummary.layers.some(function (l) { return l.toLowerCase().indexOf(query) >= 0; }));
         if (!matchId && !matchVia && !matchScheme && !matchMsg && !matchTraceLayer) return false;
@@ -346,6 +312,34 @@
     }
   }
 
+  function summarizeClusterSignals(cluster) {
+    var sigVias = cluster.signalVias || cluster.vias.filter(function (v) { return v.net && v.net.toUpperCase().indexOf('GND') < 0; });
+    var physicalSigVias = cluster.physicalSignalVias || sigVias;
+    var companionSignals = cluster.matchingSignalVias ? cluster.matchingSignalVias.slice(sigVias.length) : [];
+    var sigStr = sigVias.map(function (v) {
+      var segmentIds = v.physicalViaIds || [v.id];
+      var stackText = segmentIds.length > 1 ? '（孔段 #' + segmentIds.join('/#') + '）' : '';
+      return '#' + v.id + ' ' + escapeHtml(v.net) + stackText;
+    }).join(', ');
+    var companionStr = companionSignals.map(function (v) { return '#' + v.id + ' ' + escapeHtml(v.net); }).join(', ');
+    return { sigVias: sigVias, physicalSigVias: physicalSigVias, companionSignals: companionSignals,
+      sigStr: sigStr, companionStr: companionStr, gndCount: cluster.vias.length - physicalSigVias.length - companionSignals.length };
+  }
+
+  function fanoutResultBadge(res) {
+    if (res.pass) return '<span class="badge-tag ok">匹配通过 · ' + escapeHtml(res.schemeName) + '</span>';
+    var labels = {
+      PADSTACK_MISMATCH: 'Padstack 不符',
+      SIGNAL_NET_MISMATCH: '信号 Pin 网络极性不符',
+      DISTANCE_MISMATCH: '孔距/伴随孔偏差',
+      GND_QUANTITY_MISMATCH: '伴随 GND 数量不符'
+    };
+    var label = labels[res.status];
+    if (!label) return '<span class="badge-tag bad">未匹配预设方案</span>';
+    return '<span class="badge-tag ' + (res.status === 'SIGNAL_NET_MISMATCH' ? 'bad' : 'warn') + '">' +
+      label + ' · ' + escapeHtml(res.schemeName) + '</span>';
+  }
+
   function renderResultsTable() {
     var tbody = document.getElementById('tblResultsBody');
     if (!tbody) return;
@@ -354,7 +348,7 @@
     if (document.getElementById('lblTotalCount')) document.getElementById('lblTotalCount').textContent = String(total);
 
     if (total === 0) {
-      tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:28px;color:var(--sub)">' +
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:28px;color:var(--sub)">' +
         (State.clusters.length === 0 ? '请先在 ② 检查数据导入 载入过孔数据并运行检查' : '无符合当前筛选条件的孔群') +
         '</td></tr>';
       document.getElementById('lblPageStart').textContent = '0';
@@ -380,46 +374,35 @@
       var res = c.matchResult || {};
       var isReviewed = State.reviewedClusters.has(c.id);
       var rowClass = isReviewed ? 'reviewed' : (res.pass ? 'row-pass' : 'row-fail');
+      var badgeHtml = fanoutResultBadge(res);
 
-      var badgeHtml = res.pass
-        ? ('<span class="badge-tag ok">匹配通过 · ' + escapeHtml(res.schemeName) + '</span>')
-        : (res.status === 'PADSTACK_MISMATCH'
-          ? ('<span class="badge-tag warn">Padstack 不符 · ' + escapeHtml(res.schemeName) + '</span>')
-          : (res.status === 'DISTANCE_MISMATCH'
-            ? ('<span class="badge-tag warn">孔距/伴随孔偏差 · ' + escapeHtml(res.schemeName) + '</span>')
-            : '<span class="badge-tag bad">未匹配预设方案</span>'));
-
-      var sigVias = c.signalVias || c.vias.filter(function (v) { return v.net && v.net.toUpperCase().indexOf('GND') < 0; });
-      var sigStr = sigVias.map(function (v) { return '#' + v.id + ' ' + escapeHtml(v.net); }).join(', ');
-      var gndCount = c.vias.length - sigVias.length;
+      var signalView = summarizeClusterSignals(c);
+      var sigVias = signalView.sigVias, physicalSigVias = signalView.physicalSigVias, companionSignals = signalView.companionSignals;
+      var sigStr = signalView.sigStr, companionStr = signalView.companionStr, gndCount = signalView.gndCount;
       var ts = c.traceSummary || null;
       var traceInfoHtml = (ts && (ts.segmentCount > 0 || (ts.layers && ts.layers.length > 0)))
         ? ('<div style="margin-top:3px;padding:2px 6px;background:#f8fafc;border:1px solid var(--line);border-radius:4px;color:var(--pri-d);font-size:11px">' +
            '出线层: <strong style="font-family:var(--mono)">' + escapeHtml(ts.layers.join(', ') || '-') + '</strong>' +
-           (ts.segmentCount > 0 ? ('<br>走线: ' + ts.segmentCount + '段 | 宽 ' + escapeHtml(ts.widths.join('/')) + ' mil') : '') + '</div>')
+           (ts.segmentCount > 0 ? ('<br>走线: ' + ts.segmentCount + '段 | 宽 ' + escapeHtml((ts.widths || []).map(function (width) { return root.formatFanoutNumber(width); }).join('/')) + ' ' + root.getFanoutUnitDefinition().symbol) : '') + '</div>')
         : '';
 
-      var maxSpan = (c.bbox && c.bbox.maxSpan != null) ? c.bbox.maxSpan : Math.hypot((c.bbox && c.bbox.spanX) || 0, (c.bbox && c.bbox.spanY) || 0);
+      var comparisonHtml = ResultDetails ? ResultDetails.render(c, getFanoutResultLibrary(), State.distToleranceMil) :
+        ('<div style="font-weight:600">' + escapeHtml(res.message || '-') + '</div>');
 
       return '<tr class="' + rowClass + '" id="row_' + c.id + '">' +
         '<td><input type="checkbox" data-no-persist ' + (isReviewed ? 'checked' : '') + ' onchange="toggleReviewCluster(\'' + c.id + '\', this.checked)"></td>' +
-        '<td><strong style="color:var(--pri);cursor:pointer" onclick="locateClusterInCanvas(\'' + c.id + '\')">' + escapeHtml(c.id) + '</strong></td>' +
-        '<td><span class="badge-tag purple">' + c.viaCount + '孔 · 信' + sigVias.length + '/地' + gndCount + '</span></td>' +
-        '<td><div style="font-family:var(--mono);font-size:11px">[' + c.centroid.x.toFixed(1) + ', ' + c.centroid.y.toFixed(1) + ']</div>' +
-          '<div style="font-size:11px;color:var(--sub)">跨度: ' + (maxSpan * 0.0254).toFixed(2) + ' mm</div></td>' +
+        '<td><strong style="color:var(--pri);cursor:pointer" onclick="locateClusterInCanvas(\'' + c.id + '\', this)">' + escapeHtml(c.id) + '</strong></td>' +
         '<td style="max-width:210px;font-size:11px">' +
           '<div style="font-weight:700;color:var(--pri-d)">' + (c.signalNet ? escapeHtml(c.signalNet) : sigStr) + '</div>' +
-          '<div style="color:var(--sub);font-size:11px">信号孔: ' + sigStr + ' · 地孔: ' + gndCount + '</div>' + traceInfoHtml + '</td>' +
+          '<div style="color:var(--sub);font-size:11px">信号孔: ' + sigStr +
+          (companionStr ? (' · 顶层Pin: ' + companionStr) : '') + ' · 地孔: ' + gndCount + '</div>' + traceInfoHtml + '</td>' +
         '<td>' + badgeHtml + '</td>' +
-        '<td style="font-size:11px;line-height:1.5">' +
-          '<div style="font-weight:600;color:' + (res.pass ? 'var(--ok)' : 'var(--heading)') + '">' + escapeHtml(res.message || '-') + '</div>' +
-          (res.advice ? ('<div style="margin-top:4px;padding:4px 8px;background:var(--surface-subtle);border:1px solid var(--line);border-radius:4px">' + escapeHtml(res.advice) + '</div>') : '') +
-        '</td>' +
+        '<td style="min-width:360px;font-size:11px;line-height:1.5">' + comparisonHtml + '</td>' +
         '<td><label style="font-size:11px;display:flex;align-items:center;gap:4px;cursor:pointer">' +
           '<input type="checkbox" data-no-persist ' + (isReviewed ? 'checked' : '') + ' onchange="toggleReviewCluster(\'' + c.id + '\', this.checked)">' +
           '<span>' + (isReviewed ? '已复核' : '待复核') + '</span></label></td>' +
         '<td><div style="display:flex;gap:4px">' +
-          '<button type="button" class="btn small sec" onclick="locateClusterInCanvas(\'' + c.id + '\')">定位</button>' +
+          '<button type="button" class="btn small sec" onclick="locateClusterInCanvas(\'' + c.id + '\', this)">定位</button>' +
           '<button type="button" class="btn small sec" onclick="saveClusterAsScheme(\'' + c.id + '\')">存方案</button></div></td></tr>';
     }).join('');
 
@@ -454,9 +437,14 @@
   function saveClusterAsScheme(clusterId) {
     var cluster = State.clusters.find(function (c) { return c.id === clusterId; });
     if (!cluster) return;
-    var scheme = FC.FanoutScheme.fromVias('扇出方案_' + cluster.id + '_' + cluster.viaCount + '孔', cluster.vias, {
+    var schemeVias = cluster.vias;
+    if (cluster.physicalSignalVias && cluster.signalVias) {
+      var gndVias = cluster.vias.filter(function (v) { return v.net && v.net.toUpperCase().indexOf('GND') >= 0; });
+      schemeVias = (cluster.matchingSignalVias || cluster.signalVias).concat(gndVias);
+    }
+    var scheme = FC.FanoutScheme.fromVias('扇出方案_' + cluster.id + '_' + schemeVias.length + '孔', schemeVias, {
       category: '提取方案',
-      description: '自 ' + cluster.id + ' 提取'
+      description: '自 ' + cluster.id + ' 提取（盲埋孔堆叠按逻辑信号孔折叠）'
     });
     State.library.addScheme(scheme);
     root.renderSchemeCards();
@@ -464,15 +452,16 @@
 
   function exportResultsCSV() {
     if (!State.clusters.length) { alert('暂无检查结果可导出'); return; }
-    var csv = '\uFEFF孔群编号,过孔数量,质心X,质心Y,最大跨度(mil),判定结果,匹配方案名,旋转角度,镜像状态,比对说明,复核状态\n';
+    var unit = root.getFanoutUnitDefinition().symbol;
+    var csv = '\uFEFF孔群编号,过孔数量,质心X(' + unit + '),质心Y(' + unit + '),最大跨度(' + unit + '),判定结果,匹配方案名,旋转角度,镜像状态,比对归因与建议,复核状态\n';
     State.clusters.forEach(function (c) {
       var res = c.matchResult || {};
       var maxSpan = (c.bbox && c.bbox.maxSpan != null) ? c.bbox.maxSpan : Math.hypot((c.bbox && c.bbox.spanX) || 0, (c.bbox && c.bbox.spanY) || 0);
       csv += [
-        '"' + c.id + '"', c.viaCount, c.centroid.x.toFixed(2), c.centroid.y.toFixed(2), maxSpan.toFixed(2),
+        '"' + c.id + '"', c.viaCount, root.formatFanoutNumber(c.centroid.x), root.formatFanoutNumber(c.centroid.y), root.formatFanoutNumber(maxSpan),
         '"' + (res.statusText || '-') + '"', '"' + (res.schemeName || '-') + '"',
         res.rotationAngle != null ? res.rotationAngle : '-', res.isMirrored ? '是' : '否',
-        '"' + String(res.message || '').replace(/"/g, '""') + '"',
+        '"' + String(ResultDetails ? ResultDetails.toText(c, getFanoutResultLibrary(), State.distToleranceMil) : (res.message || '')).replace(/"/g, '""') + '"',
         '"' + (State.reviewedClusters.has(c.id) ? '已复核' : '待复核') + '"'
       ].join(',') + '\n';
     });
@@ -484,18 +473,12 @@
     if (typeof root.renderAnalysisTab === "function") root.renderAnalysisTab();
   }
 
-  root.setClusterThresh = setClusterThresh;
-  root.toggleClusterUnit = toggleClusterUnit;
-  root.syncClusterDistUnit = syncClusterDistUnit;
-  root.setDistTol = setDistTol;
-  root.handleViaFileUpload = handleViaFileUpload;
-  root.loadSample26Vias = loadSample26Vias;
-  root.loadSampleTraceOnly = loadSampleTraceOnly;
-  root.scheduleImportPreviewUpdate = scheduleImportPreviewUpdate;
   root.filterImportTraceByLayer = filterImportTraceByLayer;
   root.renderImportedTraceOverview = renderImportedTraceOverview;
   root.renderImportedTraceTable = renderImportedTraceTable;
   root.executeFanoutCheck = executeFanoutCheck;
+  root.markFanoutResultsStale = markFanoutResultsStale;
+  root.getFanoutResultLibrary = getFanoutResultLibrary;
   root.setResultFilter = setResultFilter;
   root.applyFilters = applyFilters;
   root.renderResultsTable = renderResultsTable;

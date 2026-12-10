@@ -62,10 +62,12 @@
    *   - gndFirstDrill: default 1st drill diameter for GND vias (default 5.54 mil)
    *   - signalFirstDrill: default 1st drill diameter for non-GND vias (default 5.54 mil)
    *   - padstackRules: { [Padstack Name]: { padDiameter, firstDrill } } 按 Padstack 覆盖上述默认值
+   *   - sourceScale: 原始坐标、线宽与完成孔径换算到内部 mil 的倍率（默认 1）
    * Note: Circle Drill in TXT is strictly the finished hole diameter for display/reference, NOT used for clearance calculation.
    */
   function parseDfmItems(text, opts) {
     opts = opts || {};
+    const sourceScale = Number(opts.sourceScale) > 0 ? Number(opts.sourceScale) : 1;
     // 焊盘形状（可选）：circle / oblong / roundrect / rect，默认圆形
     const gndPadShape = PG ? PG.normalizeShape(opts.gndPad || opts.gndPadShape,
       typeof opts.gndPadDiameter === 'number' ? opts.gndPadDiameter : 7.906) : null;
@@ -138,8 +140,8 @@
             endLayerNum: spanInfo.endLayerNum,
             minLayerNum: spanInfo.minLayerNum,
             maxLayerNum: spanInfo.maxLayerNum,
-            viaSpanType: spanInfo.viaSpanType,       // 'thru' | 'blind' | 'buried'
-            viaTypeLabel: spanInfo.viaTypeLabel,     // '通孔' | '盲孔' | '埋孔'
+            viaSpanType: spanInfo.viaSpanType,       // 'thru' | 'blind' | 'buried' | 'surface'
+            viaTypeLabel: spanInfo.viaTypeLabel,     // '通孔' | '盲孔' | '埋孔' | '单层焊盘'
             spanShort: spanInfo.spanShort,           // e.g. 'L10-L13' / 'Top~Bottom'
             spanLabel: spanInfo.spanLabel,           // e.g. '埋孔 L10-L13 (10G07P~13G09P)'
             drill: finishDrill,             // 完成孔径 Finished Hole Diameter (仅作展示记录)
@@ -247,10 +249,25 @@
       }
     });
 
+    if (sourceScale !== 1) {
+      vias.forEach(function (via) {
+        via.origin = via.origin.map(function (n) { return n * sourceScale; });
+        via.drill *= sourceScale; via.finishDrill *= sourceScale;
+        via.padRing = (via.padDiameter - via.finishDrill) / 2;
+      });
+      traces.forEach(function (trace) {
+        trace.p1 = trace.p1.map(function (n) { return n * sourceScale; });
+        trace.p2 = trace.p2.map(function (n) { return n * sourceScale; });
+        if (trace.center) trace.center = trace.center.map(function (n) { return n * sourceScale; });
+        trace.width *= sourceScale; trace.len *= sourceScale;
+        if (trace.radius != null) trace.radius *= sourceScale;
+      });
+    }
     return {
       vias: vias,
       traces: traces,
-      rawCount: vias.length + traces.length
+      rawCount: vias.length + traces.length,
+      sourceScale: sourceScale
     };
   }
 

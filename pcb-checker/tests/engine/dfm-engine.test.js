@@ -289,7 +289,7 @@ test('非圆焊盘性能：2300 组对偶的矩形焊盘检查 < 2s', () => {
   console.log(`        ${res.totalChecked.toLocaleString()} 对偶 / ${ms} ms`);
 });
 
-test('叠层编号与 Padstack Defined 解析：精准识别通孔 / 顶底盲孔 / 内层埋孔', () => {
+test('叠层编号与 Padstack Defined 解析：精准识别通孔 / 顶底盲孔 / 内层埋孔 / 单层焊盘', () => {
   if (DfmCheck.parseLayerIndex('Top') !== 1) throw new Error('Top 层号应为 1');
   if (DfmCheck.parseLayerIndex('Bottom') !== DfmCheck.BOTTOM_LAYER_INDEX) throw new Error('Bottom 层号应为 BOTTOM_LAYER_INDEX');
   if (DfmCheck.parseLayerIndex('10G07P') !== 10) throw new Error('10G07P 层号应为 10');
@@ -315,6 +315,64 @@ test('叠层编号与 Padstack Defined 解析：精准识别通孔 / 顶底盲�
   const botBlind = DfmCheck.parseViaLayerSpan('  Padstack Defined from 18IS08 to Bottom\n');
   if (botBlind.viaSpanType !== 'blind' || botBlind.minLayerNum !== 18 || botBlind.maxLayerNum !== DfmCheck.BOTTOM_LAYER_INDEX) {
     throw new Error('18IS08 to Bottom 应识别为底层盲孔');
+  }
+  const userBottomBlind = DfmCheck.parseViaLayerSpan('  Padstack Defined from 06IS05 to Bottom\n');
+  if (userBottomBlind.minLayerNum !== 6 || userBottomBlind.maxLayerNum !== DfmCheck.BOTTOM_LAYER_INDEX) {
+    throw new Error('06IS05 to Bottom 应识别为 L6-Bottom 连接层');
+  }
+  const sameBottomBlind = DfmCheck.parseViaLayerSpan('  Padstack Defined from L6 to Bottom\n');
+  const differentBottomBlind = DfmCheck.parseViaLayerSpan('  Padstack Defined from 07IS06 to Bottom\n');
+  if (!DfmCheck.sameConnectionLayers(userBottomBlind, sameBottomBlind) || DfmCheck.sameConnectionLayers(userBottomBlind, differentBottomBlind)) {
+    throw new Error('孔中心距连接层比较应按规范化后的起止物理层判定');
+  }
+
+  const topOnly = DfmCheck.parseViaLayerSpan('  Padstack Defined only on Top\n');
+  if (topOnly.viaSpanType !== 'surface' || topOnly.minLayerNum !== 1 || topOnly.maxLayerNum !== 1 || !topOnly.hasDefinedSpan) {
+    throw new Error('only on Top 应识别为仅存在 L1 的单层焊盘，实际 ' + JSON.stringify(topOnly));
+  }
+  const botOnly = DfmCheck.parseViaLayerSpan('  Padstack Defined only on Bot\n');
+  if (botOnly.viaSpanType !== 'surface' || botOnly.minLayerNum !== DfmCheck.BOTTOM_LAYER_INDEX || botOnly.maxLayerNum !== DfmCheck.BOTTOM_LAYER_INDEX) {
+    throw new Error('only on Bot 应识别为仅存在 Bottom 的单层焊盘，实际 ' + JSON.stringify(botOnly));
+  }
+  if (DfmCheck.sameConnectionLayers(topOnly, topOnly) || DfmCheck.sameConnectionLayers(botOnly, botOnly)) {
+    throw new Error('Top/Bot 单层铜皮不能作为 Via 参与孔中心距连接层匹配');
+  }
+});
+
+test('SMD Pin only on Top 与 L2-L5 埋孔不重叠，不应产生孔间距缺陷', () => {
+  const txt = `Total 2 Item
+
+Item 8372                < Via >
+  Origin-xy:          [19224.1296, 27580.8800]
+  Net:                GND
+  Padstack Name:      BGA-HDI-GND-045drill-ring3_L2_L5
+  Usage:              BBVia
+  Circle Drill:       4.5000 Plated
+  Padstack Defined from 02G01P to 05G02P
+  Connections:
+    Shape:            2 (03IS01 05G02P)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Item 26176                < Via >
+  Origin-xy:          [19217.5691, 27580.3748]
+  Net:                28_N
+  Padstack Name:      via2_8-top
+  Usage:              SMD Pin
+  Padstack Defined only on Top
+  Connections:
+    Shape:            2 (Top)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~`;
+  const parsed = DfmCheck.parseDfmItems(txt, { gndPadDiameter: 7.906, signalPadDiameter: 12 });
+  const smd = parsed.vias.find(v => v.id === 26176);
+  const buried = parsed.vias.find(v => v.id === 8372);
+  if (!smd || smd.minLayerNum !== 1 || smd.maxLayerNum !== 1 || smd.viaSpanType !== 'surface') {
+    throw new Error('via2_8-top 层信息解析错误：' + JSON.stringify(smd));
+  }
+  if (!buried || buried.minLayerNum !== 2 || buried.maxLayerNum !== 5) {
+    throw new Error('L2-L5 埋孔层信息解析错误：' + JSON.stringify(buried));
+  }
+  const r = DfmCheck.runDfmCheck(parsed.vias, [], { minClearancePadPair: 20, diffNetOnly: true });
+  if (r.padPairStats.total !== 0 || r.padPairStats.fail !== 0 || r.padPairDefects.length !== 0) {
+    throw new Error('Top 与 L2-L5 没有公共层，不应执行孔间距检查：' + JSON.stringify(r.padPairStats));
   }
 });
 
@@ -505,6 +563,9 @@ test('孔盘到孔盘：97 项样本阈值 6 mil 时 22 对全部满足', () => 
   if (!r.padPairStats.enabled) throw new Error('没启用');
   if (r.padPairStats.total !== 22) throw new Error('应核对 22 对，实际 ' + r.padPairStats.total);
   if (r.padPairStats.fail !== 0) throw new Error('不应有超标，实际 ' + r.padPairStats.fail);
+  if (r.padPairs.length !== 22 || r.padPairs.some(p => p.status !== '满足')) {
+    throw new Error('padPairs 应保留全部 22 对满足记录，实际 ' + r.padPairs.length);
+  }
   if (Math.abs(r.padPairStats.minDist - 7.7558) > 0.001) throw new Error('最小间距应为 7.756，实际 ' + r.padPairStats.minDist);
 });
 
@@ -513,6 +574,12 @@ test('孔盘到孔盘：阈值调到 10 mil 时 8 对不满足，且按间距从
   const res = DfmCheck.parseDfmItems(txt, { gndPadDiameter: 7.906, signalPadDiameter: 12.0, gndFirstDrill: 6.0, signalFirstDrill: 6.0 });
   const r = DfmCheck.runDfmCheck(res.vias, res.traces, { minClearanceGnd: 4.01575, minClearanceSignal: 5.04725, minClearancePadPair: 10, gndPadDiameter: 7.906, signalPadDiameter: 12.0 });
   if (r.padPairStats.fail !== 8) throw new Error('应 8 对不满足，实际 ' + r.padPairStats.fail);
+  if (r.padPairs.length !== r.padPairStats.total || r.padPairs.length !== 34) {
+    throw new Error('padPairs 应保留全部满足和不满足孔对，实际 ' + r.padPairs.length);
+  }
+  if (r.padPairs.filter(p => p.status === '不满足').length !== 8 || r.padPairs.filter(p => p.status === '满足').length !== 26) {
+    throw new Error('padPairs 状态分布不正确');
+  }
   if (r.padPairDefects.length !== 8) throw new Error('明细条数不对：' + r.padPairDefects.length);
   for (let i = 1; i < r.padPairDefects.length; i++) {
     if (r.padPairDefects[i].padAirgap < r.padPairDefects[i - 1].padAirgap - 1e-9) throw new Error('没有按间距排序');
@@ -560,6 +627,61 @@ test('孔盘到孔盘：同网络对偶在「仅检查异网络」下跳过', ()
   if (skip.padPairStats.total !== 0) throw new Error('同网络应跳过');
   const keep = DfmCheck.runDfmCheck([v1, v2], [], { minClearancePadPair: 20, diffNetOnly: false });
   if (keep.padPairStats.total !== 1) throw new Error('包含同网络时应算 1 对');
+});
+
+console.log('== 同网络孔 / 不同网络孔中心距规则 ==');
+
+test('Top/Bot 单层铜皮不参与同网络或不同网络孔中心距检查', () => {
+  const one = (id, x, net, layer) => `Item ${id} < Via >\n  Origin-xy: [${x}, 0]\n  Net: ${net}\n  Padstack Name: P${id}\n  Usage: SMD Pin\n  Padstack Defined only on ${layer}\n`;
+  const text = `Total 4 Items\n\n${one(1, 0, 'BUS', 'Top')}~~~~~~~~~~~~${one(2, 8, 'BUS', 'Top')}~~~~~~~~~~~~${one(3, 30, 'GND', 'Bot')}~~~~~~~~~~~~${one(4, 38, 'SIG', 'Bot')}`;
+  const parsed = DfmCheck.parseDfmItems(text, {});
+  if (parsed.vias.length !== 4 || parsed.vias.some(via => via.viaSpanType !== 'surface')) {
+    throw new Error('Top/Bot 单层铜皮解析不正确');
+  }
+  const r = DfmCheck.runDfmCheck(parsed.vias, [], {
+    minClearancePadPair: 5, minCenterDistanceSameNet: 20, minCenterDistanceDiffNet: 20
+  });
+  if (r.sameNetCenterStats.total !== 0 || r.diffNetCenterStats.total !== 0 || r.viaCenterPairs.length !== 0) {
+    throw new Error('单层铜皮被错误纳入孔中心距检查');
+  }
+  if (r.padPairStats.total !== 1) throw new Error('单层铜皮仍应按重叠层参与孔盘 Airgap 检查');
+});
+
+test('孔中心距：只核对连接层相同的孔，并按同网络与不同网络使用独立阈值', () => {
+  const a = mkVia(1, false, 0, 0, 1, 6); a.net = 'BUS';
+  const b = mkVia(2, false, 8, 0, 1, 6); b.net = 'BUS';
+  const c = mkVia(3, false, 20, 0, 1, 6); c.net = 'OTHER';
+  const overlapOnly = mkVia(4, false, 3, 0, 3, 8); overlapOnly.net = 'OTHER';
+  const r = DfmCheck.runDfmCheck([a, b, c, overlapOnly], [], {
+    minCenterDistanceSameNet: 10, minCenterDistanceDiffNet: 15, diffNetOnly: true
+  });
+  if (r.sameNetCenterStats.total !== 1 || r.sameNetCenterStats.fail !== 1) throw new Error('同网络中心距统计不对：' + JSON.stringify(r.sameNetCenterStats));
+  if (r.diffNetCenterStats.total !== 2 || r.diffNetCenterStats.fail !== 1) throw new Error('不同网络中心距统计不对：' + JSON.stringify(r.diffNetCenterStats));
+  const same = r.viaCenterDefects.find(p => p.sameNet);
+  const diff = r.viaCenterDefects.find(p => !p.sameNet);
+  if (!same || same.type !== 'via_center_same_net' || same.evalDist !== 8 || same.threshold !== 10) throw new Error('同网络缺陷记录不完整');
+  if (!diff || diff.type !== 'via_center_diff_net' || diff.evalDist !== 12 || diff.threshold !== 15) throw new Error('不同网络缺陷记录不完整');
+  if (r.viaCenterPairs.some(p => DfmCheck.viaPairVias(p).some(v => v.id === 4))) throw new Error('仅层范围重叠但连接层不同的孔不得参与中心距判定');
+  if (r.viaPairs.length !== 3 || r.viaPairDefects.length !== 2) throw new Error('统一孔对结果未合并中心距规则');
+});
+
+test('孔中心距：实测等于阈值判满足，两个规则可分别关闭', () => {
+  const a = mkVia(1, true, 0, 0, 1, 6); a.net = 'A';
+  const b = mkVia(2, false, 12, 0, 1, 6); b.net = 'B';
+  const r = DfmCheck.runDfmCheck([a, b], [], { minCenterDistanceSameNet: 0, minCenterDistanceDiffNet: 12 });
+  if (r.sameNetCenterStats.enabled || !r.diffNetCenterStats.enabled) throw new Error('独立启停状态不对');
+  if (r.diffNetCenterStats.total !== 1 || r.diffNetCenterStats.fail !== 0) throw new Error('中心距等于阈值应满足');
+  if (r.viaCenterPairs[0].status !== '满足' || r.viaCenterPairs[0].diff !== 0) throw new Error('等值明细判定不对');
+});
+
+test('孔中心距：L1-L3 与 L3-L5 虽有重叠层也不判定，缺少连接层信息同样跳过', () => {
+  const a = mkVia(1, true, 0, 0, 1, 3); a.net = 'A';
+  const b = mkVia(2, true, 3, 0, 3, 5); b.net = 'A';
+  const unknown = mkVia(3, true, 5, 0, 1, 3); unknown.net = 'A'; unknown.hasDefinedSpan = false;
+  const r = DfmCheck.runDfmCheck([a, b, unknown], [], { minCenterDistanceSameNet: 10, minCenterDistanceDiffNet: 10 });
+  if (r.sameNetCenterStats.total !== 0 || r.diffNetCenterStats.total !== 0 || r.viaCenterPairs.length) {
+    throw new Error('连接层不同或未明确的孔对不应检查中心距');
+  }
 });
 
 console.log('== 分层规则（按层覆盖阈值）==');
@@ -711,9 +833,9 @@ test('缺陷模式归并：线到孔与孔到孔分别把尺寸 / 规则 / 实�
   const a = DfmCheck.buildDfmDefectPatternAnalysis(result);
   if (a.lineDefectCount !== 3 || a.lineGroupCount !== 2) throw new Error('线到孔应 3 处合成 2 组，实际 ' + a.lineDefectCount + '/' + a.lineGroupCount);
   if (a.padDefectCount !== 2 || a.padGroupCount !== 1) throw new Error('孔到孔应 2 对合成 1 组');
-  if (a.lineRows[0].count !== 2 || a.lineRows[0].vias.size !== 2 || a.lineRows[0].traces.size !== 2) throw new Error('首组应含 2 个过孔 2 条走线');
+  if (a.lineRows[0].count !== 2 || a.lineRows[0].vias.size !== 2 || a.lineRows[0].traces.size !== 2 || a.lineRows[0].defects.length !== 2) throw new Error('首组应含 2 个过孔 2 条走线及对应缺陷');
   if (Math.abs(a.lineRows[1].maxDeficit - 1.8) > 1e-9) throw new Error('第二组最大亏欠应为 1.8，实际 ' + a.lineRows[1].maxDeficit);
-  if (a.padRows[0].pairs.size !== 2 || !a.padRows[0].layers.has('L2-L5')) throw new Error('孔到孔代表对象或规则层不对');
+  if (a.padRows[0].pairs.size !== 2 || a.padRows[0].vias.size !== 4 || a.padRows[0].defects.length !== 2 || !a.padRows[0].layers.has('L2-L5')) throw new Error('孔到孔板上位置、复核对象或规则层不对');
 });
 
 test('缺陷模式归并：按出现次数降序，次数相同按最大亏欠降序；尺寸不同不合并', () => {

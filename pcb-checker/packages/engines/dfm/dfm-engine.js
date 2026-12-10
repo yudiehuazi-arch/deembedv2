@@ -2,11 +2,13 @@
  * dfm-engine.js —— DFM 空间哈希网格间隙判定与孔-孔 / 线-孔精确几何测量内核
  * ========================================================================== */
 (function (root, factory) {
-var PG = (typeof module === "object" && module.exports) ? require("../../geometry") : root.PadGeom, layers = (typeof module === "object" && module.exports) ? require("./dfm-layers.js") : root.DfmCheck;
-  var api = factory(PG, layers);
+var PG = (typeof module === "object" && module.exports) ? require("../../geometry") : root.PadGeom;
+var layers = (typeof module === "object" && module.exports) ? require("./dfm-layers.js") : root.DfmCheck;
+var viaPairs = (typeof module === "object" && module.exports) ? require("./dfm-via-pairs.js") : root.DfmCheck;
+  var api = factory(PG, layers, viaPairs);
   if (typeof module === "object" && module.exports) module.exports = api;
   root.DfmCheck = Object.assign(root.DfmCheck || {}, api);
-})(typeof globalThis !== "undefined" ? globalThis : this, function (PG, layers) {
+})(typeof globalThis !== "undefined" ? globalThis : this, function (PG, layers, viaPairs) {
   "use strict";
   var BOTTOM_LAYER_INDEX = layers.BOTTOM_LAYER_INDEX, parseLayerIndex = layers.parseLayerIndex;
   var parseLayerSpec = layers.parseLayerSpec, layerSpecMatches = layers.layerSpecMatches;
@@ -173,8 +175,11 @@ var PG = (typeof module === "object" && module.exports) ? require("../../geometr
       return null;
     };
     const minClearancePadPair = typeof opts.minClearancePadPair === 'number' ? opts.minClearancePadPair : 0;
+    const minCenterDistanceSameNet = typeof opts.minCenterDistanceSameNet === 'number' ? opts.minCenterDistanceSameNet : 0;
+    const minCenterDistanceDiffNet = typeof opts.minCenterDistanceDiffNet === 'number' ? opts.minCenterDistanceDiffNet : 0;
     return { minClearanceGnd, minClearanceSignal, mode, diffNetOnly, layerFilter, defaultGndPadDiam, defaultSignalPadDiam,
-      defaultGndFirstDrill, defaultSignalFirstDrill, maxPassingToKeep, layerRules, ruleForLayer, minClearancePadPair };
+      defaultGndFirstDrill, defaultSignalFirstDrill, maxPassingToKeep, layerRules, ruleForLayer, minClearancePadPair,
+      minCenterDistanceSameNet, minCenterDistanceDiffNet };
   }
 
   /* 按走线层统计走线数与各网络走线数，供候选对计数使用 */
@@ -204,7 +209,7 @@ var PG = (typeof module === "object" && module.exports) ? require("../../geometr
     let sigTotal = 0;
     let skippedNonSpanningPairs = 0;
     let undeterminedSpanPairs = 0;
-    const viaTypeCounts = { thru: 0, blind: 0, buried: 0 };
+    const viaTypeCounts = { thru: 0, blind: 0, buried: 0, surface: 0 };
     vias.forEach(v => {
       const vType = v.viaSpanType || 'thru';
       if (viaTypeCounts[vType] !== undefined) viaTypeCounts[vType]++;
@@ -355,7 +360,8 @@ var PG = (typeof module === "object" && module.exports) ? require("../../geometr
   function runDfmCheck(vias, traces, opts) {
     const cfg = resolveDfmOptions(opts);
     const { minClearanceGnd, minClearanceSignal, mode, diffNetOnly, layerFilter, defaultGndPadDiam, defaultSignalPadDiam,
-      defaultGndFirstDrill, defaultSignalFirstDrill, maxPassingToKeep, layerRules, ruleForLayer, minClearancePadPair } = cfg;
+      defaultGndFirstDrill, defaultSignalFirstDrill, maxPassingToKeep, layerRules, ruleForLayer, minClearancePadPair,
+      minCenterDistanceSameNet, minCenterDistanceDiffNet } = cfg;
     const activeTraces = layerFilter ? traces.filter(t => t.subset === layerFilter) : traces;
     const { subsetLayerNumMap, subsetStatsMap } = buildSubsetStats(activeTraces);
     const { totalChecked, gndTotal, sigTotal, skippedNonSpanningPairs, undeterminedSpanPairs, viaTypeCounts } = countCandidatePairs(vias, subsetStatsMap, diffNetOnly);
@@ -450,76 +456,20 @@ var PG = (typeof module === "object" && module.exports) ? require("../../geometr
   } }
   });
     });
-    const padPairDefects = [];
-    let padPairTotal = 0, padPairFail = 0, padPairMin = Infinity;
-    const maxPadPairThresh = layerRules.reduce((m, r) => Math.max(m, r.padPair || 0), minClearancePadPair);
-    if (maxPadPairThresh > 0 && vias.length > 1) {
-      const cell = Math.max(20.0, maxPadPairThresh + maxPadR);
-      const grid = new Map();
-      const keyOf = (x, y) => `${Math.floor(x / cell)}_${Math.floor(y / cell)}`;
-      vias.forEach(v => {
-        const k = keyOf(v.origin[0], v.origin[1]);
-        let bucket = grid.get(k);
-        if (!bucket) { bucket = []; grid.set(k, bucket); }
-        bucket.push(v);
-      });
-      const spanOverlap = (a, b) => {
-        if (!a.hasDefinedSpan || !b.hasDefinedSpan) return true;   // 层名解析不出来时照常检查
-        const a1 = a.minLayerNum, a2 = a.maxLayerNum, b1 = b.minLayerNum, b2 = b.maxLayerNum;
-        if (!(a1 > 0 && a2 > 0 && b1 > 0 && b2 > 0)) return true;
-        return Math.min(a2, b2) >= Math.max(a1, b1);
-      };
-      vias.forEach((v1, i1) => {
-        const cx = Math.floor(v1.origin[0] / cell), cy = Math.floor(v1.origin[1] / cell);
-        for (let dx = -1; dx <= 1; dx++) {
-          for (let dy = -1; dy <= 1; dy++) {
-            const bucket = grid.get(`${cx + dx}_${cy + dy}`);
-            if (!bucket) continue;
-            for (let bi = 0; bi < bucket.length; bi++) {
-              const v2 = bucket[bi];
-              if (v2 === v1 || v2.id <= v1.id) continue;           // 每对只算一次
-              if (!!v1.isGnd === !!v2.isGnd) continue;             // 只查 GND孔 ↔ 信号孔
-              if (diffNetOnly && v1.net === v2.net) continue;
-              if (!spanOverlap(v1, v2)) continue;
-              let lo = -Infinity, hi = Infinity;
-              if (v1.hasDefinedSpan && v2.hasDefinedSpan && v1.minLayerNum > 0 && v2.minLayerNum > 0) {
-                lo = Math.max(v1.minLayerNum, v2.minLayerNum);
-                hi = Math.min(v1.maxLayerNum, v2.maxLayerNum);
-              }
-              let padRule = null;
-              layerRules.forEach(r => {
-                if (r.padPair == null) return;
-                const hit = r.ranges.some(pair => pair[0] <= hi && pair[1] >= lo);
-                if (hit && (!padRule || r.padPair > padRule.padPair)) padRule = r;
-              });
-              const padThreshold = padRule ? padRule.padPair : minClearancePadPair;
-              if (!(padThreshold > 0)) continue;
-              const m = calcViaToViaMetrics(v1, v2);
-              const gap = m.padAirgap;
-              padPairTotal++;
-              if (gap < padPairMin) padPairMin = gap;
-              if (padRule) padRule.padPairChecked++;
-              const isFail = gap < padThreshold - 1e-4;
-              if (!isFail) continue;
-              padPairFail++;
-              if (padRule) padRule.padPairFail++;
-              const gndVia = v1.isGnd ? v1 : v2;
-              const sigVia = v1.isGnd ? v2 : v1;
-              padPairDefects.push({
-                type: 'via_pad_to_via_pad', gndVia: gndVia, sigVia: sigVia, v1: v1, v2: v2,
-                centerDist: m.centerDist, padAirgap: gap, evalDist: gap,
-                gndPadDiameter: gndVia.padDiameter || (gndVia.padRadius || defaultGndPadDiam / 2) * 2,
-                sigPadDiameter: sigVia.padDiameter || (sigVia.padRadius || defaultSignalPadDiam / 2) * 2,
-                spanGnd: gndVia.spanShort || gndVia.viaTypeLabel || '',
-                spanSig: sigVia.spanShort || sigVia.viaTypeLabel || '',
-                threshold: padThreshold, diff: gap - padThreshold,
-                ruleName: padRule ? padRule.name : '默认', ruleLayers: padRule ? padRule.raw : '全部层',
-                status: '不满足', targetType: 'GND孔盘到信号孔盘'
-              }); }
-  } }
-  });
-      padPairDefects.sort((a, b) => a.padAirgap - b.padAirgap);
-    }
+    const viaPairResult = viaPairs.runDfmViaPairChecks(vias, {
+      minClearancePadPair: minClearancePadPair,
+      minCenterDistanceSameNet: minCenterDistanceSameNet,
+      minCenterDistanceDiffNet: minCenterDistanceDiffNet,
+      diffNetOnly: diffNetOnly,
+      defaultGndPadDiam: defaultGndPadDiam,
+      defaultSignalPadDiam: defaultSignalPadDiam,
+      maxPadRadius: maxPadR,
+      layerRules: layerRules,
+      calcMetrics: calcViaToViaMetrics
+    });
+    const padPairs = viaPairResult.padPairs, padPairDefects = viaPairResult.padPairDefects;
+    const viaCenterPairs = viaPairResult.viaCenterPairs, viaCenterDefects = viaPairResult.viaCenterDefects;
+    const viaPairList = padPairs.concat(viaCenterPairs), viaPairDefects = padPairDefects.concat(viaCenterDefects);
     defectPairs.sort((a, b) => a.evalDist - b.evalDist);
     closePassingPairs.sort((a, b) => a.evalDist - b.evalDist);
     const keptPassing = closePassingPairs.slice(0, maxPassingToKeep);
@@ -535,10 +485,13 @@ var PG = (typeof module === "object" && module.exports) ? require("../../geometr
       threshold: minClearanceGnd, netLayerAnalysis: netLayerAnalysis,
       gndStats: { total: gndTotal, fail: gndFail, pass: gndPass, minDist: minObservedDist === Infinity ? 0 : minObservedDist, threshold: minClearanceGnd },
       signalStats: { total: sigTotal, fail: sigFail, pass: sigPass, minDist: minObservedDist === Infinity ? 0 : minObservedDist, threshold: minClearanceSignal }, mode: mode, diffNetOnly: diffNetOnly, layerFilter: layerFilter,
-      padPairStats: {
-        enabled: maxPadPairThresh > 0, total: padPairTotal, fail: padPairFail,
-        pass: padPairTotal - padPairFail, minDist: padPairMin === Infinity ? 0 : padPairMin, threshold: minClearancePadPair
-      }, padPairDefects: padPairDefects,
+      padPairStats: viaPairResult.padPairStats, padPairs: padPairs, padPairDefects: padPairDefects,
+      sameNetCenterStats: viaPairResult.sameNetCenterStats, diffNetCenterStats: viaPairResult.diffNetCenterStats,
+      viaCenterPairs: viaCenterPairs, viaCenterDefects: viaCenterDefects,
+      viaPairStats: {
+        enabled: viaPairResult.padPairStats.enabled || viaPairResult.sameNetCenterStats.enabled || viaPairResult.diffNetCenterStats.enabled,
+        total: viaPairList.length, fail: viaPairDefects.length, pass: viaPairList.length - viaPairDefects.length
+      }, viaPairs: viaPairList, viaPairDefects: viaPairDefects,
       layerRules: layerRules.map(r => ({ name: r.name, layers: r.raw, gnd: r.gnd, sig: r.sig, padPair: r.padPair })),
       layerRuleStats: layerRules.map(r => ({
         name: r.name, layers: r.raw,
