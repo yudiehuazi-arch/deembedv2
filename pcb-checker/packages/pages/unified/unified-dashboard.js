@@ -18,7 +18,7 @@ function updateMasterKPIs() {
     State.results.dfm,
     State.results.fanout,
     State.results.pour
-  ].filter(r => r && r.hasData !== false);
+  ].filter(r => r && r.hasData !== false && !r.unchecked);
 
   if (activeEngineList.length === 0 && total === 0) {
     $('kpiHealthScore').textContent = '未评估';
@@ -102,11 +102,12 @@ function renderDashboard() {
       $(detailId).textContent = '未导入对应 .txt 检查数据';
       return;
     }
+    if (r && r.unchecked) { $(scoreId).textContent = '--'; $(barId).style.width = '0%'; $(badgeId).className = 'tag-badge'; $(badgeId).textContent = '未检查'; $(detailId).textContent = '没有可判定的铜皮检查项'; return; }
     const bad = r.checks.filter(c => !c.pass).length;
     $(scoreId).textContent = `${r.score}%`;
     $(barId).style.width = `${r.score}%`;
     $(badgeId).className = `tag-badge ${bad ? 'bad' : 'ok'}`;
-    $(badgeId).textContent = bad ? `${bad} ${badLabel}` : '合格';
+    $(badgeId).textContent = bad ? `${bad} ${badLabel}` : (r.uncheckedReferences ? '未完整检查' : '合格');
     $(detailId).textContent = okDetailFn(r, bad);
   };
 
@@ -128,7 +129,7 @@ function renderDashboard() {
 
   // 5. Pour Card
   fillCard('dashPourScore', 'barPour', 'dashPourBadge', 'dashPourDetail', res.pour,
-    (r, bad) => `铺铜覆盖五项检查 | 检出缺陷 ${bad}`, '处缺陷');
+    (r, bad) => `铺铜五项 ${r.checks.length} 项 | 不符合 ${bad} | 参考层未配置 ${r.uncheckedReferences || 0} 条走线`, '处缺陷');
 
   // Risk Radar
   const fails = State.allChecks.filter(c => !c.pass);
@@ -136,13 +137,13 @@ function renderDashboard() {
 
   const pnlRisk = $('pnlRiskMatrix');
   if (fails.length === 0) {
-    pnlRisk.innerHTML = '<div style="color:#059669;padding:12px;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:6px">未发现红线与制造缺陷</div>';
+    pnlRisk.innerHTML = '<div style="color:#059669;padding:12px;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:6px">已检查项目未发现红线与制造缺陷；未检查项目需另行确认</div>';
   } else {
     pnlRisk.innerHTML = fails.slice(0, 5).map(f => `
       <div style="background:#fef2f2;border:1px solid #fecaca;border-left:4px solid #ef4444;padding:8px 12px;border-radius:4px">
         <div style="display:flex;justify-content:space-between;align-items:center">
-          <b><span class="cat-pill ${f.category}">${f.categoryName}</span> ${escHtml(f.target)}</b>
-          <span class="tag-badge bad">${f.item}</span>
+          <b><span class="cat-pill ${f.category}">${escHtml(f.categoryName)}</span> ${escHtml(f.target)}</b>
+          <span class="tag-badge bad">${escHtml(f.item)}</span>
         </div>
         <div style="color:#6b7280;font-size:12px;margin-top:4px">${escHtml(f.reason)}</div>
       </div>
@@ -158,12 +159,14 @@ function renderDashboard() {
     <div style="margin-bottom:8px"><b>缺陷高发物理层排行:</b></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       ${sortedLayers.length ? sortedLayers.map(([layer, count]) => `
-        <span class="tag-badge bad" style="font-size:12px;padding:4px 8px">${layer}: <b>${count}</b> 处缺陷</span>
+        <span class="tag-badge bad" style="font-size:12px;padding:4px 8px">${escHtml(layer)}: <b>${count}</b> 处缺陷</span>
       `).join('') : '<span style="color:#059669">全层无缺陷</span>'}
     </div>
   `;
 }
 
+let masterDefectPage = 0;
+function moveMasterDefectPage(delta) { masterDefectPage = Math.max(0, masterDefectPage + delta); renderMasterDefectsTable(); }
 function renderMasterDefectsTable() {
   const tbody = $('tblMasterDefectsBody');
   let list = State.allChecks;
@@ -186,12 +189,14 @@ function renderMasterDefectsTable() {
     else ch.classList.remove('active');
   });
 
+  const pages = Math.max(1, Math.ceil(list.length / 200)); masterDefectPage = Math.min(masterDefectPage, pages - 1);
+  if ($('masterDefectPageInfo')) $('masterDefectPageInfo').textContent = `第 ${masterDefectPage + 1} / ${pages} 页，共 ${list.length} 项`;
   if (list.length === 0) {
     tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:24px;color:#94a3b8">当前筛选条件下无数据</td></tr>';
     return;
   }
 
-  tbody.innerHTML = list.map((c) => {
+  tbody.innerHTML = list.slice(masterDefectPage * 200, (masterDefectPage + 1) * 200).map((c) => {
     const isReviewed = State.reviewedSet.has(c.id);
     const rowClass = !c.pass ? 'fail-row' : '';
     const reviewedClass = isReviewed ? 'reviewed' : '';
@@ -201,11 +206,11 @@ function renderMasterDefectsTable() {
         <td style="text-align:center">
           ${!c.pass ? `<input type="checkbox" ${isReviewed ? 'checked' : ''} onchange="toggleReview('${c.id}')">` : '-'}
         </td>
-        <td><span class="cat-pill ${c.category}">${c.categoryName}</span></td>
+        <td><span class="cat-pill ${c.category}">${escHtml(c.categoryName)}</span></td>
         <td><b>${escHtml(c.target)}</b></td>
         <td><span class="tag-badge info">${escHtml(c.layer)}</span></td>
-        <td>${c.item}</td>
-        <td style="font-family:var(--mono)">${c.actual} <span style="color:var(--sub)">/ ${c.rule}</span></td>
+        <td>${escHtml(c.item)}</td>
+        <td style="font-family:var(--mono)">${escHtml(c.actual)} <span style="color:var(--sub)">/ ${escHtml(c.rule)}</span></td>
         <td>
           <span class="tag-badge ${c.pass ? 'ok' : 'bad'}">${c.pass ? '符合' : '不符合'}</span>
         </td>
@@ -219,7 +224,7 @@ function renderMasterDefectsTable() {
 }
 
 function filterDefects(categoryKey) {
-  State.currentFilter = categoryKey;
+  State.currentFilter = categoryKey; masterDefectPage = 0;
   renderMasterDefectsTable();
 }
 
@@ -258,7 +263,7 @@ function renderModularViews() {
   if ($('pnlModCopper')) $('pnlModCopper').innerHTML = `约束检查：反焊盘、产品板非功能焊盘与 Padstack 连接层。健康分 <b>${State.results.copper.score}%</b>。`;
   if ($('pnlModDfm')) $('pnlModDfm').innerHTML = `DFM 检查：孔-孔、线-孔间距，盲埋孔按 Padstack Defined 穿层过滤${State.dfmSkippedPairs ? `，排除 ${State.dfmSkippedPairs} 处非穿层对偶` : ''}），共检出 <b>${State.results.dfm.checks.length}</b> 处间隙隐患。当前 DFM 健康分 <b>${State.results.dfm.score}%</b>。`;
   if ($('pnlModFanout')) $('pnlModFanout').innerHTML = `扇出检查：聚类 <b>${State.results.fanout.checks.length}</b> 个孔群。健康分 <b>${State.results.fanout.score}%</b>。`;
-  if ($('pnlModPour')) $('pnlModPour').innerHTML = `铜皮检查：孔铺铜、异型铜皮、参考层投影与邻近铜、碎铜、圆弧。健康分 <b>${State.results.pour.score}%</b>。`;
+  if ($('pnlModPour')) $('pnlModPour').innerHTML = `铜皮检查：孔铺铜、异型铜皮、参考层投影与邻近铜、碎铜、圆弧。健康分 <b>${State.results.pour.unchecked ? '未检查' : State.results.pour.score + '%'}</b>。`;
 }
 
 function renderAnalysisGuidance() {
@@ -273,7 +278,7 @@ function renderAnalysisGuidance() {
   });
 
   const layerChipsStr = Object.entries(layerCounts).map(([layer, count]) => `
-    <span class="tag-badge bad" style="font-size:12px;padding:3px 8px">${layer}: <b>${count}</b>条</span>
+    <span class="tag-badge bad" style="font-size:12px;padding:3px 8px">${escHtml(layer)}: <b>${count}</b>条</span>
   `).join(' ');
 
   $('pnlAnalysisTopChips').innerHTML = `

@@ -62,6 +62,7 @@ function fallbackCopy(text, successMsg) {
 
 // 导出与导入全套五大规则 JSON
 function exportMasterRules() {
+  try { PourThresholds.read('cfgPourSmallArea', '小铜皮面积阈值'); PourThresholds.read('cfgPourMinArc', '铜皮最小圆弧半径'); } catch (error) { alert(error.message); return; }
   const rules = {
     version: '2.0-unified',
     exportTime: new Date().toISOString(),
@@ -93,8 +94,8 @@ function exportMasterRules() {
     pourRule1: State.rules.pourRule1,
     specialShapeTemplates: State.rules.specialShapeTemplates,
     pourRule3: State.rules.pourRule3,
-    pourSmallArea: parseFloat($('cfgPourSmallArea')?.value) || 500.0,
-    pourMinArc: parseFloat($('cfgPourMinArc')?.value) || 10.0
+    pourSmallArea: PourThresholds.read('cfgPourSmallArea', '小铜皮面积阈值'),
+    pourMinArc: PourThresholds.read('cfgPourMinArc', '铜皮最小圆弧半径')
   };
   openModal('导出全套规则 JSON', JSON.stringify(rules, null, 2), 'PCB_全套综合检查规则约束.json');
 }
@@ -112,6 +113,7 @@ function handleRulesFile(e) {
     try {
       const decoded = decodeTxt(ev.target.result);
       const r = JSON.parse(decoded.text);
+      PourThresholds.snapshot(r);
       if (r.traceLayers || r.rules || r.layers) {
         const traces = parseTraceRulesJson(r);
         if (traces.length) State.rules.traceLayers = traces;
@@ -142,6 +144,8 @@ function handleRulesFile(e) {
       if (r.specialShapeTemplates) { State.rules.specialShapeTemplates = normalizeSpecialShapeTemplates(r.specialShapeTemplates);
         try { PourChecker.validateTemplateDistances(State.rules.specialShapeTemplates); } catch (warning) { alert(warning.message); } }
       if (r.pourRule3) State.rules.pourRule3 = r.pourRule3;
+      if (r.pourSmallArea != null) $('cfgPourSmallArea').value = r.pourSmallArea;
+      if (r.pourMinArc != null) $('cfgPourMinArc').value = r.pourMinArc;
       renderRulesUI();
       if (State.rawText) runMasterInspection();
       showToast('已从本地文件载入全套综合约束规则');
@@ -381,6 +385,7 @@ function handleFanoutRulesFile(e) {
 
 function importPourRulesPrompt() { const input = $('filePourRules'); if (input) input.click(); }
 function exportPourRulesPrompt() {
+  try { PourThresholds.read('cfgPourSmallArea', '小铜皮面积阈值'); PourThresholds.read('cfgPourMinArc', '铜皮最小圆弧半径'); } catch (error) { alert(error.message); return; }
   const data = {
     kind: 'pcb-pour-rules',
     version: 2,
@@ -398,8 +403,8 @@ function exportPourRulesPrompt() {
       lowerRefLayer: r.lowerRef,
       minMargin: r.margin
     })),
-    smallCopperAreaThreshold: parseFloat($('cfgPourSmallArea')?.value) || 500.0,
-    minArcRadius: parseFloat($('cfgPourMinArc')?.value) || 10.0
+    smallCopperAreaThreshold: PourThresholds.read('cfgPourSmallArea', '小铜皮面积阈值'),
+    minArcRadius: PourThresholds.read('cfgPourMinArc', '铜皮最小圆弧半径')
   };
   openModal('导出铜皮规则 JSON', JSON.stringify(data, null, 2), 'PCB_铜皮检查规则.json');
 }
@@ -412,6 +417,7 @@ function handlePourRulesFile(e) {
     try {
       const decoded = decodeTxt(ev.target.result);
       const r = JSON.parse(decoded.text);
+      PourThresholds.snapshot(r);
       if (r.viaCoverageRules && Array.isArray(r.viaCoverageRules)) {
         State.rules.pourRule1 = r.viaCoverageRules.map((v, i) => ({
           id: v.id || `pour_r1_${i+1}`,
@@ -440,10 +446,10 @@ function handlePourRulesFile(e) {
         State.rules.pourRule3 = r.pourRule3;
       }
 
-      if (r.smallCopperAreaThreshold && $('cfgPourSmallArea')) $('cfgPourSmallArea').value = r.smallCopperAreaThreshold;
-      if (r.pourSmallArea && $('cfgPourSmallArea')) $('cfgPourSmallArea').value = r.pourSmallArea;
-      if (r.minArcRadius && $('cfgPourMinArc')) $('cfgPourMinArc').value = r.minArcRadius;
-      if (r.pourMinArc && $('cfgPourMinArc')) $('cfgPourMinArc').value = r.pourMinArc;
+      if (r.smallCopperAreaThreshold != null && $('cfgPourSmallArea')) $('cfgPourSmallArea').value = r.smallCopperAreaThreshold;
+      if (r.pourSmallArea != null && $('cfgPourSmallArea')) $('cfgPourSmallArea').value = r.pourSmallArea;
+      if (r.minArcRadius != null && $('cfgPourMinArc')) $('cfgPourMinArc').value = r.minArcRadius;
+      if (r.pourMinArc != null && $('cfgPourMinArc')) $('cfgPourMinArc').value = r.pourMinArc;
 
       renderRulesUI();
       if (State.rawText) runMasterInspection();

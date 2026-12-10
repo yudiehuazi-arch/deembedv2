@@ -454,79 +454,24 @@ function runFanoutEngine(ctx) {
 /** 铜皮检查：五项几何规则。结果写入 State.results 并返回缺陷条目。 */
 function runPourEngine(ctx) {
   const { tPour } = ctx;
-  // ==========================================
-  // ENGINE 5: 铜皮五项检查 (仅使用 ④ 铜皮检查数据框 tPour)
-  // ==========================================
-  const pourChecks = [];
-  if (tPour && typeof PourChecker !== 'undefined' && PourChecker.runAllCopperChecks) {
-    const pourRun = PourChecker.runAllCopperChecks(tPour, {
-      viaCoverageRules: State.rules.pourRule1.map(r => ({ id: r.id, padstack: r.padstack, layers: r.layers.split(/[,;\s]+/).filter(Boolean), coverageRadius: r.radius })),
+  let run = null, checks = [], uncheckedReferences = 0;
+  if (tPour) {
+    UnifiedPourResults.clearReviews();
+    run = PourChecker.runAllCopperChecks(tPour, {
+      viaCoverageRules: State.rules.pourRule1.map(r => ({ id: r.id, padstack: r.padstack, layers: r.layers, coverageRadius: r.radius })),
       specialShapeTemplates: State.rules.specialShapeTemplates || [],
       traceMarginRules: State.rules.pourRule3.map(r => ({ id: r.id, traceLayer: r.traceLayer, upperRefLayer: r.upperRef, lowerRefLayer: r.lowerRef, minMargin: r.margin })),
-      smallCopperAreaThreshold: parseFloat($('cfgPourSmallArea')?.value) || 500.0,
-      minArcRadius: parseFloat($('cfgPourMinArc')?.value) || 10.0
+      smallCopperAreaThreshold: PourThresholds.read('cfgPourSmallArea', '小铜皮面积阈值'),
+      minArcRadius: PourThresholds.read('cfgPourMinArc', '铜皮最小圆弧半径')
     });
-
-    if (pourRun.results.viaCoverage) {
-      pourRun.results.viaCoverage.forEach(r => {
-        if (!r.pass) {
-          const thresh = r.requiredDist || 50.0;
-          pourChecks.push({
-            id: `pour_via_${r.viaId}_${r.layer}`,
-            category: 'pour',
-            categoryName: '铜皮检查',
-            target: `Via #${r.viaId} (${r.viaNet || 'GND'})`,
-            targetType: '过孔',
-            layer: r.layer,
-            item: '孔经过层铺铜覆盖检查',
-            actual: r.actualDistStr || (r.actualDist < 900000 ? `${r.actualDist.toFixed(1)} mil` : '无铺铜'),
-            rule: `≤ ${thresh.toFixed(1)} mil`,
-            pass: false,
-            deviation: r.actualDist < 900000 ? `超标 +${(r.actualDist - thresh).toFixed(1)} mil` : '完全无铺铜',
-            reason: r.actualDist < 900000 ? `孔中心到铜皮最近距离 ${r.actualDist.toFixed(1)} mil 超过 ${thresh.toFixed(1)} mil` : `该物理层 (${r.layer}) 完全未检测到铺铜覆盖`,
-            objId: r.viaId,
-            viaCoord: r.viaCoord
-          });
-        }
-      });
-    }
-
-    if (pourRun.results.traceMargin) {
-      pourRun.results.traceMargin.forEach(r => {
-        if (!r.pass) {
-          const reqM = (r.minMargin != null) ? r.minMargin : (r.requiredMargin || 50.0);
-          const issues = [];
-          const missingAt = r.missingPoint ? `（首个缺铜点 [${r.missingPoint.x.toFixed(1)}, ${r.missingPoint.y.toFixed(1)}]）` : '';
-          if (r.footprintCovered === false) issues.push(`完整走线投影缺铜${missingAt}`);
-          if (r.leftSideCopper === false) issues.push(`走线左侧 ${reqM.toFixed(1)} mil 内无铜`);
-          if (r.rightSideCopper === false) issues.push(`走线右侧 ${reqM.toFixed(1)} mil 内无铜`);
-          const issueText = issues.join('、') || '参考铜不符合要求';
-          pourChecks.push({
-            id: `pour_trace_${r.traceId}_${r.refLayer}`,
-            category: 'pour',
-            categoryName: '铜皮检查',
-            target: `Trace #${r.traceId} (${r.traceNet || r.net || '走线'})`,
-            targetType: '走线段',
-            layer: r.traceLayer,
-            item: `参考层 (${r.refLayer}) 走线投影覆盖与两侧邻近铜`,
-            actual: issueText,
-            rule: `除走线首尾端在所有被检查层上的反焊盘外完整走线投影有铜，且左右两侧各在 ${reqM.toFixed(1)} mil 内存在铜皮`,
-            pass: false,
-            deviation: issueText,
-            reason: `参考层 ${r.refLayer}：${issueText}`,
-            objId: r.traceId
-          });
-        }
-      });
-    }
+    checks = run.results.all.map((r, i) => UnifiedPourResults.map(r, i));
+    uncheckedReferences = UnifiedPourResults.uncheckedReferences(run, State.rules.pourRule3);
   }
-  State.results.pour = {
-    hasData: Boolean(tPour),
-    pass: pourChecks.length === 0,
-    checks: pourChecks,
-    score: pourChecks.length === 0 ? 100 : Math.max(50, 100 - pourChecks.length * 10)
-  };
-  return pourChecks;
+  const failures = checks.filter(c => !c.pass).length;
+  State.results.pour = { hasData: Boolean(tPour), pass: failures ? false : (checks.length && !uncheckedReferences ? true : null), checks,
+    unchecked: Boolean(tPour) && !checks.length, uncheckedReferences, engineResult: run,
+    score: checks.length ? Math.round((checks.length - failures) * 100 / checks.length) : null };
+  return checks;
 }
 
 function runMasterInspection() {
@@ -541,7 +486,7 @@ function runMasterInspection() {
   $('kpiShapeCount').textContent = State.elements.shapes.length;
   renderDataIngestionBoxes();
 
-  try { if (ctx.tPour) PourChecker.validateTemplateDistances(State.rules.specialShapeTemplates || []); } catch (error) { alert(error.message); return; }
+  try { if (ctx.tPour) { PourThresholds.read('cfgPourSmallArea', '小铜皮面积阈值'); PourThresholds.read('cfgPourMinArc', '铜皮最小圆弧半径'); PourChecker.validateTemplateDistances(State.rules.specialShapeTemplates || []); } } catch (error) { UnifiedPourResults.invalidate(Boolean(ctx.tPour)); alert(error.message + '；旧铜皮检查结果已清除'); return; }
 
   State.allChecks = [
     ...runTraceEngine(ctx),

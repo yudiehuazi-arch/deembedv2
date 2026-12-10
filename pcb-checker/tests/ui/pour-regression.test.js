@@ -252,7 +252,7 @@ test('【走线导入与空间可视化】走线解析、2D 画布渲染与参�
   const mixedDataTxt = `
 Total 3 Items
 Item 1  < Shape >
-  Set: ETCH
+  Set: Shape
   Subset: 02G01P
   Area: 50000.0 (sq mil)
   Exterior Boundary:

@@ -410,6 +410,14 @@
     return match && Number(match[1]) > 0 ? `L${parseInt(match[1], 10)}` : key;
   }
 
+  function isCopperLayer(layer) {
+    const alias = physicalLayerAlias(layer);
+    return alias === 'BOTTOM' || /^L[1-9]\d*$/.test(alias);
+  }
+  function isCopperShape(shape) {
+    return !!shape && (shape.set == null || String(shape.set).trim().toLowerCase() === 'shape') && isCopperLayer(shape.layer);
+  }
+
   function gridKey(gx, gy) { return gx + ',' + gy; }
 
   /** 点对象空间网格，用于过孔/质心的局部半径查询。 */
@@ -504,6 +512,8 @@
     isPointInsideBBox: isPointInsideBBox,
     pointToSegmentDist: pointToSegmentDist,
     physicalLayerAlias: physicalLayerAlias,
+    isCopperLayer: isCopperLayer,
+    isCopperShape: isCopperShape,
     buildPointGrid: buildPointGrid,
     queryPointGrid: queryPointGrid,
     buildBBoxGrid: buildBBoxGrid,

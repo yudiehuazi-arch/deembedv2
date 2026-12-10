@@ -392,10 +392,9 @@
   }
   /* ---------- 本地 JSON 规则快照读写 ---------- */
   function getRulesSnapshot() {
-    var inp4 = document.getElementById('rule4InpArea');
-    var inp5 = document.getElementById('rule5InpRadius');
-    State.smallCopperAreaThreshold = inp4 ? U.toMil(parseFloat(inp4.value) || U.fromMil(500, 2), 2) : 500.0;
-    State.minArcRadius = inp5 ? U.toMil(parseFloat(inp5.value) || U.fromMil(10)) : 10.0;
+    var area = root.PourThresholds.read('rule4InpArea', '小铜皮面积阈值', function (n) { return U.toMil(n, 2); });
+    var radius = root.PourThresholds.read('rule5InpRadius', '铜皮最小圆弧半径', function (n) { return U.toMil(n); });
+    State.smallCopperAreaThreshold = area; State.minArcRadius = radius;
 
     return {
       version: '1.2', dataUnit: State.dataUnit, internalUnit: 'mil',
@@ -410,7 +409,7 @@
     };
   }
   function exportRulesToLocalFile() {
-    var snapshot = getRulesSnapshot();
+    var snapshot; try { snapshot = getRulesSnapshot(); } catch (error) { root.alert(error.message); return; }
     var jsonText = JSON.stringify(snapshot, null, 2);
     try {
       localStorage.setItem('pcb_pour_saved_rules', JSON.stringify(snapshot));
@@ -430,6 +429,7 @@
   }
   function applyRuleSnapshot(data, saveToStorage) {
     if (!data || typeof data !== 'object') return;
+    root.PourThresholds.snapshot(data);
     if (saveToStorage === undefined) saveToStorage = true;
     if (data.dataUnit) U.select(data.dataUnit);
 
@@ -557,8 +557,7 @@
   }
 
   function saveRulesAndJump() {
-    State.smallCopperAreaThreshold = U.toMil(parseFloat(document.getElementById('rule4InpArea').value) || U.fromMil(500, 2), 2);
-    State.minArcRadius = U.toMil(parseFloat(document.getElementById('rule5InpRadius').value) || U.fromMil(10));
+    try { getRulesSnapshot(); } catch (error) { root.alert(error.message); return; }
     recordHistory('r4_area', document.getElementById('rule4InpArea').value);
     recordHistory('r5_radius', document.getElementById('rule5InpRadius').value);
     switchTab('tabImport');

@@ -6,7 +6,7 @@
   if (typeof document === 'undefined') return;
 
   var State = root.State;
-  var WORKER_URL = 'packages/pages/pour/pour-check-worker.js?v=105';
+  var WORKER_URL = 'packages/pages/pour/pour-check-worker.js?v=107';
   var LARGE_FILE_LIMIT = 2 * 1024 * 1024;
   var PREVIEW_CHARS = 200000;
   var IDLE_BUTTON_TEXT = '▶ 运行铜皮五项检查';
@@ -125,8 +125,9 @@
   }
 
   function readCheckConfig() {
-    State.smallCopperAreaThreshold = root.PourUnits.toMil(parseFloat(document.getElementById('rule4InpArea').value) || root.PourUnits.fromMil(500, 2), 2);
-    State.minArcRadius = root.PourUnits.toMil(parseFloat(document.getElementById('rule5InpRadius').value) || root.PourUnits.fromMil(10), 1);
+    var area = root.PourThresholds.read('rule4InpArea', '小铜皮面积阈值', function (n) { return root.PourUnits.toMil(n, 2); });
+    var radius = root.PourThresholds.read('rule5InpRadius', '铜皮最小圆弧半径', function (n) { return root.PourUnits.toMil(n, 1); });
+    State.smallCopperAreaThreshold = area; State.minArcRadius = radius;
     return {
       dataUnit: State.dataUnit,
       viaCoverageRules: State.viaCoverageRules,
@@ -224,7 +225,8 @@
       root.alert('请先上传或粘贴包含 Shape / Via / Trace 的 TXT 数据。');
       return;
     }
-    var config = readCheckConfig();
+    var config;
+    try { config = readCheckConfig(); } catch (error) { failCheck(error); return; }
     if (root.__SYNC_CHECK__) {
       setRunStatus('正在执行五项几何检查...', true);
       try { completeCheck(root.PourChecker.runAllCopperChecks(text, config)); }

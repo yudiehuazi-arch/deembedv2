@@ -637,7 +637,7 @@ test('铜皮可按层显示，结果定位仅绘制问题层并在返回时恢�
   const locateTxt = `
 Total 3 Items
 Item 1 < Shape >
-  Set: Etch
+  Set: Shape
   Subset: Top
   Area: 100
 Exterior Boundary:
@@ -646,7 +646,7 @@ Exterior Boundary:
   Seg: xy [66, 5] xy [56, 5]
   Seg: xy [56, 5] xy [56, -5]
 Item 2 < Shape >
-  Set: Etch
+  Set: Shape
   Subset: L2
   Area: 100
 Exterior Boundary:
@@ -773,7 +773,7 @@ test('走线导入、参考层投影及邻近铜判定、2D 画布视口定位�
   const mixedDataTxt = `
 Total 3 Items
 Item 1  < Shape >
-  Set: ETCH
+  Set: Shape
   Subset: 02G01P
   Area: 50000.0 (sq mil)
   Exterior Boundary:
@@ -1123,7 +1123,7 @@ test('大文件仅在文本框显示截断预览，并通过 Web Worker 后台�
 
   const workerSource = fs.readFileSync(path.join(__dirname, '../../packages/pages/pour/pour-check-worker.js'), 'utf8');
   if (!workerSource.includes('importScripts') || !workerSource.includes('runAllCopperChecks')) throw new Error('后台检查线程未加载铜皮引擎');
-  if ((workerSource.match(/\?v=105/g) || []).length !== 5) throw new Error('后台检查线程未使用当前铜皮引擎缓存版本');
+  if ((workerSource.match(/\?v=107/g) || []).length !== 5) throw new Error('后台检查线程未使用当前铜皮引擎缓存版本');
   const OriginalWorker = w.Worker;
   let workerUrl = '', postedText = '', terminated = false;
   function FakeWorker(url) { workerUrl = url; }

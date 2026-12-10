@@ -428,7 +428,7 @@
       } else if (r.checkCategory === 'trace_ref_margin') {
         reasonHtml = '<b style="color:var(--bad)">参考层铺铜不符合</b> · ' + esc(r.refType) + ' ' + esc(r.refLayer) + '：' + esc(formatTraceReferenceIssue(r));
       } else if (r.checkCategory === 'isolated_copper') {
-        reasonHtml = '<b style="color:var(--bad)">无连接孤立碎铜</b> · 面积低于 ' + esc(U.text(r.areaThreshold, 2));
+        reasonHtml = '<b style="color:var(--bad)">小铜皮面积异常</b> · 面积低于 ' + esc(U.text(r.areaThreshold, 2));
       } else if (r.checkCategory === 'arc_radius') {
         reasonHtml = '<b style="color:var(--bad)">圆弧半径过小</b> · 半径低于 ' + esc(U.text(r.requiredRadius));
       }
@@ -537,9 +537,9 @@
       '<h3><span>④ 孤立小铜皮检查 — 缺陷规律与工程分析</span>' +
       '<span class="badge-tag ' + ((objectCounts.isolated_copper || 0) > 0 ? 'bad' : 'ok') + '">' + (objectCounts.isolated_copper || 0) + ' 个异常对象 / ' + (rawCounts.isolated_copper || 0) + ' 条失败明细</span></h3>' +
       '<div class="pattern-box">' +
-        '<strong>浮空碎铜风险：</strong>密集过孔阵列间隙残留无网络过孔连接的浮空铜岛，高频下形成耦合辐射单元并在回流焊受热时增加起泡风险。' +
+        '<strong>小铜皮复核：</strong>仅按面积筛选，不判断电气孤立；孔是否位于铜皮内只提供复核线索。' +
       '</div>' +
-      '<div class="hint"><strong>整改措施：</strong>在 EDA 铺铜管理器启用孤立铜岛自动清理，删除面积低于阈值的无连接碎铜。</div>' +
+      '<div class="hint"><strong>整改措施：</strong>核查小铜皮的网络连接与设计用途，确认后再删除或补充连接。</div>' +
     '</div>';
 
     h += '<div class="pattern-card" data-analysis-category="arc_radius">' +
