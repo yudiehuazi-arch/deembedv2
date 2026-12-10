@@ -2,6 +2,11 @@
  * unified-runner.js —— 综合检查调度：数据汇总与五大引擎逐个执行
  * 综合一体化工作台的页面包，经典脚本，函数与状态挂在全局作用域
  * ========================================================================== */
+function unifiedNonnegativeOrDefault(id, fallback) {
+  const n = unifiedFanoutTolerance($(id)?.value);
+  return n == null ? fallback : n;
+}
+
 function parsePcbElementsSafe(txt) {
   if (!txt || !txt.trim()) return { vias: [], traces: [], shapes: [], layers: [] };
   if (typeof PourChecker !== 'undefined' && PourChecker.parsePcbElements) {
@@ -72,8 +77,8 @@ function runTraceEngine(ctx) {
   const traceChecks = [];
   const checkLayerDiff = $('cfgCheckLayerDiff') ? $('cfgCheckLayerDiff').checked : true;
   const checkTotalDiff = $('cfgCheckTotalDiff') ? $('cfgCheckTotalDiff').checked : true;
-  const globalDiffTol = parseFloat($('cfgDiffTol')?.value) || 1.0;
-  const globalDiffLayerTol = parseFloat($('cfgDiffLayerTol')?.value) || 0.5;
+  const globalDiffTol = unifiedNonnegativeOrDefault('cfgDiffTol', 1.0);
+  const globalDiffLayerTol = unifiedNonnegativeOrDefault('cfgDiffLayerTol', 0.5);
 
   // 1.1 Line width combinations & length ranges (Grouped by Net & Layer for complete trace line evaluation)
   const netLayerTraces = new Map();
@@ -218,7 +223,7 @@ function runCopperEngine(ctx) {
   const chkAnti = $('cfgCheckAntiPad') ? $('cfgCheckAntiPad').checked : true;
   const chkNfp = $('cfgCheckNfp') ? $('cfgCheckNfp').checked : true;
   const chkPadstack = $('cfgCheckPadstackLayers') ? $('cfgCheckPadstackLayers').checked : true;
-  const antiTol = parseFloat($('cfgAntiPadTol')?.value) || 0.5;
+  const antiTol = unifiedNonnegativeOrDefault('cfgAntiPadTol', 0.5);
   const layerN = unifiedLayerCount();
   const sets = State.rules.constraintSets || [];
   const productMode = sets.some(set => set && set.matchMode === 'connections-trace-layers');
@@ -322,8 +327,8 @@ function runDfmEngine(ctx) {
     });
     const padPairThreshold = Number($('inpThresholdPadPair')?.value ?? 6);
     const dfmRun = DfmCheck.runDfmCheck(dfmData.vias, dfmData.traces, {
-      minClearanceGnd: parseFloat($('inpThresholdGnd')?.value) || 4.01575,
-      minClearanceSignal: parseFloat($('inpThresholdSignal')?.value) || 5.04725,
+      minClearanceGnd: unifiedNonnegativeOrDefault('inpThresholdGnd', 4.01575),
+      minClearanceSignal: unifiedNonnegativeOrDefault('inpThresholdSignal', 5.04725),
       minClearancePadPair: Number.isFinite(padPairThreshold) ? padPairThreshold : 6,
       mode: $('selDfmMode')?.value || 'pad_to_trace',
       diffNetOnly: $('selDfmNetScope')?.value !== 'all_net',
@@ -389,7 +394,9 @@ function runFanoutEngine(ctx) {
   for (const id of State.reviewedSet) if (String(id).startsWith('fanout_unit_')) State.reviewedSet.delete(id);
   const fanoutEngine = (typeof FanoutChecker !== 'undefined') ? FanoutChecker : null;
   const centerDistTolMil = unifiedFanoutTolerance($('cfgCenterDistTol')?.value);
-  const unchecked = Boolean(tDfmFanout) && centerDistTolMil === null;
+  const emptyLibrary = State.fanoutExplicitlyCleared && !(State.rules.fanoutSchemes || []).length;
+  const unchecked = Boolean(tDfmFanout) && (centerDistTolMil === null || emptyLibrary);
+  const uncheckedReason = centerDistTolMil === null ? '扇出中心距容差必须是有限非负数，单位 mil' : '扇出方案库为空';
   if (tDfmFanout && fanoutEngine && parsedDfmFanout.vias.length > 0 && !unchecked) {
 
     const fanoutLib = new fanoutEngine.FanoutLibrary();
@@ -452,7 +459,7 @@ function runFanoutEngine(ctx) {
   State.results.fanout = {
     hasData: Boolean(tDfmFanout),
     pass: unchecked ? null : fanoutChecks.every(c => c.pass),
-    checks: fanoutChecks, unchecked, uncheckedReason: unchecked ? '扇出中心距容差必须是有限非负数，单位 mil' : '',
+    checks: fanoutChecks, unchecked, uncheckedReason: unchecked ? uncheckedReason : '',
     score: unchecked ? null : (fanoutChecks.length === 0 ? 100 : Math.round((fanoutChecks.filter(c => c.pass).length / fanoutChecks.length) * 100))
   };
   return fanoutChecks;
@@ -481,6 +488,13 @@ function runPourEngine(ctx) {
   return checks;
 }
 
+function validateUnifiedPourRules() {
+  PourThresholds.read('cfgPourSmallArea', '小铜皮面积阈值');
+  PourThresholds.read('cfgPourMinArc', '铜皮最小圆弧半径');
+  UnifiedPourImport.prepare({ internalUnit: 'mil', hdiRadiusUnit: 'mm', pourRule1: State.rules.pourRule1,
+    specialShapeTemplates: State.rules.specialShapeTemplates, pourRule3: State.rules.pourRule3 });
+}
+
 function runMasterInspection() {
   const ctx = buildInspectionContext();
   if (!ctx) {
@@ -493,7 +507,7 @@ function runMasterInspection() {
   $('kpiShapeCount').textContent = State.elements.shapes.length;
   renderDataIngestionBoxes();
 
-  try { if (ctx.tPour) { PourThresholds.read('cfgPourSmallArea', '小铜皮面积阈值'); PourThresholds.read('cfgPourMinArc', '铜皮最小圆弧半径'); PourChecker.validateTemplateDistances(State.rules.specialShapeTemplates || []); } } catch (error) { UnifiedPourResults.invalidate(Boolean(ctx.tPour)); alert(error.message + '；旧铜皮检查结果已清除'); return; }
+  try { if (ctx.tPour) validateUnifiedPourRules(); } catch (error) { UnifiedPourResults.invalidate(Boolean(ctx.tPour)); alert(error.message + '；旧铜皮检查结果已清除'); return; }
 
   State.allChecks = [
     ...runTraceEngine(ctx),

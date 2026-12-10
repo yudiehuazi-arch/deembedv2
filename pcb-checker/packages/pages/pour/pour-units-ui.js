@@ -27,17 +27,7 @@
     }
     return inputNumber(kind === 'mm' ? Number(value) / 0.0254 : value, kind === 2 ? 2 : 1);
   }
-  function convertShapeText(text, from, to) {
-    var ratio = scale(from) / scale(to);
-    if (ratio === 1) return text;
-    var n = '[-+]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][-+]?\\d+)?';
-    function convert(value, factor) { var n = Number(value) * factor; if (!Number.isFinite(n)) throw new Error('模板数值超出单位转换范围'); return String(n); }
-    return String(text).replace(new RegExp('(\\b(?:Origin-xy|Center-xy|xy|Location):?\\s*\\[\\s*)(' + n + ')(\\s*,\\s*)(' + n + ')(\\s*\\])', 'gi'),
-      function (_, a, x, b, y, c) { return a + convert(x, ratio) + b + convert(y, ratio) + c; })
-      .replace(new RegExp('(\\bArea:\\s*)(' + n + ')', 'gi'), function (_, prefix, value) { return prefix + convert(value, ratio * ratio); })
-      .replace(new RegExp('(\\b(?:Radius|Width)\\s*\\(\\s*)(' + n + ')', 'gi'), function (_, prefix, value) { return prefix + convert(value, ratio); })
-      .replace(/\(sq\s+(?:mil|mm|inch|µm|um|cm)\)/gi, '(sq ' + labels[to] + ')');
-  }
+  function convertShapeText(text, from, to) { return root.convertPourShapeText(text, from, to); }
   function formatEngineText(input) {
     var source = String(input == null ? '' : input);
     var num = '[-+]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)';

@@ -12,6 +12,8 @@ assert.deepStrictEqual(P.checkCopperArcRadius(objects, 10).map(x=>x.shapeId), [1
 const via = {id:1,padstack:'V',x:0,y:0}, rule = [{padstack:'V',layers:['L2'],coverageRadius:0}];
 assert.strictEqual(P.checkViaLayerCoverage([via], objects.slice(1), rule, ['L2'])[0].pass, false);
 assert.strictEqual(P.checkViaLayerCoverage([via], objects, rule, ['L2'])[0].pass, true);
+const grouped = P.groupResultsByTargetObject(P.checkViaLayerCoverage([via], objects, rule, ['L2']));
+assert.strictEqual(grouped[0].requiredDist, 0);assert(grouped[0].message.includes('孔心 0 mil'));
 const trace = {id:8,layer:'Top',net:'X',width:2,segments:[{type:'line',x1:-1,y1:0,x2:1,y2:0,width:2,len:2}]};
 const ref = [{traceLayer:'Top',upperRefLayer:'L2',minMargin:0}];
 assert.strictEqual(P.checkTraceReferenceMargin([trace], objects.slice(1), ref, [])[0].pass, false);

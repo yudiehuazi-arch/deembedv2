@@ -12,7 +12,7 @@ function exportUnifiedCSV() {
   const quote = value => `"${String(value ?? '').replace(/"/g, '""')}"`;
   const rows = State.allChecks.map(c => [c.categoryName, c.target, c.layer, c.item, c.actual, c.rule,
     c.pass ? '符合' : '不符合', State.reviewedSet.has(c.id) ? '已复核' : '未复核', c.reason].map(quote).join(','));
-  if (State.results.fanout.unchecked) rows.push(['扇出检查', '', '', '容差无效', '', '', '未检查', '', State.results.fanout.uncheckedReason].map(quote).join(','));
+  if (State.results.fanout.unchecked) rows.push(['扇出检查', '', '', '扇出未检查', '', '', '未检查', '', State.results.fanout.uncheckedReason].map(quote).join(','));
   if (State.results.pour.unchecked) rows.push(['铜皮检查', '', '', '无可判定项目', '', '', '未检查', '', '检查数据没有匹配的规则或对象'].map(quote).join(','));
   if (State.results.pour.uncheckedReferences) rows.push(['铜皮检查', '', '', '参考层规则未配置', '', '', '未检查', '', `${State.results.pour.uncheckedReferences} 条走线无参考层规则`].map(quote).join(','));
   openModal('导出全量综合检查报告 (CSV)', headers.concat(rows).join('\n'), 'PCB_综合体检分析全量清单.csv');
@@ -38,7 +38,7 @@ function exportUnifiedExcel() {
   const csvRows = State.allChecks.map(c => [
     c.categoryName, c.target, c.layer, c.item, c.actual, c.rule, c.pass ? '符合' : '不符合', c.reason
   ]);
-  if (State.results.fanout.unchecked) csvRows.push(['扇出检查', '', '', '容差无效', '', '', '未检查', State.results.fanout.uncheckedReason]);
+  if (State.results.fanout.unchecked) csvRows.push(['扇出检查', '', '', '扇出未检查', '', '', '未检查', State.results.fanout.uncheckedReason]);
   unifiedPourPendingMessages().forEach(message => csvRows.push(['铜皮检查', '', '', '未检查', '', '', '未检查', message]));
   const csvContent = [csvHeaders.join(',')].concat(csvRows.map(r => r.map(x => `"${String(x).replace(/"/g, '""')}"`).join(','))).join('\n');
   openModal('导出工程分析报告', csvContent, 'PCB_综合体检工程分析汇总表.csv');

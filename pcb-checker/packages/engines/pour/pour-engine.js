@@ -391,7 +391,7 @@ var geom = (typeof module === "object" && module.exports) ? require("./pour-geom
         g.layerCount = layersChecked.length;
         g.failCount = failedSubs.length;
         g.passCount = passedSubs.length;
-        g.requiredDist = subs[0].requiredDist || 50.0;
+        g.requiredDist = subs[0].requiredDist ?? 50.0;
         const layerDistances = subs.map(s => `${s.layer}: ${s.actualDistStr}`).join('；');
         if (allPass) {
           g.actualDistStr = '全部目标层在搜索范围内检出铜皮';
