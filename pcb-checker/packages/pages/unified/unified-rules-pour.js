@@ -70,13 +70,13 @@ function editPourShapeTemplate(idx) {
   $('modalPourShapeInpSet').value = PourChecker.normalizeSpecialShapeSet(t.set, 'Shape');
   $('modalPourShapeInpSet').disabled = false;
 
-  $('modalPourShapeInpTol').value = t.areaTolerance || 30.0;
+  $('modalPourShapeInpTol').value = t.areaTolerance ?? 30.0;
 
   const savedShapeTxt = typeof t.rawTxt === 'string'
     ? t.rawTxt
     : (typeof t.rawShapeText === 'string' ? t.rawShapeText : null);
   $('modalPourShapeTxt').value = savedShapeTxt != null
-    ? savedShapeTxt
+    ? convertPourShapeText(savedShapeTxt, t.rawShapeUnit || 'mil', 'mil')
     : `Item 2  < Shape >\n  Set: ${PourChecker.normalizeSpecialShapeSet(t.set, 'Shape')}\n  Subset: ${t.layer || '02G01P'}\n  Area: ${(t.expectedArea || 452.39).toFixed(5)} (sq mil)\n  Exterior Boundary:\n    Arc seg: xy [23274.13, 27990.27]  xy [23274.13, 27990.27]\n      Center-xy: [23286.13, 27990.27] Radius (12.0000) CCW`;
   $('modalPourShapeTxt').disabled = false;
   $('modalPourShapeTxt').style.background = '#ffffff';
@@ -154,10 +154,15 @@ function savePourShapeFromModal() {
   if (diffCenterDistance != null && hdiSearchRadiusMm == null) { alert('配置差分孔中心距时必须同时配置 HDI/SLP 搜索距离；请补充搜索距离或删除中心距。'); return; }
   const layer = $('modalPourShapeInpLayer').value.trim() || '02G01P';
   const set = PourChecker.normalizeSpecialShapeSet($('modalPourShapeInpSet').value, 'Shape');
-  const tol = parseFloat($('modalPourShapeInpTol').value) || 30.0;
+  let tol;
+  try { tol = PourThresholds.read('modalPourShapeInpTol', '异型铜皮面积容差'); }
+  catch (error) { alert(error.message); return; }
   const rawTxt = $('modalPourShapeTxt').value;
 
   let parsedShape = parseModalPourShapeText(rawTxt);
+  if (rawTxt.trim() && (!parsedShape || !parsedShape.boundary || !parsedShape.boundary.length || !Number.isFinite(parsedShape.area) || parsedShape.area <= 0)) {
+    alert('Shape TXT 缺少有效外轮廓或面积，未保存模板'); return;
+  }
   if (parsedShape && parsedShape.hasMixedSets) {
     alert('同一模板的多个 Shape Item 必须属于同一个 Set 类别');
     return;
@@ -180,6 +185,7 @@ function savePourShapeFromModal() {
     t.expectedArea = area;
     t.areaTolerance = tol;
     t.rawTxt = rawTxt;
+    t.rawShapeUnit = 'mil';
     t.shape = parsedShape;
     if (Object.prototype.hasOwnProperty.call(t, 'rawShapeText')) t.rawShapeText = rawTxt;
     showToast(`已更新异型铜皮模板【${name}】`);
@@ -196,6 +202,7 @@ function savePourShapeFromModal() {
       expectedArea: area,
       areaTolerance: tol,
       rawTxt,
+      rawShapeUnit: 'mil',
       shape: parsedShape
     });
     showToast(`已新增异型铜皮模板【${name}】`);

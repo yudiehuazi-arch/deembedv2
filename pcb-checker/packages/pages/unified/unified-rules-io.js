@@ -62,41 +62,8 @@ function fallbackCopy(text, successMsg) {
 
 // 导出与导入全套五大规则 JSON
 function exportMasterRules() {
-  const rules = {
-    version: '2.0-unified',
-    exportTime: new Date().toISOString(),
-    traceLayers: State.rules.traceLayers,
-    diffLayerTol: parseFloat($('cfgDiffLayerTol')?.value) || 0.5,
-    diffTotalTol: parseFloat($('cfgDiffTol')?.value) || 1.0,
-    checkLayerDiff: $('cfgCheckLayerDiff')?.checked !== false,
-    checkTotalDiff: $('cfgCheckTotalDiff')?.checked !== false,
-    constraintSets: State.rules.constraintSets,
-    layerCount: unifiedLayerCount(),
-    antiPadTol: parseFloat($('cfgAntiPadTol')?.value) || 0.5,
-    dfm: {
-      gndAirgap: parseFloat($('inpThresholdGnd')?.value) || 4.01575,
-      signalAirgap: parseFloat($('inpThresholdSignal')?.value) || 5.04725,
-      padPairAirgap: Number($('inpThresholdPadPair')?.value ?? 6),
-      gndPadDiam: parseFloat($('inpGndPadDiam')?.value) || 7.906,
-      signalPadDiam: parseFloat($('inpSignalPadDiam')?.value) || 12.0,
-      gndFirstDrill: parseFloat($('inpGndDrillDiam')?.value) || 6.0,
-      signalFirstDrill: parseFloat($('inpSignalDrillDiam')?.value) || 6.0,
-      mode: $('selDfmMode')?.value || 'pad_to_trace',
-      netScope: $('selDfmNetScope')?.value || 'diff_net',
-      layerRules: UnifiedDfmLayerRules.rows
-    },
-    fanout: {
-      geomTol: parseFloat($('cfgGeomTol')?.value) || 0.5,
-      centerDistTol: parseFloat($('cfgCenterDistTol')?.value) || 1.0
-    },
-    fanoutSchemes: State.rules.fanoutSchemes,
-    pourRule1: State.rules.pourRule1,
-    specialShapeTemplates: State.rules.specialShapeTemplates,
-    pourRule3: State.rules.pourRule3,
-    pourSmallArea: parseFloat($('cfgPourSmallArea')?.value) || 500.0,
-    pourMinArc: parseFloat($('cfgPourMinArc')?.value) || 10.0
-  };
-  openModal('导出全套规则 JSON', JSON.stringify(rules, null, 2), 'PCB_全套综合检查规则约束.json');
+  try { openModal('导出全套规则 JSON', JSON.stringify(UnifiedMasterRules.capture(), null, 2), 'PCB_全套综合检查规则约束.json'); }
+  catch (error) { alert('全套规则导出失败: ' + error.message); }
 }
 
 function importMasterRulesPrompt() {
@@ -111,43 +78,13 @@ function handleRulesFile(e) {
   reader.onload = ev => {
     try {
       const decoded = decodeTxt(ev.target.result);
-      const r = JSON.parse(decoded.text);
-      if (r.traceLayers || r.rules || r.layers) {
-        const traces = parseTraceRulesJson(r);
-        if (traces.length) State.rules.traceLayers = traces;
-      }
-      if (r.constraintSets || r.sets) {
-        State.rules.constraintSets = r.constraintSets || r.sets;
-        reexpandAll();
-      }
-      if (r.fanoutSchemes) State.rules.fanoutSchemes = r.fanoutSchemes;
-      if (r.diffLayerTol && $('cfgDiffLayerTol')) $('cfgDiffLayerTol').value = r.diffLayerTol;
-      if (r.diffTotalTol && $('cfgDiffTol')) $('cfgDiffTol').value = r.diffTotalTol;
-      if (r.layerCount && $('cfgLayerCount')) $('cfgLayerCount').value = r.layerCount;
-      if (r.antiPadTol && $('cfgAntiPadTol')) $('cfgAntiPadTol').value = r.antiPadTol;
-      if (r.dfm) {
-        if (r.dfm.gndAirgap != null) $('inpThresholdGnd').value = r.dfm.gndAirgap;
-        if (r.dfm.signalAirgap != null) $('inpThresholdSignal').value = r.dfm.signalAirgap;
-        if (r.dfm.padPairAirgap != null) $('inpThresholdPadPair').value = r.dfm.padPairAirgap;
-        if (r.dfm.gndPadDiam != null) $('inpGndPadDiam').value = r.dfm.gndPadDiam;
-        if (r.dfm.signalPadDiam != null) $('inpSignalPadDiam').value = r.dfm.signalPadDiam;
-        if (r.dfm.gndFirstDrill != null) $('inpGndDrillDiam').value = r.dfm.gndFirstDrill;
-        if (r.dfm.signalFirstDrill != null) $('inpSignalDrillDiam').value = r.dfm.signalFirstDrill;
-        if (r.dfm.mode) $('selDfmMode').value = r.dfm.mode;
-        if (r.dfm.netScope) $('selDfmNetScope').value = r.dfm.netScope;
-        if (Array.isArray(r.dfm.layerRules)) { UnifiedDfmLayerRules.rows = r.dfm.layerRules.map(x => ({ layers: x.layers || x.raw || '', gnd: x.gnd ?? x.minClearanceGnd ?? null, sig: x.sig ?? x.minClearanceSignal ?? null, pad: x.pad ?? x.minClearancePadPair ?? null })); UnifiedDfmLayerRules.save(); UnifiedDfmLayerRules.render(); }
-        UnifiedDfmLayerRules.saveDefaults();
-      }
-      if (r.pourRule1) State.rules.pourRule1 = r.pourRule1;
-      if (r.specialShapeTemplates) { State.rules.specialShapeTemplates = normalizeSpecialShapeTemplates(r.specialShapeTemplates);
-        try { PourChecker.validateTemplateDistances(State.rules.specialShapeTemplates); } catch (warning) { alert(warning.message); } }
-      if (r.pourRule3) State.rules.pourRule3 = r.pourRule3;
-      renderRulesUI();
-      if (State.rawText) runMasterInspection();
-      showToast('已从本地文件载入全套综合约束规则');
+      UnifiedMasterRules.apply(JSON.parse(decoded.text));
     } catch (err) {
-      alert('规则 JSON 解析失败: ' + err.message);
+      alert('全套规则未导入，原配置保持不变: ' + err.message); return;
     }
+    try { if (State.rawText) runMasterInspection(); }
+    catch (err) { alert('规则已导入，但重新检查失败: ' + err.message); return; }
+    showToast('已从本地文件载入全套综合约束规则');
   };
   reader.readAsArrayBuffer(file);
   e.target.value = '';
@@ -159,8 +96,8 @@ function exportTraceRulesPrompt() {
   const data = {
     kind: 'pcb-trace-rules',
     version: 3,
-    diffLayerTol: parseFloat($('cfgDiffLayerTol')?.value) || 0.5,
-    diffTotalTol: parseFloat($('cfgDiffTol')?.value) || 1.0,
+    diffLayerTol: unifiedNonnegativeOrDefault('cfgDiffLayerTol', 0.5),
+    diffTotalTol: unifiedNonnegativeOrDefault('cfgDiffTol', 1.0),
     checkLayerDiff: $('cfgCheckLayerDiff')?.checked !== false,
     checkTotalDiff: $('cfgCheckTotalDiff')?.checked !== false,
     rules: State.rules.traceLayers.map(r => ({
@@ -172,8 +109,8 @@ function exportTraceRulesPrompt() {
       diffLayerTol: r.diffLayerTol,
       widthLensText: r.specificRule,
       specificRule: r.specificRule,
-      radText: String(r.minArc || 52.38),
-      minArc: r.minArc || 52.38
+      radText: String(r.minArc ?? 52.38),
+      minArc: r.minArc ?? 52.38
     })),
     traceLayers: State.rules.traceLayers
   };
@@ -359,10 +296,11 @@ function handleFanoutRulesFile(e) {
       const decoded = decodeTxt(ev.target.result);
       const res = parseAndRepairFanoutJson(decoded.text);
       if (res.success && res.schemes && res.schemes.length > 0) {
-        State.rules.fanoutSchemes = res.schemes;
         const meta = res.meta || {};
+        if (meta.centerDistTolMil != null && unifiedFanoutTolerance(meta.centerDistTolMil) === null) throw new Error('扇出中心距容差必须是有限非负数，单位 mil');
+        State.rules.fanoutSchemes = res.schemes;
         if (meta.geomTolMil && $('cfgGeomTol')) $('cfgGeomTol').value = meta.geomTolMil;
-        if (meta.centerDistTolMil && $('cfgCenterDistTol')) $('cfgCenterDistTol').value = meta.centerDistTolMil;
+        if (meta.centerDistTolMil != null && $('cfgCenterDistTol')) $('cfgCenterDistTol').value = meta.centerDistTolMil;
         renderFanoutSchemesGrid();
         if (State.rawText) runMasterInspection();
         if (res.recovered) {
@@ -381,9 +319,10 @@ function handleFanoutRulesFile(e) {
 
 function importPourRulesPrompt() { const input = $('filePourRules'); if (input) input.click(); }
 function exportPourRulesPrompt() {
+  try { PourThresholds.read('cfgPourSmallArea', '小铜皮面积阈值'); PourThresholds.read('cfgPourMinArc', '铜皮最小圆弧半径'); } catch (error) { alert(error.message); return; }
   const data = {
     kind: 'pcb-pour-rules',
-    version: 2,
+    version: 2, internalUnit: 'mil', hdiRadiusUnit: 'mm',
     viaCoverageRules: State.rules.pourRule1.map(r => ({
       id: r.id,
       padstack: r.padstack,
@@ -398,8 +337,8 @@ function exportPourRulesPrompt() {
       lowerRefLayer: r.lowerRef,
       minMargin: r.margin
     })),
-    smallCopperAreaThreshold: parseFloat($('cfgPourSmallArea')?.value) || 500.0,
-    minArcRadius: parseFloat($('cfgPourMinArc')?.value) || 10.0
+    smallCopperAreaThreshold: PourThresholds.read('cfgPourSmallArea', '小铜皮面积阈值'),
+    minArcRadius: PourThresholds.read('cfgPourMinArc', '铜皮最小圆弧半径')
   };
   openModal('导出铜皮规则 JSON', JSON.stringify(data, null, 2), 'PCB_铜皮检查规则.json');
 }
@@ -411,44 +350,11 @@ function handlePourRulesFile(e) {
   reader.onload = ev => {
     try {
       const decoded = decodeTxt(ev.target.result);
-      const r = JSON.parse(decoded.text);
-      if (r.viaCoverageRules && Array.isArray(r.viaCoverageRules)) {
-        State.rules.pourRule1 = r.viaCoverageRules.map((v, i) => ({
-          id: v.id || `pour_r1_${i+1}`,
-          padstack: v.padstack || 'VIA_*',
-          layers: Array.isArray(v.layers) ? v.layers.join(',') : (v.layers || 'L1-L21'),
-          radius: v.coverageRadius != null ? v.coverageRadius : (v.radius != null ? v.radius : 50.0)
-        }));
-      } else if (r.pourRule1 && Array.isArray(r.pourRule1)) {
-        State.rules.pourRule1 = r.pourRule1;
-      }
-
-      if (r.specialShapeTemplates && Array.isArray(r.specialShapeTemplates)) {
-        State.rules.specialShapeTemplates = normalizeSpecialShapeTemplates(r.specialShapeTemplates);
-        try { PourChecker.validateTemplateDistances(State.rules.specialShapeTemplates); } catch (warning) { alert(warning.message); }
-      }
-
-      if (r.traceMarginRules && Array.isArray(r.traceMarginRules)) {
-        State.rules.pourRule3 = r.traceMarginRules.map((m, i) => ({
-          id: m.id || `pour_r3_${i+1}`,
-          traceLayer: m.traceLayer || '08IS03',
-          upperRef: m.upperRefLayer || m.upperRef || '07G02P',
-          lowerRef: m.lowerRefLayer || m.lowerRef || '09G03P',
-          margin: m.minMargin != null ? m.minMargin : (m.margin != null ? m.margin : 50.0)
-        }));
-      } else if (r.pourRule3 && Array.isArray(r.pourRule3)) {
-        State.rules.pourRule3 = r.pourRule3;
-      }
-
-      if (r.smallCopperAreaThreshold && $('cfgPourSmallArea')) $('cfgPourSmallArea').value = r.smallCopperAreaThreshold;
-      if (r.pourSmallArea && $('cfgPourSmallArea')) $('cfgPourSmallArea').value = r.pourSmallArea;
-      if (r.minArcRadius && $('cfgPourMinArc')) $('cfgPourMinArc').value = r.minArcRadius;
-      if (r.pourMinArc && $('cfgPourMinArc')) $('cfgPourMinArc').value = r.pourMinArc;
-
-      renderRulesUI();
-      if (State.rawText) runMasterInspection();
-      showToast('已导入铜皮检查规则 JSON 并即时刷新配置表');
-    } catch (err) { alert('铜皮规则解析失败: ' + err.message); }
+      UnifiedPourImport.apply(JSON.parse(decoded.text));
+    } catch (err) { alert('铜皮规则未导入，原配置保持不变: ' + err.message); return; }
+    try { if (State.rawText) runMasterInspection(); }
+    catch (err) { alert('铜皮规则已导入，但重新检查失败: ' + err.message); return; }
+    showToast('已导入铜皮检查规则 JSON 并即时刷新配置表');
   };
   reader.readAsArrayBuffer(file);
   e.target.value = '';
@@ -465,43 +371,20 @@ function handlePourShapeTxtFile(e) {
       const parsed = (typeof PourChecker !== 'undefined' && PourChecker.parsePcbElements) ?
         PourChecker.parsePcbElements(text) : { shapes: [] };
       
-      if (!State.rules.specialShapeTemplates) State.rules.specialShapeTemplates = [];
-
-      if (parsed.shapes && parsed.shapes.length > 0) {
-        parsed.shapes.forEach((sh, idx) => {
-          State.rules.specialShapeTemplates.push({
-            id: `tmpl_txt_${Date.now()}_${idx}`,
-            name: `${sh.layer || 'L2'}导入异型铜皮_${State.rules.specialShapeTemplates.length + 1}`,
-            padstack: 'BGA_3510',
-            differentialCenterDistance: null,
-            hdiSearchRadiusMm: null,
-            layer: sh.layer || '02G01P',
-            set: PourChecker.normalizeSpecialShapeSet(sh.set, 'Shape'),
-            expectedArea: parseFloat((sh.area || 452.4).toFixed(1)),
-            areaTolerance: 30.0,
-            rawTxt: sh.rawText || text,
-            shape: sh
-          });
-        });
-        renderRulesUI();
-        if (State.rawText) runMasterInspection();
-        showToast(`已从 TXT 解析出 ${parsed.shapes.length} 个异型铜皮模板并已填入规则二表格`);
-      } else {
-        // Fallback default template if no raw shape section
-        State.rules.specialShapeTemplates.push({
-          id: `tmpl_txt_${Date.now()}`,
-          name: `${file.name.replace(/\.[^.]+$/, '')}`,
-          padstack: 'BGA_3510',
-          differentialCenterDistance: null,
-          hdiSearchRadiusMm: null,
-          layer: '02G01P',
-          set: 'Shape',
-          expectedArea: 452.4,
-          areaTolerance: 30.0
-        });
-        renderRulesUI();
-        showToast(`已导入异型铜皮模板文件: ${file.name}`);
+      if (!parsed.shapes.length) throw new Error('未识别到 Shape Item，未导入任何模板');
+      if (parsed.shapes.some(sh => !sh.boundary.length || !Number.isFinite(sh.area) || sh.area <= 0)) {
+        throw new Error('存在无有效外轮廓或面积的 Shape Item，未导入任何模板');
       }
+      const templates = parsed.shapes.map((sh, idx) => ({
+        id: `tmpl_txt_${Date.now()}_${idx}`, name: `${sh.layer || 'L2'}导入异型铜皮_${idx + 1}`,
+        padstack: 'BGA_3510', differentialCenterDistance: null, hdiSearchRadiusMm: null,
+        layer: sh.layer || '02G01P', set: PourChecker.normalizeSpecialShapeSet(sh.set, 'Shape'),
+        expectedArea: sh.area, areaTolerance: 30.0, rawTxt: sh.rawText, rawShapeUnit: 'mil', shape: sh
+      }));
+      State.rules.specialShapeTemplates = (State.rules.specialShapeTemplates || []).concat(templates);
+      renderRulesUI();
+      if (State.rawText) runMasterInspection();
+      showToast(`已从 TXT 解析出 ${parsed.shapes.length} 个异型铜皮模板并已填入规则二表格`);
     } catch (err) {
       alert('异型铜皮 TXT 解析失败: ' + err.message);
     }

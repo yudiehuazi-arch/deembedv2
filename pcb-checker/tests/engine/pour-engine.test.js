@@ -1073,7 +1073,7 @@ console.log('== 铜皮五项检查引擎单元测试 ==');
     '胶囊形 Void 中心到铜边距离应为 10 mil');
 
   const isolated = checkIsolatedSmallCopper([
-    Object.assign({}, item308, { area: 100, areaMm2: 0.0645 })
+    Object.assign({}, item308, { set: 'Shape', area: 100, areaMm2: 0.0645 })
   ], [{ id: 88, x: 50, y: 50, layer: '19IS08' }], 500);
   assert.strictEqual(isolated[0].containsVia, false, '落在 Void 中的过孔不能算作落在铜皮上');
 
@@ -1081,7 +1081,7 @@ console.log('== 铜皮五项检查引擎单元测试 ==');
   const margin = checkTraceReferenceMargin([{
     id: 99, layer: 'L1', net: 'TEST', width: 2,
     segments: [{ type: 'line', x1: -30, y1: 0, x2: 30, y2: 0, width: 2, len: 60 }]
-  }], [item2], [{ traceLayer: 'L1', upperRefLayer: '02G01P', lowerRefLayer: '', minMargin: 1 }]);
+  }], [Object.assign({}, item2, { set: 'Shape' })], [{ traceLayer: 'L1', upperRefLayer: '02G01P', lowerRefLayer: '', minMargin: 1 }]);
   assert.strictEqual(margin.length, 1);
   assert.strictEqual(margin[0].pass, false, '走线穿过 Void 时参考层覆盖必须判失败');
   console.log('  PASS  Item 308：混合线/弧 Void 参与点内、距离、孤铜与参考层覆盖检查');

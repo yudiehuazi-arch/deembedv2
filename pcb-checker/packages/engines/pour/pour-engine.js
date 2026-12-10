@@ -23,6 +23,7 @@ var geom = (typeof module === "object" && module.exports) ? require("./pour-geom
     const results = [];
     const shapesByLayer = new Map();
     shapes.forEach(s => {
+      if (!geom.isCopperShape(s)) return;
       const layer = physicalLayerAlias(s.layer);
       if (!layer) return;
       if (!shapesByLayer.has(layer)) shapesByLayer.set(layer, []);
@@ -34,7 +35,7 @@ var geom = (typeof module === "object" && module.exports) ? require("./pour-geom
       const rule = rules[rIdx];
       const padPattern = (rule.padstack || '').trim().toLowerCase();
       const radiusThresh = rule.coverageRadius != null ? parseFloat(rule.coverageRadius) : 50.0;
-      const targetLayers = expandLayerRange(rule.layers, availableLayers);
+      const targetLayers = expandLayerRange(rule.layers, availableLayers.filter(geom.isCopperLayer)).filter(geom.isCopperLayer);
       const matchedVias = vias.filter(v => {
         if (!padPattern || padPattern === '*') return true;
         return v.padstack.toLowerCase().includes(padPattern);
@@ -254,6 +255,7 @@ var geom = (typeof module === "object" && module.exports) ? require("./pour-geom
     const results = [];
     const viaIndex = buildPointGrid(vias, 100);
     for (const shape of shapes) {
+      if (!geom.isCopperShape(shape)) continue;
       if (shape.area > 0 && shape.area < maxAreaThreshold) {
         const ring = shapeRing(shape);
         const hasRing = ring.length >= 3;
@@ -297,6 +299,7 @@ var geom = (typeof module === "object" && module.exports) ? require("./pour-geom
   function checkCopperArcRadius(shapes, minArcRadius = 10.0) {
     const results = [];
     for (const shape of shapes) {
+      if (!geom.isCopperShape(shape)) continue;
       if (shape.arcs && shape.arcs.length > 0) {
         for (let i = 0; i < shape.arcs.length; i++) {
           const arc = shape.arcs[i];
@@ -388,7 +391,7 @@ var geom = (typeof module === "object" && module.exports) ? require("./pour-geom
         g.layerCount = layersChecked.length;
         g.failCount = failedSubs.length;
         g.passCount = passedSubs.length;
-        g.requiredDist = subs[0].requiredDist || 50.0;
+        g.requiredDist = subs[0].requiredDist ?? 50.0;
         const layerDistances = subs.map(s => `${s.layer}: ${s.actualDistStr}`).join('；');
         if (allPass) {
           g.actualDistStr = '全部目标层在搜索范围内检出铜皮';

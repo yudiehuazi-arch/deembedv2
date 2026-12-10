@@ -440,6 +440,7 @@
     var results = [], byLayer = new Map(), indexes = new Map();
     var viaIndex = (vias || []).length ? geom.buildPointGrid(vias, 20, function (via) { return via; }) : null;
     (shapes || []).forEach(function (shape) {
+      if (!geom.isCopperShape(shape)) return;
       var layer = geom.physicalLayerAlias(shape.layer);
       if (!byLayer.has(layer)) byLayer.set(layer, []);
       byLayer.get(layer).push(shape);

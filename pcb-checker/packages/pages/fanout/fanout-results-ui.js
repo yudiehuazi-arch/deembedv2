@@ -173,6 +173,8 @@
     State.inspectionLibrarySnapshot = { schemes: cloned };
     State.inspectionLibrarySignature = JSON.stringify(json);
     State.resultsStale = false;
+    State.inspectionDistToleranceMil = State.distToleranceMil;
+    root.syncDistTolerance();
     updateFanoutLibraryStaleNotice();
   }
 
@@ -182,7 +184,7 @@
     var txt = (rawInMemory && taVal.indexOf('[ 已加载大型文件:') === 0) ? rawInMemory : taVal;
     if (!txt) { alert('请先上传或粘贴 PCB 过孔 / 走线数据 TXT'); return; }
 
-    syncDistTolerance();
+    if (!syncDistTolerance()) { alert('中心距容差必须是有限非负数；未运行检查，旧结果不适用于当前参数。'); return; }
     var distTol = State.distToleranceMil;
     var allowRot = document.getElementById('chkAllowRotation').checked;
     var allowMir = document.getElementById('chkAllowMirror').checked;
@@ -207,6 +209,7 @@
     }
 
     captureFanoutInspectionLibrary();
+    State.reviewedClusters.clear();
     State.vias = res.vias;
     State.traces = res.traces || [];
     State.traceSummary = res.traceSummary || null;

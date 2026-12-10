@@ -14,7 +14,7 @@
     if (rawText != null) {
       if (!rawText.trim() || !checker || !checker.parsePcbElements) return null;
       try {
-        var parsed = checker.parsePcbElements(rawText);
+        var parsed = checker.parsePcbElements(rawText, template.rawShapeUnit || 'mil');
         template.shape = checker.composeShapeItems
           ? checker.composeShapeItems(parsed.shapes)
           : (parsed.shapes && parsed.shapes.length ? parsed.shapes[0] : null);

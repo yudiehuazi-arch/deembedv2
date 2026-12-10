@@ -553,7 +553,7 @@ test('规则 JSON 快照导出、本地恢复与导出复制兜底验证', () =>
   if ($('lblRuleFileStatus').style.display === 'none') throw new Error('状态提示未显示');
 
   w.applyRuleSnapshot({
-    version: '1.0',
+    version: '1.0', hdiRadiusUnit: 'mm',
     tool: 'pcb_pour_checker',
     viaCoverageRules: [{ id: 'custom_cov_1', padstack: 'TEST_CUSTOM_VIA_STACK', layers: 'L1-L12', coverageRadius: 60.0 }],
     specialShapeTemplates: [{ id: 'custom_tmpl_1', name: '测试专用异型铜皮模板', padstack: 'TEST_CUSTOM_VIA_STACK', differentialCenterDistance: 23.62, hdiSearchRadiusMm: 0.15, layer: '19IS08', set: 'Board Geometry', expectedArea: 320.0, areaTolerance: 15.0, rawShapeText: '' }],
@@ -637,7 +637,7 @@ test('铜皮可按层显示，结果定位仅绘制问题层并在返回时恢�
   const locateTxt = `
 Total 3 Items
 Item 1 < Shape >
-  Set: Etch
+  Set: Shape
   Subset: Top
   Area: 100
 Exterior Boundary:
@@ -646,7 +646,7 @@ Exterior Boundary:
   Seg: xy [66, 5] xy [56, 5]
   Seg: xy [56, 5] xy [56, -5]
 Item 2 < Shape >
-  Set: Etch
+  Set: Shape
   Subset: L2
   Area: 100
 Exterior Boundary:
@@ -773,7 +773,7 @@ test('走线导入、参考层投影及邻近铜判定、2D 画布视口定位�
   const mixedDataTxt = `
 Total 3 Items
 Item 1  < Shape >
-  Set: ETCH
+  Set: Shape
   Subset: 02G01P
   Area: 50000.0 (sq mil)
   Exterior Boundary:
@@ -1123,7 +1123,7 @@ test('大文件仅在文本框显示截断预览，并通过 Web Worker 后台�
 
   const workerSource = fs.readFileSync(path.join(__dirname, '../../packages/pages/pour/pour-check-worker.js'), 'utf8');
   if (!workerSource.includes('importScripts') || !workerSource.includes('runAllCopperChecks')) throw new Error('后台检查线程未加载铜皮引擎');
-  if ((workerSource.match(/\?v=105/g) || []).length !== 5) throw new Error('后台检查线程未使用当前铜皮引擎缓存版本');
+  if ((workerSource.match(/\?v=113/g) || []).length !== 5) throw new Error('后台检查线程未使用当前铜皮引擎缓存版本');
   const OriginalWorker = w.Worker;
   let workerUrl = '', postedText = '', terminated = false;
   function FakeWorker(url) { workerUrl = url; }

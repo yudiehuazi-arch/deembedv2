@@ -1,0 +1,20 @@
+'use strict';const assert=require('assert');const {openPage,tick}=require('../helpers/open-page');
+(async()=>{const c=openPage('unified.html',{syncCheck:true});await tick(150);const {w,d}=c;w.alert=()=>{};
+try {
+ const id=`trace_A');window.injected=1;//_Top_width\" onmouseover=\"window.injected=2`, row={id,category:'trace',categoryName:'走线',target:'A',layer:'Top',item:'宽度',actual:'1',rule:'2',reason:'测试',pass:false};
+ row.actual='<img src=x onerror=window.injected=3>';row.rule='<svg onload=window.injected=4>';
+ w.State.allChecks=[row];w.filterDefects('all');const el=d.querySelector('#tblMasterDefectsBody input[type=checkbox]');assert(el);assert.strictEqual(el.dataset.checkId,id);
+ assert.strictEqual(el.getAttribute('onmouseover'),null);el.click();assert(w.State.reviewedSet.has(id));assert.strictEqual(w.injected,undefined);
+ let located;w.locateDefectInCanvas=(category,checkId)=>{located={category,checkId}};
+ d.querySelector('#tblMasterDefectsBody button').click();assert.deepStrictEqual(located,{category:'trace',checkId:id});assert.strictEqual(w.injected,undefined);
+ assert.strictEqual(d.querySelector('#tblByTargetObjectBody img,#tblByTargetObjectBody svg,#tblByDefectReasonBody img,#tblByDefectReasonBody svg'),null);
+ w.renderUnifiedCanvasReviewBox(id);const reviewBox=d.getElementById('unifiedCanvasRevBody');assert(reviewBox);assert.strictEqual(reviewBox.querySelector('img,svg'),null);
+ const spatial=reviewBox.querySelector('#chkUnifiedSpatialReview');assert.strictEqual(spatial.dataset.checkId,id);spatial.click();assert(!w.State.reviewedSet.has(id));assert.strictEqual(w.injected,undefined);
+ const keyword=`<img/src=x/onerror=window.injected=5>"'`;d.getElementById('inpUAddKwQuick').value=keyword;w.addUnifiedCustomKw('quick');
+ let chip=[...d.querySelectorAll('#uQuickKwChips button')].find(x=>x.dataset.keyword===keyword);assert(chip);assert.strictEqual(chip.querySelector('img'),null);chip.click();assert(d.getElementById('uQuickKwSeqBar').textContent.includes(keyword));assert.strictEqual(w.injected,undefined);
+ chip=[...d.querySelectorAll('#uQuickKwChips button')].find(x=>x.dataset.keyword===keyword);chip.lastElementChild.click();assert(![...d.querySelectorAll('#uQuickKwChips button')].some(x=>x.dataset.keyword===keyword));
+ const trace='Item 1 < Trace >\nSubset: Top\nNet: A\nLength: 1\nSeg: xy [0,0] xy [1,0] Width (1)\n~~~~';
+ w.State.dataInputs.trace.text=trace;w.State.reviewedSet.add('trace_A_Top_width');w.State.reviewedSet.add('dfm_pair_1_1');w.State.canvas.highlightTarget={x:0,y:0};w.runMasterInspection();assert.strictEqual(w.State.reviewedSet.size,0);assert.strictEqual(w.State.canvas.activeReviewCheckId,null);assert.strictEqual(w.State.canvas.highlightTarget,null);
+ w.State.reviewedSet.add('trace_A_Top_width');w.clearUnifiedData();assert.strictEqual(w.State.reviewedSet.size,0);
+ assert.deepStrictEqual(c.errors,[]);console.log('PASS 重跑和清空不继承旧复核，缺陷 ID 不进入可执行脚本');
+}finally{c.close()}})().catch(e=>{console.error(e);process.exitCode=1});

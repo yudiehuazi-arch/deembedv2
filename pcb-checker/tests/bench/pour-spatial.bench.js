@@ -18,6 +18,7 @@ for (let i = 0; i < SHAPE_COUNT; i++) {
   const y = Math.floor(i / 280) * 30;
   lines.push(
     `Item ${itemId++} < Shape >`,
+    `  Set: Shape`,
     `  Subset: ${layers[i % layers.length]}`,
     '  Area: 452.0',
     'Exterior Boundary:',

@@ -31,7 +31,7 @@ function renderRulesUI() {
         <td><input type="text" value="${escHtml(r.lenRange || '')}" onchange="State.rules.traceLayers[${i}].lenRange=this.value" style="width:95px"></td>
         <td><input type="number" value="${r.diffLayerTol != null ? r.diffLayerTol : 0.5}" step="0.1" onchange="State.rules.traceLayers[${i}].diffLayerTol=parseFloat(this.value)" style="width:75px"> mil</td>
         <td><input type="text" value="${escHtml(r.specificRule || '')}" onchange="State.rules.traceLayers[${i}].specificRule=this.value" style="width:100px"></td>
-        <td><input type="number" value="${r.minArc || 18}" step="0.1" onchange="State.rules.traceLayers[${i}].minArc=parseFloat(this.value)" style="width:65px"></td>
+        <td><input type="number" value="${r.minArc ?? 18}" step="0.1" onchange="State.rules.traceLayers[${i}].minArc=parseFloat(this.value)" style="width:65px"></td>
         <td style="text-align:center"><button class="btn danger small" style="padding:2px 8px;font-size:12px" onclick="deleteTraceLayerRule(${i})">删除</button></td>
       </tr>
     `).join('');
@@ -133,7 +133,7 @@ function renderRulesUI() {
             </select>
           </td>
           <td style="font-family:var(--mono);font-size:12px;font-weight:600;color:#111827">
-            <input type="number" step="0.1" value="${r.expectedArea != null ? r.expectedArea : 452.4}" onchange="State.rules.specialShapeTemplates[${i}].expectedArea=parseFloat(this.value)" style="width:65px"> sq mil (±<input type="number" step="1" value="${r.areaTolerance || 30}" onchange="State.rules.specialShapeTemplates[${i}].areaTolerance=parseFloat(this.value)" style="width:40px">)
+            <input type="number" step="0.1" value="${r.expectedArea != null ? r.expectedArea : 452.4}" onchange="State.rules.specialShapeTemplates[${i}].expectedArea=parseFloat(this.value)" style="width:65px"> sq mil (±<input type="number" step="1" value="${r.areaTolerance ?? 30}" onchange="State.rules.specialShapeTemplates[${i}].areaTolerance=parseFloat(this.value)" style="width:40px">)
           </td>
           <td style="text-align:right">
             <button class="btn sec small" style="padding:2px 6px;font-size:11px" onclick="duplicatePourShapeTemplate(${i})">复制加层</button>

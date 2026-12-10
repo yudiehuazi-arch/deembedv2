@@ -18,7 +18,7 @@ function updateMasterKPIs() {
     State.results.dfm,
     State.results.fanout,
     State.results.pour
-  ].filter(r => r && r.hasData !== false);
+  ].filter(r => r && r.hasData !== false && !r.unchecked);
 
   if (activeEngineList.length === 0 && total === 0) {
     $('kpiHealthScore').textContent = '未评估';
@@ -33,7 +33,9 @@ function updateMasterKPIs() {
   const scores = activeEngineList.length > 0 ? activeEngineList.map(r => r.score) : [100];
   const avgScore = Math.round(scores.reduce((a, b) => a + b, 0) / scores.length);
   
-  $('kpiHealthScore').textContent = `${avgScore} 分 · ${getGrade(avgScore)}`;
+  const incomplete = [State.results.trace, State.results.copper, State.results.dfm, State.results.fanout, State.results.pour]
+    .some(r => r && r.hasData && (r.unchecked || r.uncheckedCount || r.uncheckedReferences));
+  $('kpiHealthScore').textContent = `${avgScore} 分 · ${getGrade(avgScore)}${incomplete ? ' · 含未检查项' : ''}`;
   const circle = $('kpiScoreCircle');
   if (circle) {
     circle.textContent = getGradeLetter(avgScore);
@@ -102,11 +104,12 @@ function renderDashboard() {
       $(detailId).textContent = '未导入对应 .txt 检查数据';
       return;
     }
+    if (r && r.unchecked) { $(scoreId).textContent = '--'; $(barId).style.width = '0%'; $(badgeId).className = 'tag-badge'; $(badgeId).textContent = '未检查'; $(detailId).textContent = r.uncheckedReason || '没有可判定的铜皮检查项'; return; }
     const bad = r.checks.filter(c => !c.pass).length;
     $(scoreId).textContent = `${r.score}%`;
     $(barId).style.width = `${r.score}%`;
     $(badgeId).className = `tag-badge ${bad ? 'bad' : 'ok'}`;
-    $(badgeId).textContent = bad ? `${bad} ${badLabel}` : '合格';
+    $(badgeId).textContent = bad ? `${bad} ${badLabel}` : (r.uncheckedReferences || r.uncheckedCount ? '未完整检查' : '合格');
     $(detailId).textContent = okDetailFn(r, bad);
   };
 
@@ -116,7 +119,7 @@ function renderDashboard() {
 
   // 2. Copper Card
   fillCard('dashCopperScore', 'barCopper', 'dashCopperBadge', 'dashCopperDetail', res.copper,
-    (r, bad) => `总 ${r.checks.length} 项检查 | 不符合 ${bad}`, '处不符合');
+    (r, bad) => `总 ${r.checks.length} 项检查 | 不符合 ${bad} | 无连接记录 ${r.uncheckedCount || 0} 孔`, '处不符合');
 
   // 3. DFM Card
   fillCard('dashDfmScore', 'barDfm', 'dashDfmBadge', 'dashDfmDetail', res.dfm,
@@ -128,7 +131,7 @@ function renderDashboard() {
 
   // 5. Pour Card
   fillCard('dashPourScore', 'barPour', 'dashPourBadge', 'dashPourDetail', res.pour,
-    (r, bad) => `铺铜覆盖五项检查 | 检出缺陷 ${bad}`, '处缺陷');
+    (r, bad) => `铺铜五项 ${r.checks.length} 项 | 不符合 ${bad} | 参考层未配置 ${r.uncheckedReferences || 0} 条走线`, '处缺陷');
 
   // Risk Radar
   const fails = State.allChecks.filter(c => !c.pass);
@@ -136,13 +139,13 @@ function renderDashboard() {
 
   const pnlRisk = $('pnlRiskMatrix');
   if (fails.length === 0) {
-    pnlRisk.innerHTML = '<div style="color:#059669;padding:12px;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:6px">未发现红线与制造缺陷</div>';
+    pnlRisk.innerHTML = '<div style="color:#059669;padding:12px;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:6px">已检查项目未发现红线与制造缺陷；未检查项目需另行确认</div>';
   } else {
     pnlRisk.innerHTML = fails.slice(0, 5).map(f => `
       <div style="background:#fef2f2;border:1px solid #fecaca;border-left:4px solid #ef4444;padding:8px 12px;border-radius:4px">
         <div style="display:flex;justify-content:space-between;align-items:center">
-          <b><span class="cat-pill ${f.category}">${f.categoryName}</span> ${escHtml(f.target)}</b>
-          <span class="tag-badge bad">${f.item}</span>
+          <b><span class="cat-pill ${escHtml(f.category)}">${escHtml(f.categoryName)}</span> ${escHtml(f.target)}</b>
+          <span class="tag-badge bad">${escHtml(f.item)}</span>
         </div>
         <div style="color:#6b7280;font-size:12px;margin-top:4px">${escHtml(f.reason)}</div>
       </div>
@@ -150,7 +153,7 @@ function renderDashboard() {
   }
 
   // Layer & Net Rankings
-  const layerCounts = {};
+  const layerCounts = Object.create(null);
   fails.forEach(f => { layerCounts[f.layer] = (layerCounts[f.layer] || 0) + 1; });
   const sortedLayers = Object.entries(layerCounts).sort((a,b) => b[1] - a[1]);
 
@@ -158,12 +161,14 @@ function renderDashboard() {
     <div style="margin-bottom:8px"><b>缺陷高发物理层排行:</b></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       ${sortedLayers.length ? sortedLayers.map(([layer, count]) => `
-        <span class="tag-badge bad" style="font-size:12px;padding:4px 8px">${layer}: <b>${count}</b> 处缺陷</span>
+        <span class="tag-badge bad" style="font-size:12px;padding:4px 8px">${escHtml(layer)}: <b>${count}</b> 处缺陷</span>
       `).join('') : '<span style="color:#059669">全层无缺陷</span>'}
     </div>
   `;
 }
 
+let masterDefectPage = 0;
+function moveMasterDefectPage(delta) { masterDefectPage = Math.max(0, masterDefectPage + delta); renderMasterDefectsTable(); }
 function renderMasterDefectsTable() {
   const tbody = $('tblMasterDefectsBody');
   let list = State.allChecks;
@@ -186,12 +191,14 @@ function renderMasterDefectsTable() {
     else ch.classList.remove('active');
   });
 
+  const pages = Math.max(1, Math.ceil(list.length / 200)); masterDefectPage = Math.min(masterDefectPage, pages - 1);
+  if ($('masterDefectPageInfo')) $('masterDefectPageInfo').textContent = `第 ${masterDefectPage + 1} / ${pages} 页，共 ${list.length} 项`;
   if (list.length === 0) {
     tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:24px;color:#94a3b8">当前筛选条件下无数据</td></tr>';
     return;
   }
 
-  tbody.innerHTML = list.map((c) => {
+  tbody.innerHTML = list.slice(masterDefectPage * 200, (masterDefectPage + 1) * 200).map((c) => {
     const isReviewed = State.reviewedSet.has(c.id);
     const rowClass = !c.pass ? 'fail-row' : '';
     const reviewedClass = isReviewed ? 'reviewed' : '';
@@ -199,19 +206,19 @@ function renderMasterDefectsTable() {
     return `
       <tr class="${rowClass} ${reviewedClass}">
         <td style="text-align:center">
-          ${!c.pass ? `<input type="checkbox" ${isReviewed ? 'checked' : ''} onchange="toggleReview('${c.id}')">` : '-'}
+          ${!c.pass ? `<input type="checkbox" ${isReviewed ? 'checked' : ''} data-check-id="${escHtml(c.id)}" onchange="toggleReview(this.dataset.checkId)">` : '-'}
         </td>
-        <td><span class="cat-pill ${c.category}">${c.categoryName}</span></td>
+        <td><span class="cat-pill ${escHtml(c.category)}">${escHtml(c.categoryName)}</span></td>
         <td><b>${escHtml(c.target)}</b></td>
         <td><span class="tag-badge info">${escHtml(c.layer)}</span></td>
-        <td>${c.item}</td>
-        <td style="font-family:var(--mono)">${c.actual} <span style="color:var(--sub)">/ ${c.rule}</span></td>
+        <td>${escHtml(c.item)}</td>
+        <td style="font-family:var(--mono)">${escHtml(c.actual)} <span style="color:var(--sub)">/ ${escHtml(c.rule)}</span></td>
         <td>
           <span class="tag-badge ${c.pass ? 'ok' : 'bad'}">${c.pass ? '符合' : '不符合'}</span>
         </td>
         <td style="color:#6b7280">${escHtml(c.reason)}</td>
         <td style="text-align:center">
-          <button class="btn sec small" style="background:#2563eb;color:#ffffff;font-weight:600;padding:3px 10px;border:none" onclick="locateDefectInCanvas('${c.category}', '${c.id}')">定位</button>
+          <button class="btn sec small" style="background:#2563eb;color:#ffffff;font-weight:600;padding:3px 10px;border:none" data-category="${escHtml(c.category)}" data-check-id="${escHtml(c.id)}" onclick="locateDefectInCanvas(this.dataset.category, this.dataset.checkId)">定位</button>
         </td>
       </tr>
     `;
@@ -219,7 +226,7 @@ function renderMasterDefectsTable() {
 }
 
 function filterDefects(categoryKey) {
-  State.currentFilter = categoryKey;
+  State.currentFilter = categoryKey; masterDefectPage = 0;
   renderMasterDefectsTable();
 }
 
@@ -253,12 +260,17 @@ function clearAllReviews() {
   if (State.canvas.activeReviewCheckId) renderUnifiedCanvasReviewBox(State.canvas.activeReviewCheckId);
 }
 
+function unifiedModuleScore(result) {
+  if (result.hasData === false) return '未导入';
+  return result.unchecked ? '未检查' : result.score + '%';
+}
+
 function renderModularViews() {
-  if ($('pnlModTrace')) $('pnlModTrace').innerHTML = `走线检查：线宽组合、总线长、差分逐层与总长线长差。健康分 <b>${State.results.trace.score}%</b>。`;
-  if ($('pnlModCopper')) $('pnlModCopper').innerHTML = `约束检查：反焊盘、产品板非功能焊盘与 Padstack 连接层。健康分 <b>${State.results.copper.score}%</b>。`;
-  if ($('pnlModDfm')) $('pnlModDfm').innerHTML = `DFM 检查：孔-孔、线-孔间距，盲埋孔按 Padstack Defined 穿层过滤${State.dfmSkippedPairs ? `，排除 ${State.dfmSkippedPairs} 处非穿层对偶` : ''}），共检出 <b>${State.results.dfm.checks.length}</b> 处间隙隐患。当前 DFM 健康分 <b>${State.results.dfm.score}%</b>。`;
-  if ($('pnlModFanout')) $('pnlModFanout').innerHTML = `扇出检查：聚类 <b>${State.results.fanout.checks.length}</b> 个孔群。健康分 <b>${State.results.fanout.score}%</b>。`;
-  if ($('pnlModPour')) $('pnlModPour').innerHTML = `铜皮检查：孔铺铜、异型铜皮、参考层投影与邻近铜、碎铜、圆弧。健康分 <b>${State.results.pour.score}%</b>。`;
+  if ($('pnlModTrace')) $('pnlModTrace').innerHTML = `走线检查：线宽组合、差分逐层与总长线长差。健康分 <b>${unifiedModuleScore(State.results.trace)}</b>。`;
+  if ($('pnlModCopper')) $('pnlModCopper').innerHTML = `约束检查：反焊盘、产品板非功能焊盘与 Padstack 连接层。健康分 <b>${unifiedModuleScore(State.results.copper)}</b>。`;
+  if ($('pnlModDfm')) $('pnlModDfm').innerHTML = `DFM 检查：孔-孔、线-孔间距，盲埋孔按 Padstack Defined 穿层过滤${State.dfmSkippedPairs ? `，排除 ${State.dfmSkippedPairs} 处非穿层对偶` : ''}），共检出 <b>${State.results.dfm.checks.length}</b> 处间隙隐患。当前 DFM 健康分 <b>${unifiedModuleScore(State.results.dfm)}</b>。`;
+  if ($('pnlModFanout')) $('pnlModFanout').innerHTML = `扇出检查：聚类 <b>${State.results.fanout.checks.length}</b> 个孔群。健康分 <b>${unifiedModuleScore(State.results.fanout)}</b>。`;
+  if ($('pnlModPour')) $('pnlModPour').innerHTML = `铜皮检查：孔铺铜、异型铜皮、参考层投影与邻近铜、碎铜、圆弧。健康分 <b>${unifiedModuleScore(State.results.pour)}</b>。`;
 }
 
 function renderAnalysisGuidance() {
@@ -266,14 +278,14 @@ function renderAnalysisGuidance() {
 
   // Top summary chips
   const catCounts = { trace: 0, copper: 0, dfm: 0, fanout: 0, pour: 0 };
-  const layerCounts = {};
+  const layerCounts = Object.create(null);
   fails.forEach(f => {
     layerCounts[f.layer] = (layerCounts[f.layer] || 0) + 1;
     catCounts[f.category] = (catCounts[f.category] || 0) + 1;
   });
 
   const layerChipsStr = Object.entries(layerCounts).map(([layer, count]) => `
-    <span class="tag-badge bad" style="font-size:12px;padding:3px 8px">${layer}: <b>${count}</b>条</span>
+    <span class="tag-badge bad" style="font-size:12px;padding:3px 8px">${escHtml(layer)}: <b>${count}</b>条</span>
   `).join(' ');
 
   $('pnlAnalysisTopChips').innerHTML = `
@@ -320,14 +332,14 @@ function renderAnalysisGuidance() {
     tbodyTarget.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:24px;color:#059669">未检出任何目标对象缺陷</td></tr>';
   } else {
     tbodyTarget.innerHTML = targetList.map((t) => {
-      const catPills = Array.from(t.categories).map(c => `<span class="tag-badge info" style="margin:1px 2px">${c}</span>`).join('');
+      const catPills = Array.from(t.categories).map(c => `<span class="tag-badge info" style="margin:1px 2px">${escHtml(c)}</span>`).join('');
       const layerStr = Array.from(t.layers).join(', ');
       const isAllReviewed = t.defects.every(d => State.reviewedSet.has(d.id));
 
       const defectItemsHtml = t.defects.map(d => `
         <div style="padding:4px 0;border-bottom:1px dashed #e3e8ef;font-size:12px">
-          <span class="cat-pill ${d.category}">${d.categoryName}</span>
-          <b>${escHtml(d.item)}</b> [${escHtml(d.layer)}]: 实测 <code style="color:#111827;background:#f1f5f9;padding:1px 4px;border-radius:3px">${d.actual}</code> vs 规则 <code style="background:#f1f5f9;padding:1px 4px;border-radius:3px">${d.rule}</code>
+          <span class="cat-pill ${escHtml(d.category)}">${escHtml(d.categoryName)}</span>
+          <b>${escHtml(d.item)}</b> [${escHtml(d.layer)}]: 实测 <code style="color:#111827;background:#f1f5f9;padding:1px 4px;border-radius:3px">${escHtml(d.actual)}</code> vs 规则 <code style="background:#f1f5f9;padding:1px 4px;border-radius:3px">${escHtml(d.rule)}</code>
           <div style="color:#6b7280;margin-top:2px"> ${escHtml(d.reason)}</div>
         </div>
       `).join('');
@@ -335,10 +347,10 @@ function renderAnalysisGuidance() {
       return `
         <tr>
           <td><b style="color:#2563eb">${escHtml(t.target)}</b></td>
-          <td><span class="tag-badge info">${t.targetType}</span></td>
+          <td><span class="tag-badge info">${escHtml(t.targetType)}</span></td>
           <td><span class="tag-badge bad" style="font-weight:700">${t.defectCount} 处</span></td>
           <td>${catPills}</td>
-          <td><span style="font-family:var(--mono);color:#6b7280">${layerStr}</span></td>
+          <td><span style="font-family:var(--mono);color:#6b7280">${escHtml(layerStr)}</span></td>
           <td>${defectItemsHtml}</td>
           <td style="text-align:center">
             ${isAllReviewed ? '<span class="tag-badge ok">已复核</span>' : '<span class="tag-badge warn">待复核</span>'}
@@ -389,8 +401,8 @@ function renderAnalysisGuidance() {
       return `
         <tr>
           <td>
-            <span class="cat-pill ${r.category}">${r.categoryName}</span>
-            <div style="font-weight:700;margin-top:4px;color:#111827">${r.item}</div>
+            <span class="cat-pill ${escHtml(r.category)}">${escHtml(r.categoryName)}</span>
+            <div style="font-weight:700;margin-top:4px;color:#111827">${escHtml(r.item)}</div>
           </td>
           <td><span class="tag-badge bad" style="font-size:12px;font-weight:700">${r.targets.length} 条</span></td>
           <td>
@@ -398,7 +410,7 @@ function renderAnalysisGuidance() {
             <div style="font-size:12px;color:#6b7280;margin-bottom:4px"><b>对应目标对象明细:</b></div>
             <div>${targetPills}</div>
           </td>
-          <td><span class="tag-badge info">${layerStr}</span></td>
+          <td><span class="tag-badge info">${escHtml(layerStr)}</span></td>
           <td style="font-size:12px;color:#6b7280">${guidance}</td>
         </tr>
       `;

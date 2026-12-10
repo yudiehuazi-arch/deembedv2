@@ -127,8 +127,26 @@
     }
   }
 
+  function validateThresholds() {
+    var fields = [['inpThresholdGnd', '线到 GND 孔阈值'], ['inpThresholdSignal', '线到信号孔阈值'],
+      ['inpThresholdPadPair', '孔盘间距阈值'], ['inpThresholdViaCenterSameNet', '同网孔中心距阈值'],
+      ['inpThresholdViaCenterDiffNet', '异网孔中心距阈值']];
+    fields.forEach(function (entry) {
+      var el = document.getElementById(entry[0]), raw = el && el.value.trim();
+      if (!raw || !Number.isFinite(Number(raw)) || Number(raw) < 0 || !Number.isFinite(toMil(Number(raw)))) {
+        throw new Error(entry[1] + '必须是有限非负数');
+      }
+    });
+    document.querySelectorAll('.lrGnd, .lrSig, .lrPad').forEach(function (el) {
+      var raw = el.value.trim();
+      if (raw && (!Number.isFinite(Number(raw)) || Number(raw) < 0 || !Number.isFinite(toMil(Number(raw))))) {
+        throw new Error('分层间距阈值必须是有限非负数或留空');
+      }
+    });
+  }
+
   var api = {
-    selected: selected, hasSelection: hasSelection, scale: scale, label: label,
+    validateThresholds: validateThresholds, selected: selected, hasSelection: hasSelection, scale: scale, label: label,
     toMil: toMil, fromMil: fromMil, decimals: decimals, number: number, compact: compact,
     text: text, inputMil: inputMil, setInputMil: setInputMil, rulesToMil: rulesToMil, convertRules: convertRules, convertInputs: convertInputs,
     syncLabels: syncLabels, requireSelection: requireSelection, adopt: adopt

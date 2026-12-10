@@ -2,6 +2,11 @@
  * unified-runner.js —— 综合检查调度：数据汇总与五大引擎逐个执行
  * 综合一体化工作台的页面包，经典脚本，函数与状态挂在全局作用域
  * ========================================================================== */
+function unifiedNonnegativeOrDefault(id, fallback) {
+  const n = unifiedFanoutTolerance($(id)?.value);
+  return n == null ? fallback : n;
+}
+
 function parsePcbElementsSafe(txt) {
   if (!txt || !txt.trim()) return { vias: [], traces: [], shapes: [], layers: [] };
   if (typeof PourChecker !== 'undefined' && PourChecker.parsePcbElements) {
@@ -18,21 +23,13 @@ function mergeUniquePcbElements(parsedList) {
   (parsedList || []).forEach(p => {
     if (!p) return;
     (p.layers || []).forEach(l => layerSet.add(l));
-    (p.vias || []).forEach(v => {
-      const ox = v.origin ? v.origin[0] : (v.x || 0);
-      const oy = v.origin ? v.origin[1] : (v.y || 0);
-      const key = `${v.id}_${Number(ox).toFixed(2)}_${Number(oy).toFixed(2)}_${v.padstack || ''}`;
-      if (!seenVias.has(key)) { seenVias.add(key); vias.push(v); }
-    });
-    (p.traces || []).forEach(t => {
-      const s0 = (t.segments && t.segments[0]) ? `${t.segments[0].x1}_${t.segments[0].y1}` : '';
-      const key = `${t.id}_${t.layer || ''}_${t.net || ''}_${s0}`;
-      if (!seenTraces.has(key)) { seenTraces.add(key); traces.push(t); }
-    });
-    (p.shapes || []).forEach(sh => {
-      const b0 = (sh.boundary && sh.boundary[0]) ? `${sh.boundary[0].x1}_${sh.boundary[0].y1}` : '';
-      const key = `${sh.id}_${sh.layer || ''}_${sh.area || 0}_${b0}`;
-      if (!seenShapes.has(key)) { seenShapes.add(key); shapes.push(sh); }
+    // 只合并完整解析对象一致的重复项。Item 编号在不同文件中可能重复，
+    // 坐标取整或仅比较首段会丢失近邻孔和后续几何不同的走线/铜皮。
+    [[p.vias, vias, seenVias], [p.traces, traces, seenTraces], [p.shapes, shapes, seenShapes]].forEach(([items, out, seen]) => {
+      (items || []).forEach(item => {
+        const key = JSON.stringify(item);
+        if (!seen.has(key)) { seen.add(key); out.push(item); }
+      });
     });
   });
 
@@ -72,8 +69,8 @@ function runTraceEngine(ctx) {
   const traceChecks = [];
   const checkLayerDiff = $('cfgCheckLayerDiff') ? $('cfgCheckLayerDiff').checked : true;
   const checkTotalDiff = $('cfgCheckTotalDiff') ? $('cfgCheckTotalDiff').checked : true;
-  const globalDiffTol = parseFloat($('cfgDiffTol')?.value) || 1.0;
-  const globalDiffLayerTol = parseFloat($('cfgDiffLayerTol')?.value) || 0.5;
+  const globalDiffTol = unifiedNonnegativeOrDefault('cfgDiffTol', 1.0);
+  const globalDiffLayerTol = unifiedNonnegativeOrDefault('cfgDiffLayerTol', 0.5);
 
   // 1.1 Line width combinations & length ranges (Grouped by Net & Layer for complete trace line evaluation)
   const netLayerTraces = new Map();
@@ -92,9 +89,9 @@ function runTraceEngine(ctx) {
     entry.traces.push(t);
     if (t.segments && t.segments.length > 0) {
       t.segments.forEach(s => {
-        if (s.width) entry.allWidths.push(s.width);
+        if (Number.isFinite(s.width)) entry.allWidths.push(s.width);
       });
-    } else if (t.width) {
+    } else if (Number.isFinite(t.width)) {
       entry.allWidths.push(t.width);
     }
   });
@@ -159,9 +156,9 @@ function runTraceEngine(ctx) {
         const lRule = findUnifiedTraceLayerRule(l, State.rules.traceLayers);
         const layerTol = (lRule && lRule.diffLayerTol != null) ? lRule.diffLayerTol : globalDiffLayerTol;
         const diff = Math.abs(pLen - nLen);
-        const isLayerPass = !checkLayerDiff || (diff <= layerTol);
+        const isLayerPass = !checkLayerDiff || unifiedTraceWithinTolerance(pLen, nLen, Number(layerTol));
 
-        traceChecks.push({
+        if (checkLayerDiff) traceChecks.push({
           id: `diff_${pair.base}_${l}`,
           category: 'trace',
           categoryName: '走线检查',
@@ -169,19 +166,19 @@ function runTraceEngine(ctx) {
           targetType: '差分对',
           layer: l,
           item: '差分逐层线长差',
-          actual: `P=${pLen.toFixed(1)} / N=${nLen.toFixed(1)} ，差 ${diff.toFixed(2)} mil`,
-          rule: `≤ ${layerTol.toFixed(1)} mil`,
+          actual: `P=${fmt(pLen)} / N=${fmt(nLen)} ，差 ${fmt(diff)} mil`,
+          rule: `≤ ${fmt(layerTol)} mil`,
           pass: isLayerPass,
-          deviation: isLayerPass ? '0 mil' : `超差 +${(diff - layerTol).toFixed(2)} mil`,
-          reason: isLayerPass ? '该层差分线长平衡' : `该层 P/N 线长差 ${diff.toFixed(2)} mil 超过逐层允许值 ${layerTol.toFixed(1)} mil`,
+          deviation: isLayerPass ? '0 mil' : `超差 +${fmt(diff - layerTol)} mil`,
+          reason: isLayerPass ? '该层差分线长平衡' : `该层 P/N 线长差 ${fmt(diff)} mil 超过逐层允许值 ${fmt(layerTol)} mil`,
           objId: pair.base
         });
       });
 
       // Total differential length check
       const totalDiff = Math.abs(totalP - totalN);
-      const isTotalPass = !checkTotalDiff || (totalDiff <= globalDiffTol);
-      traceChecks.push({
+      const isTotalPass = !checkTotalDiff || unifiedTraceWithinTolerance(totalP, totalN, globalDiffTol);
+      if (checkTotalDiff) traceChecks.push({
         id: `diff_${pair.base}_total`,
         category: 'trace',
         categoryName: '走线检查',
@@ -189,36 +186,37 @@ function runTraceEngine(ctx) {
         targetType: '差分对',
         layer: '所有层合计',
         item: '差分总线长差',
-        actual: `总P=${totalP.toFixed(1)} / 总N=${totalN.toFixed(1)} ，差 ${totalDiff.toFixed(2)} mil`,
-        rule: `≤ ${globalDiffTol.toFixed(1)} mil`,
+        actual: `总P=${fmt(totalP)} / 总N=${fmt(totalN)} ，差 ${fmt(totalDiff)} mil`,
+        rule: `≤ ${fmt(globalDiffTol)} mil`,
         pass: isTotalPass,
-        deviation: isTotalPass ? '0 mil' : `总超差 +${(totalDiff - globalDiffTol).toFixed(2)} mil`,
-        reason: isTotalPass ? '差分网络总长匹配合格' : `所有层总 P/N 线长差 ${totalDiff.toFixed(2)} mil 超过总长允许值 ${globalDiffTol.toFixed(1)} mil`,
+        deviation: isTotalPass ? '0 mil' : `总超差 +${fmt(totalDiff - globalDiffTol)} mil`,
+        reason: isTotalPass ? '差分网络总长匹配合格' : `所有层总 P/N 线长差 ${fmt(totalDiff)} mil 超过总长允许值 ${fmt(globalDiffTol)} mil`,
         objId: pair.base
       });
     }
   });
 
+  const unchecked = Boolean(tTrace) && traceChecks.length === 0;
   State.results.trace = {
-    hasData: Boolean(tTrace),
-    pass: traceChecks.every(c => c.pass),
-    checks: traceChecks,
-    score: traceChecks.length ? Math.round((traceChecks.filter(c => c.pass).length / traceChecks.length) * 100) : 100
+    hasData: Boolean(tTrace), unchecked, uncheckedReason: unchecked ? '未解析到可检查的走线' : '',
+    pass: unchecked ? null : traceChecks.every(c => c.pass), checks: traceChecks,
+    score: unchecked ? null : (traceChecks.length ? Math.round((traceChecks.filter(c => c.pass).length / traceChecks.length) * 100) : 100)
   };
   return traceChecks;
 }
 
 /** 约束检查：过孔反焊盘、产品板非功能焊盘与 Padstack 层名。结果写入 State.results 并返回缺陷条目。 */
 function runCopperEngine(ctx) {
-  const { tConstraint, parsedConstraint } = ctx;
+  const { tConstraint } = ctx;
   // ==========================================
   // ENGINE 2: 约束检查 (仅使用 ② 约束检查数据框 tConstraint)
   // ==========================================
   const copperChecks = [];
+  let noConnectionCount = 0;
   const chkAnti = $('cfgCheckAntiPad') ? $('cfgCheckAntiPad').checked : true;
   const chkNfp = $('cfgCheckNfp') ? $('cfgCheckNfp').checked : true;
   const chkPadstack = $('cfgCheckPadstackLayers') ? $('cfgCheckPadstackLayers').checked : true;
-  const antiTol = parseFloat($('cfgAntiPadTol')?.value) || 0.5;
+  const antiTol = unifiedNonnegativeOrDefault('cfgAntiPadTol', 0.5);
   const layerN = unifiedLayerCount();
   const sets = State.rules.constraintSets || [];
   const productMode = sets.some(set => set && set.matchMode === 'connections-trace-layers');
@@ -242,6 +240,7 @@ function runCopperEngine(ctx) {
       const ruleTitle = g.rule ? g.rule.title : '未推算到约束';
       (g.rows || []).forEach((r, rIdx) => {
         if (r.status === '未检查') return;
+        if (r.checkType === 'Padstack层名' && r.reason === '无连接记录') { noConnectionCount++; return; }
         const isPass = r.status === '符合';
         const layerStr = (typeof r.layer === 'number' && r.layer > 0) ? `L${r.layer}` : (String(r.layer).startsWith('L') ? r.layer : `L${r.layer}`);
         
@@ -270,37 +269,12 @@ function runCopperEngine(ctx) {
     });
   }
 
-  // Fallback Padstack check if tConstraint was provided but no groups generated
-  if (tConstraint && !productMode && chkPadstack && copperChecks.length === 0) {
-    parsedConstraint.vias.filter(v => /SIG/i.test(v.padstack || '')).forEach(v => {
-      const padName = v.padstack || '';
-      const connLayers = v.connectedLayers || [];
-      const missingLayers = connLayers.filter(l => !padName.toUpperCase().includes(l.toUpperCase().replace(/^0+/, '')));
-      const isPadOk = missingLayers.length === 0;
-
-      copperChecks.push({
-        id: `copper_via_${v.id}_pad`,
-        category: 'copper',
-        categoryName: '约束检查',
-        target: `Via #${v.id} (${v.net || 'GND'})`,
-        targetType: '过孔',
-        layer: connLayers.join(', ') || '全层',
-        item: 'Padstack 层名连接层匹配',
-        actual: padName,
-        rule: `需包含连接层: ${connLayers.join(', ') || 'N/A'}`,
-        pass: isPadOk,
-        deviation: isPadOk ? '0' : `缺少 ${missingLayers.join(',')}`,
-        reason: isPadOk ? 'Padstack命名与连接层完全匹配' : `过孔存在连接层但在Padstack命名中缺失 [${missingLayers.join(', ')}]`,
-        objId: v.id
-      });
-    });
-  }
-
+  const unchecked = Boolean(tConstraint) && copperChecks.length === 0;
   State.results.copper = {
-    hasData: Boolean(tConstraint),
-    pass: copperChecks.every(c => c.pass),
-    checks: copperChecks,
-    score: copperChecks.length ? Math.round((copperChecks.filter(c => c.pass).length / copperChecks.length) * 100) : 100
+    hasData: Boolean(tConstraint), unchecked, uncheckedCount: noConnectionCount,
+    uncheckedReason: unchecked ? (noConnectionCount ? `${noConnectionCount} 个信号孔无连接记录` : '没有可判定的约束检查项') : '',
+    pass: unchecked ? null : (copperChecks.some(c => !c.pass) ? false : (noConnectionCount ? null : true)), checks: copperChecks,
+    score: unchecked ? null : (copperChecks.length ? Math.round((copperChecks.filter(c => c.pass).length / copperChecks.length) * 100) : 100)
   };
   return copperChecks;
 }
@@ -312,6 +286,8 @@ function runDfmEngine(ctx) {
   // ENGINE 3: DFM 制造能力检查 (使用 ③ DFM 与扇出方案数据框 tDfmFanout)
   // ==========================================
   const dfmChecks = [];
+  let parsedDfmObjects = false;
+  State.dfmSkippedPairs = 0;
   if (tDfmFanout && typeof DfmCheck !== 'undefined' && DfmCheck.parseDfmItems) {
     const dfmData = DfmCheck.parseDfmItems(tDfmFanout, {
       gndPadDiameter: parseFloat($('inpGndPadDiam')?.value) || 7.906,
@@ -320,10 +296,11 @@ function runDfmEngine(ctx) {
       signalFirstDrill: parseFloat($('inpSignalDrillDiam')?.value) || 6.0,
       ...readUnifiedPadShapes()
     });
+    parsedDfmObjects = Boolean(dfmData.vias.length || dfmData.traces.length);
     const padPairThreshold = Number($('inpThresholdPadPair')?.value ?? 6);
     const dfmRun = DfmCheck.runDfmCheck(dfmData.vias, dfmData.traces, {
-      minClearanceGnd: parseFloat($('inpThresholdGnd')?.value) || 4.01575,
-      minClearanceSignal: parseFloat($('inpThresholdSignal')?.value) || 5.04725,
+      minClearanceGnd: unifiedNonnegativeOrDefault('inpThresholdGnd', 4.01575),
+      minClearanceSignal: unifiedNonnegativeOrDefault('inpThresholdSignal', 5.04725),
       minClearancePadPair: Number.isFinite(padPairThreshold) ? padPairThreshold : 6,
       mode: $('selDfmMode')?.value || 'pad_to_trace',
       diffNetOnly: $('selDfmNetScope')?.value !== 'all_net',
@@ -365,25 +342,33 @@ function runDfmEngine(ctx) {
     });
     State.dfmSkippedPairs = dfmRun.skippedNonSpanningPairs || 0;
   }
+  const unchecked = Boolean(tDfmFanout) && !parsedDfmObjects;
   State.results.dfm = {
-    hasData: Boolean(tDfmFanout),
-    pass: dfmChecks.length === 0,
-    checks: dfmChecks,
-    score: dfmChecks.length === 0 ? 100 : Math.max(40, 100 - dfmChecks.length * 2)
+    hasData: Boolean(tDfmFanout), unchecked, uncheckedReason: unchecked ? '未解析到 DFM 过孔或走线' : '',
+    pass: unchecked ? null : dfmChecks.length === 0, checks: dfmChecks,
+    score: unchecked ? null : (dfmChecks.length === 0 ? 100 : Math.max(40, 100 - dfmChecks.length * 2))
   };
   return dfmChecks;
 }
 
+function unifiedFanoutTolerance(raw) {
+  if (raw == null || String(raw).trim() === '') return null;
+  const value = Number(raw);
+  return Number.isFinite(value) && value >= 0 ? value : null;
+}
 /** 扇出方案检查：出线信号孔触发与方案拓扑匹配。结果写入 State.results 并返回缺陷条目。 */
 function runFanoutEngine(ctx) {
-  const { tDfmFanout, parsedDfmFanout } = ctx;
+  const { tDfmFanout } = ctx;
   // ==========================================
   // ENGINE 4: 扇出方案检查 (共用 ③ DFM 与扇出方案数据框 tDfmFanout)
   // ==========================================
   const fanoutChecks = [];
+  for (const id of State.reviewedSet) if (String(id).startsWith('fanout_unit_')) State.reviewedSet.delete(id);
   const fanoutEngine = (typeof FanoutChecker !== 'undefined') ? FanoutChecker : null;
-  if (tDfmFanout && fanoutEngine && parsedDfmFanout.vias.length > 0) {
-    const centerDistTolMil = parseFloat($('cfgCenterDistTol')?.value) || 1.0;
+  const centerDistTolMil = unifiedFanoutTolerance($('cfgCenterDistTol')?.value);
+  const emptyLibrary = State.fanoutExplicitlyCleared && !(State.rules.fanoutSchemes || []).length;
+  let uncheckedReason = centerDistTolMil === null ? '扇出中心距容差必须是有限非负数，单位 mil' : emptyLibrary ? '扇出方案库为空' : !fanoutEngine ? '扇出检查引擎不可用' : '';
+  if (tDfmFanout && !uncheckedReason) {
 
     const fanoutLib = new fanoutEngine.FanoutLibrary();
     if (State.rules.fanoutSchemes && State.rules.fanoutSchemes.length > 0) {
@@ -405,6 +390,7 @@ function runFanoutEngine(ctx) {
     });
 
     const clusters = fRes.clusters || [];
+    if (!clusters.length) uncheckedReason = fRes.error || '没有满足出线连接条件的信号孔群';
     clusters.forEach((cl, idx) => {
       const match = cl.result || cl.matchResult || {};
       const isPass = !!match.pass;
@@ -442,11 +428,12 @@ function runFanoutEngine(ctx) {
       });
     });
   }
+  const unchecked = Boolean(tDfmFanout) && Boolean(uncheckedReason);
   State.results.fanout = {
     hasData: Boolean(tDfmFanout),
-    pass: fanoutChecks.every(c => c.pass),
-    checks: fanoutChecks,
-    score: fanoutChecks.length === 0 ? 100 : Math.round((fanoutChecks.filter(c => c.pass).length / fanoutChecks.length) * 100)
+    pass: unchecked ? null : fanoutChecks.every(c => c.pass),
+    checks: fanoutChecks, unchecked, uncheckedReason: unchecked ? uncheckedReason : '',
+    score: unchecked ? null : (fanoutChecks.length === 0 ? 100 : Math.round((fanoutChecks.filter(c => c.pass).length / fanoutChecks.length) * 100))
   };
   return fanoutChecks;
 }
@@ -454,79 +441,31 @@ function runFanoutEngine(ctx) {
 /** 铜皮检查：五项几何规则。结果写入 State.results 并返回缺陷条目。 */
 function runPourEngine(ctx) {
   const { tPour } = ctx;
-  // ==========================================
-  // ENGINE 5: 铜皮五项检查 (仅使用 ④ 铜皮检查数据框 tPour)
-  // ==========================================
-  const pourChecks = [];
-  if (tPour && typeof PourChecker !== 'undefined' && PourChecker.runAllCopperChecks) {
-    const pourRun = PourChecker.runAllCopperChecks(tPour, {
-      viaCoverageRules: State.rules.pourRule1.map(r => ({ id: r.id, padstack: r.padstack, layers: r.layers.split(/[,;\s]+/).filter(Boolean), coverageRadius: r.radius })),
+  let run = null, checks = [], uncheckedReferences = 0;
+  if (tPour) {
+    UnifiedPourResults.clearReviews();
+    run = PourChecker.runAllCopperChecks(tPour, {
+      viaCoverageRules: State.rules.pourRule1.map(r => ({ id: r.id, padstack: r.padstack, layers: r.layers, coverageRadius: r.radius })),
       specialShapeTemplates: State.rules.specialShapeTemplates || [],
       traceMarginRules: State.rules.pourRule3.map(r => ({ id: r.id, traceLayer: r.traceLayer, upperRefLayer: r.upperRef, lowerRefLayer: r.lowerRef, minMargin: r.margin })),
-      smallCopperAreaThreshold: parseFloat($('cfgPourSmallArea')?.value) || 500.0,
-      minArcRadius: parseFloat($('cfgPourMinArc')?.value) || 10.0
+      smallCopperAreaThreshold: PourThresholds.read('cfgPourSmallArea', '小铜皮面积阈值'),
+      minArcRadius: PourThresholds.read('cfgPourMinArc', '铜皮最小圆弧半径')
     });
-
-    if (pourRun.results.viaCoverage) {
-      pourRun.results.viaCoverage.forEach(r => {
-        if (!r.pass) {
-          const thresh = r.requiredDist || 50.0;
-          pourChecks.push({
-            id: `pour_via_${r.viaId}_${r.layer}`,
-            category: 'pour',
-            categoryName: '铜皮检查',
-            target: `Via #${r.viaId} (${r.viaNet || 'GND'})`,
-            targetType: '过孔',
-            layer: r.layer,
-            item: '孔经过层铺铜覆盖检查',
-            actual: r.actualDistStr || (r.actualDist < 900000 ? `${r.actualDist.toFixed(1)} mil` : '无铺铜'),
-            rule: `≤ ${thresh.toFixed(1)} mil`,
-            pass: false,
-            deviation: r.actualDist < 900000 ? `超标 +${(r.actualDist - thresh).toFixed(1)} mil` : '完全无铺铜',
-            reason: r.actualDist < 900000 ? `孔中心到铜皮最近距离 ${r.actualDist.toFixed(1)} mil 超过 ${thresh.toFixed(1)} mil` : `该物理层 (${r.layer}) 完全未检测到铺铜覆盖`,
-            objId: r.viaId,
-            viaCoord: r.viaCoord
-          });
-        }
-      });
-    }
-
-    if (pourRun.results.traceMargin) {
-      pourRun.results.traceMargin.forEach(r => {
-        if (!r.pass) {
-          const reqM = (r.minMargin != null) ? r.minMargin : (r.requiredMargin || 50.0);
-          const issues = [];
-          const missingAt = r.missingPoint ? `（首个缺铜点 [${r.missingPoint.x.toFixed(1)}, ${r.missingPoint.y.toFixed(1)}]）` : '';
-          if (r.footprintCovered === false) issues.push(`完整走线投影缺铜${missingAt}`);
-          if (r.leftSideCopper === false) issues.push(`走线左侧 ${reqM.toFixed(1)} mil 内无铜`);
-          if (r.rightSideCopper === false) issues.push(`走线右侧 ${reqM.toFixed(1)} mil 内无铜`);
-          const issueText = issues.join('、') || '参考铜不符合要求';
-          pourChecks.push({
-            id: `pour_trace_${r.traceId}_${r.refLayer}`,
-            category: 'pour',
-            categoryName: '铜皮检查',
-            target: `Trace #${r.traceId} (${r.traceNet || r.net || '走线'})`,
-            targetType: '走线段',
-            layer: r.traceLayer,
-            item: `参考层 (${r.refLayer}) 走线投影覆盖与两侧邻近铜`,
-            actual: issueText,
-            rule: `除走线首尾端在所有被检查层上的反焊盘外完整走线投影有铜，且左右两侧各在 ${reqM.toFixed(1)} mil 内存在铜皮`,
-            pass: false,
-            deviation: issueText,
-            reason: `参考层 ${r.refLayer}：${issueText}`,
-            objId: r.traceId
-          });
-        }
-      });
-    }
+    checks = run.results.all.map((r, i) => UnifiedPourResults.map(r, i));
+    uncheckedReferences = UnifiedPourResults.uncheckedReferences(run, State.rules.pourRule3);
   }
-  State.results.pour = {
-    hasData: Boolean(tPour),
-    pass: pourChecks.length === 0,
-    checks: pourChecks,
-    score: pourChecks.length === 0 ? 100 : Math.max(50, 100 - pourChecks.length * 10)
-  };
-  return pourChecks;
+  const failures = checks.filter(c => !c.pass).length;
+  State.results.pour = { hasData: Boolean(tPour), pass: failures ? false : (checks.length && !uncheckedReferences ? true : null), checks,
+    unchecked: Boolean(tPour) && !checks.length, uncheckedReferences, engineResult: run,
+    score: checks.length ? Math.round((checks.length - failures) * 100 / checks.length) : null };
+  return checks;
+}
+
+function validateUnifiedPourRules() {
+  PourThresholds.read('cfgPourSmallArea', '小铜皮面积阈值');
+  PourThresholds.read('cfgPourMinArc', '铜皮最小圆弧半径');
+  UnifiedPourImport.prepare({ internalUnit: 'mil', hdiRadiusUnit: 'mm', pourRule1: State.rules.pourRule1,
+    specialShapeTemplates: State.rules.specialShapeTemplates, pourRule3: State.rules.pourRule3 });
 }
 
 function runMasterInspection() {
@@ -536,19 +475,29 @@ function runMasterInspection() {
     return;
   }
 
+  // 复核属于上一次检查快照，重新检查后不得继承到相同 ID 的新结果。
+  State.reviewedSet.clear();
+  State.canvas.activeReviewCheckId = null;
+  State.canvas.highlightTarget = null;
+  if ($('unifiedCanvasReviewBox')) $('unifiedCanvasReviewBox').style.display = 'none';
   $('kpiViaCount').textContent = State.elements.vias.length;
   $('kpiTraceCount').textContent = State.elements.traces.length;
   $('kpiShapeCount').textContent = State.elements.shapes.length;
   renderDataIngestionBoxes();
 
-  try { if (ctx.tPour) PourChecker.validateTemplateDistances(State.rules.specialShapeTemplates || []); } catch (error) { alert(error.message); return; }
+  let pourError = null;
+  try { if (ctx.tPour) validateUnifiedPourRules(); } catch (error) {
+    pourError = error;
+    UnifiedPourResults.invalidate(Boolean(ctx.tPour));
+    State.results.pour.uncheckedReason = error.message;
+  }
 
   State.allChecks = [
     ...runTraceEngine(ctx),
     ...runCopperEngine(ctx),
     ...runDfmEngine(ctx),
     ...runFanoutEngine(ctx),
-    ...runPourEngine(ctx)
+    ...(pourError ? [] : runPourEngine(ctx))
   ];
 
   // Update UI Panels
@@ -557,6 +506,7 @@ function runMasterInspection() {
   renderMasterDefectsTable();
   renderModularViews();
   updateFilterCounters();
+  if (pourError) alert(pourError.message + '；旧铜皮检查结果已清除，其他模块已重新检查');
 
   safeRAF(() => {
     fitCanvasToLayout();

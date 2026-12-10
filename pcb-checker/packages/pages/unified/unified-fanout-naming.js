@@ -112,15 +112,15 @@ function renderUnifiedKwUI(ctx) {
   if (!seqBar || !chipsWrap) return;
 
   const seq = UnifiedNameBuilder.seq[ctx] || [];
-  const counts = {};
+  const counts = Object.create(null);
   seq.forEach(t => { counts[t] = (counts[t] || 0) + 1; });
 
   if (seq.length === 0) {
     seqBar.innerHTML = `<span style="color:#94a3b8;font-size:12px">尚未点选关键词 — 请按顺序点击下方关键词自动以 <code>_</code> 连接生成名称</span>`;
   } else {
     seqBar.innerHTML = seq.map((tok, idx) => `
-      <span onclick="removeUnifiedKwAt('${ctx}', ${idx})" style="cursor:pointer;display:inline-flex;align-items:center;gap:4px;background:#f1f5f9;color:#1d4ed8;border:1px solid #cbd5e1;border-radius:5px;padding:2px 7px;font-family:var(--mono);font-size:12px;font-weight:700">
-        <span style="font-size:11px;color:#2563eb">${idx + 1}.</span>${tok}<span style="color:#2563eb;font-weight:900">×</span>
+      <span data-context="${escHtml(ctx)}" onclick="removeUnifiedKwAt(this.dataset.context, ${idx})" style="cursor:pointer;display:inline-flex;align-items:center;gap:4px;background:#f1f5f9;color:#1d4ed8;border:1px solid #cbd5e1;border-radius:5px;padding:2px 7px;font-family:var(--mono);font-size:12px;font-weight:700">
+        <span style="font-size:11px;color:#2563eb">${idx + 1}.</span>${escHtml(tok)}<span style="color:#2563eb;font-weight:900">×</span>
       </span>
     `).join('<span style="color:#94a3b8;font-family:var(--mono);font-weight:700">_</span>');
   }
@@ -131,12 +131,11 @@ function renderUnifiedKwUI(ctx) {
     const activeStyle = cnt > 0
       ? 'background:#2563eb;color:#ffffff;border:1px solid #1d4ed8'
       : 'background:#ffffff;color:#1e293b;border:1px solid #cbd5e1';
-    const kwSafe = String(kw).replace(/'/g, "\\'");
     return `
-      <button type="button" onclick="clickUnifiedKw('${ctx}', '${kwSafe}')" style="cursor:pointer;display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:6px;font-family:var(--mono);font-size:12px;font-weight:600;${activeStyle}">
-        <span>${kw}</span>
+      <button type="button" data-context="${escHtml(ctx)}" data-keyword="${escHtml(kw)}" onclick="clickUnifiedKw(this.dataset.context, this.dataset.keyword)" style="cursor:pointer;display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:6px;font-family:var(--mono);font-size:12px;font-weight:600;${activeStyle}">
+        <span>${escHtml(kw)}</span>
         ${cnt > 0 ? `<span style="background:rgba(255,255,255,0.25);color:#fff;border-radius:9px;padding:0 5px;font-size:11px;font-weight:800">×${cnt}</span>` : ''}
-        ${isCustom ? `<span onclick="deleteUnifiedCustomKw('${kwSafe}', event)" style="margin-left:2px;font-size:11px;opacity:0.75"></span>` : ''}
+        ${isCustom ? `<span onclick="deleteUnifiedCustomKw(this.parentElement.dataset.keyword, event)" style="margin-left:2px;font-size:11px;opacity:0.75"></span>` : ''}
       </button>
     `;
   }).join('');
