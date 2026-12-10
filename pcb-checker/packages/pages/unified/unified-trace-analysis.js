@@ -3,9 +3,17 @@
  * 综合一体化工作台的页面包，经典脚本，函数与状态挂在全局作用域
  * ========================================================================== */
 function fmt(num) {
-  if (typeof num !== 'number') num = parseFloat(num);
-  if (isNaN(num)) return '';
-  return Number.isInteger(num) ? String(num) : String(Math.round(num * 100) / 100);
+  const value = Number(num);
+  return Number.isFinite(value) ? String(Number(value.toPrecision(12))) : '';
+}
+
+// 只补偿浮点计算舍入；显式零容差仍为严格相等。
+function unifiedTraceWithinTolerance(a, b, tolerance) {
+  if (![a, b, tolerance].every(Number.isFinite) || tolerance < 0) return false;
+  const delta = Math.abs(a - b);
+  if (tolerance === 0) return delta === 0;
+  const rounding = Math.max(1, Math.abs(a), Math.abs(b), tolerance) * Number.EPSILON * 8;
+  return delta <= tolerance + rounding;
 }
 
 // 走线规则按物理层号归属：02G01P、02IS01、L2、02 都表示 L2。
@@ -33,9 +41,9 @@ function compressWidthSequence(widths) {
   if (!widths || widths.length === 0) return [];
   const res = [];
   widths.forEach(w => {
-    const num = (typeof w === 'number') ? Math.round(w * 100) / 100 : parseFloat(w);
-    if (!isNaN(num)) {
-      if (res.length === 0 || Math.abs(res[res.length - 1] - num) > 0.01) {
+    const num = typeof w === 'number' ? w : (typeof w === 'string' && w.trim() ? Number(w) : NaN);
+    if (Number.isFinite(num)) {
+      if (res.length === 0 || !unifiedTraceWithinTolerance(res[res.length - 1], num, 0.01)) {
         res.push(num);
       }
     }
@@ -60,21 +68,19 @@ function analyzeTraceWidthDiscrepancy(compressedSeq, allowedCombosStr) {
     const tokens = c.split(/[-→\s]+/).map(x => parseFloat(x)).filter(x => !isNaN(x));
     return {
       raw: c,
-      tokens,
-      fwdStr: tokens.map(fmt).join('-'),
-      revStr: tokens.slice().reverse().map(fmt).join('-')
+      tokens
     };
   }).filter(c => c.tokens.length > 0);
 
   // 1. Direct match check (forward, reverse, or valid single-width segment)
   for (const c of parsedCombos) {
-    if (seqStr === c.fwdStr) {
+    if (compressedSeq.length === c.tokens.length && compressedSeq.every((width, i) => unifiedTraceWithinTolerance(width, c.tokens[i], 0.01))) {
       return { pass: true, reason: `线宽变化顺序符合规则 [${c.raw}]` };
     }
-    if (seqStr === c.revStr) {
+    if (compressedSeq.length === c.tokens.length && compressedSeq.every((width, i) => unifiedTraceWithinTolerance(width, c.tokens[c.tokens.length - 1 - i], 0.01))) {
       return { pass: true, reason: `线宽变化顺序符合规则 [${c.raw}]（反向渐变）` };
     }
-    if (compressedSeq.length === 1 && c.tokens.some(t => Math.abs(t - compressedSeq[0]) < 0.01)) {
+    if (compressedSeq.length === 1 && c.tokens.some(t => unifiedTraceWithinTolerance(t, compressedSeq[0], 0.01))) {
       return { pass: true, reason: `单一恒定线宽 (${fmt(compressedSeq[0])} mil) 符合规则 [${c.raw}]` };
     }
   }
@@ -83,21 +89,21 @@ function analyzeTraceWidthDiscrepancy(compressedSeq, allowedCombosStr) {
   const allAllowedWidths = [];
   parsedCombos.forEach(c => {
     c.tokens.forEach(t => {
-      if (!allAllowedWidths.some(w => Math.abs(w - t) < 0.01)) {
+      if (!allAllowedWidths.some(w => unifiedTraceWithinTolerance(w, t, 0.01))) {
         allAllowedWidths.push(t);
       }
     });
   });
 
   // Find abnormal widths not belonging to any combo
-  const foreignWidths = compressedSeq.filter(w => !allAllowedWidths.some(aw => Math.abs(aw - w) < 0.01));
+  const foreignWidths = compressedSeq.filter(w => !allAllowedWidths.some(aw => unifiedTraceWithinTolerance(aw, w, 0.01)));
 
   let reason = '';
   if (foreignWidths.length > 0) {
     const mutationDetails = [];
     for (let i = 0; i < compressedSeq.length; i++) {
       const cur = compressedSeq[i];
-      if (foreignWidths.some(fw => Math.abs(fw - cur) < 0.01)) {
+      if (foreignWidths.some(fw => unifiedTraceWithinTolerance(fw, cur, 0.01))) {
         const prev = i > 0 ? `${fmt(compressedSeq[i-1])} mil` : '起端';
         const next = i < compressedSeq.length - 1 ? `${fmt(compressedSeq[i+1])} mil` : '末端';
         if (prev === '起端' && next === '末端') {
@@ -116,8 +122,8 @@ function analyzeTraceWidthDiscrepancy(compressedSeq, allowedCombosStr) {
       const w2 = compressedSeq[i+1];
       const validTransition = parsedCombos.some(c => {
         for (let j = 0; j < c.tokens.length - 1; j++) {
-          if ((Math.abs(c.tokens[j] - w1) < 0.01 && Math.abs(c.tokens[j+1] - w2) < 0.01) ||
-              (Math.abs(c.tokens[j] - w2) < 0.01 && Math.abs(c.tokens[j+1] - w1) < 0.01)) {
+          if ((unifiedTraceWithinTolerance(c.tokens[j], w1, 0.01) && unifiedTraceWithinTolerance(c.tokens[j+1], w2, 0.01)) ||
+              (unifiedTraceWithinTolerance(c.tokens[j], w2, 0.01) && unifiedTraceWithinTolerance(c.tokens[j+1], w1, 0.01))) {
             return true;
           }
         }

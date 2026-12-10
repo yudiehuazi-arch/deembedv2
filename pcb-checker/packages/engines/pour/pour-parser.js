@@ -464,13 +464,14 @@
 
   /** 解析 Via 块（保留端点反焊盘诊断所需的 Padstack 层跨）。 */
   function parseViaBlock(itemNum, block, scale = 1) {
-    const origM = block.match(/(?:Origin-xy|Location|xy):\s*\[\s*([\d\.\-]+)\s*,\s*([\d\.\-]+)\s*\]/i);
+    const origM = block.match(/(?:Origin-xy|Location|xy):\s*\[\s*([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?)\s*,\s*([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?)\s*\]/i);
     if (!origM) return null;
 
     const padM = block.match(/Padstack\s+Name:\s*([^\r\n]+)/i);
     const netM = block.match(/Net:\s*([^\r\n]+)/i);
-    const drillM = block.match(/Circle\s+Drill:\s*([\d\.\-]+)/i);
+    const drillM = block.match(/Circle\s+Drill:\s*([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?)/i);
     const connM = block.match(/Connections:[\s\S]*?(?:Trace|Shape):\s*\d+\s*\(([^)]+)\)/i);
+    if (![origM[1], origM[2], ...(drillM ? [drillM[1]] : [])].every(v => Number.isFinite(Number(v) * scale))) return null;
 
     return Object.assign({
       id: itemNum,
@@ -489,7 +490,8 @@
   function parseTraceBlock(itemNum, block, scale = 1) {
     const subsetM = block.match(/(?:Subset|Layer):\s*([^\r\n]+)/i);
     const netM = block.match(/Net:\s*([^\r\n]+)/i);
-    const lenM = block.match(/(?:Seg\s+Length|Length):\s*([\d\.\-]+)/i);
+    const lenM = block.match(/(?:Seg\s+Length|Length):\s*([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?)/i);
+    if (lenM && !Number.isFinite(Number(lenM[1]) * scale)) return null;
     const layer = subsetM ? subsetM[1].trim() : 'UNKNOWN_LAYER';
     const net = netM ? netM[1].trim() : 'UNNAMED_NET';
 
@@ -515,7 +517,8 @@
         const nextLine = (i + 1 < lines.length) ? lines[i + 1] : '';
         const nextLine2 = (i + 2 < lines.length) ? lines[i + 2] : '';
         const fullArcText = line + ' ' + nextLine + ' ' + nextLine2;
-        const am = fullArcText.match(/Arc\s+seg:\s*(?:xy\s*)?\[\s*([\d\.\-]+)\s*,\s*([\d\.\-]+)\s*\]\s*(?:to\s*|\s*xy\s*)\[\s*([\d\.\-]+)\s*,\s*([\d\.\-]+)\s*\](?:\s*Width\s*\(\s*([\d\.\-]+)\s*\))?[\s\S]*?Center-xy:\s*\[\s*([\d\.\-]+)\s*,\s*([\d\.\-]+)\s*\]\s*Radius\s*\(\s*([\d\.\-]+)\s*\)(?:\s*(CCW|CW))?/i);
+        const am = fullArcText.match(/Arc\s+seg:\s*(?:xy\s*)?\[\s*([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?)\s*,\s*([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?)\s*\]\s*(?:to\s*|\s*xy\s*)\[\s*([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?)\s*,\s*([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?)\s*\](?:\s*Width\s*\(\s*([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?)\s*\))?[\s\S]*?Center-xy:\s*\[\s*([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?)\s*,\s*([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?)\s*\]\s*Radius\s*\(\s*([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?)\s*\)(?:\s*(CCW|CW))?/i);
+        if (am && !am.slice(1, 9).filter(v => v != null).every(v => Number.isFinite(Number(v) * scale))) return null;
         if (am) {
           const x1 = (parseFloat(am[1]) * scale), y1 = (parseFloat(am[2]) * scale);
           const x2 = (parseFloat(am[3]) * scale), y2 = (parseFloat(am[4]) * scale);
@@ -523,7 +526,7 @@
           const cx = (parseFloat(am[6]) * scale), cy = (parseFloat(am[7]) * scale);
           const radius = (parseFloat(am[8]) * scale);
           const dir = am[9] ? am[9].toUpperCase() : (fullArcText.includes('CW') && !fullArcText.includes('CCW') ? 'CW' : 'CCW');
-          const len = Math.PI * radius * 0.5;
+          const len = radius * geom.arcSpanOf({ x1, y1, x2, y2, cx, cy, ccw: dir !== 'CW' });
           totalLen += len;
           segments.push({ type: 'arc', x1, y1, x2, y2, cx, cy, radius, dir, width, len });
           updateBBox(x1, y1); updateBBox(x2, y2);
@@ -532,7 +535,8 @@
       }
       // 2. 直线段 (Line seg:, Seg:, Segment:)
       else if (/^(?:Line\s+seg|Seg|Segment):/i.test(line)) {
-        const lm = line.match(/(?:Line\s+seg|Seg|Segment):\s*(?:xy\s*)?\[\s*([\d\.\-]+)\s*,\s*([\d\.\-]+)\s*\]\s*(?:to\s*|\s*xy\s*)\[\s*([\d\.\-]+)\s*,\s*([\d\.\-]+)\s*\](?:\s*Width\s*\(\s*([\d\.\-]+)\s*\))?/i);
+        const lm = line.match(/(?:Line\s+seg|Seg|Segment):\s*(?:xy\s*)?\[\s*([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?)\s*,\s*([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?)\s*\]\s*(?:to\s*|\s*xy\s*)\[\s*([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?)\s*,\s*([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?)\s*\](?:\s*Width\s*\(\s*([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?)\s*\))?/i);
+        if (lm && !lm.slice(1, 6).filter(v => v != null).every(v => Number.isFinite(Number(v) * scale))) return null;
         if (lm) {
           const x1 = (parseFloat(lm[1]) * scale), y1 = (parseFloat(lm[2]) * scale);
           const x2 = (parseFloat(lm[3]) * scale), y2 = (parseFloat(lm[4]) * scale);
@@ -553,7 +557,7 @@
       net,
       segments,
       length: lenM ? parseFloat(lenM[1]) * scale : totalLen,
-      width: segments[0].width || 6.0,
+      width: segments[0].width ?? 6.0,
       bbox: { minX, minY, maxX, maxY, spanX: maxX - minX, spanY: maxY - minY }
     };
   }

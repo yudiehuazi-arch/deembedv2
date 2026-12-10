@@ -97,9 +97,9 @@ function runTraceEngine(ctx) {
     entry.traces.push(t);
     if (t.segments && t.segments.length > 0) {
       t.segments.forEach(s => {
-        if (s.width) entry.allWidths.push(s.width);
+        if (Number.isFinite(s.width)) entry.allWidths.push(s.width);
       });
-    } else if (t.width) {
+    } else if (Number.isFinite(t.width)) {
       entry.allWidths.push(t.width);
     }
   });
@@ -164,7 +164,7 @@ function runTraceEngine(ctx) {
         const lRule = findUnifiedTraceLayerRule(l, State.rules.traceLayers);
         const layerTol = (lRule && lRule.diffLayerTol != null) ? lRule.diffLayerTol : globalDiffLayerTol;
         const diff = Math.abs(pLen - nLen);
-        const isLayerPass = !checkLayerDiff || (diff <= layerTol);
+        const isLayerPass = !checkLayerDiff || unifiedTraceWithinTolerance(pLen, nLen, Number(layerTol));
 
         traceChecks.push({
           id: `diff_${pair.base}_${l}`,
@@ -174,18 +174,18 @@ function runTraceEngine(ctx) {
           targetType: '差分对',
           layer: l,
           item: '差分逐层线长差',
-          actual: `P=${pLen.toFixed(1)} / N=${nLen.toFixed(1)} ，差 ${diff.toFixed(2)} mil`,
-          rule: `≤ ${layerTol.toFixed(1)} mil`,
+          actual: `P=${fmt(pLen)} / N=${fmt(nLen)} ，差 ${fmt(diff)} mil`,
+          rule: `≤ ${fmt(layerTol)} mil`,
           pass: isLayerPass,
-          deviation: isLayerPass ? '0 mil' : `超差 +${(diff - layerTol).toFixed(2)} mil`,
-          reason: isLayerPass ? '该层差分线长平衡' : `该层 P/N 线长差 ${diff.toFixed(2)} mil 超过逐层允许值 ${layerTol.toFixed(1)} mil`,
+          deviation: isLayerPass ? '0 mil' : `超差 +${fmt(diff - layerTol)} mil`,
+          reason: isLayerPass ? '该层差分线长平衡' : `该层 P/N 线长差 ${fmt(diff)} mil 超过逐层允许值 ${fmt(layerTol)} mil`,
           objId: pair.base
         });
       });
 
       // Total differential length check
       const totalDiff = Math.abs(totalP - totalN);
-      const isTotalPass = !checkTotalDiff || (totalDiff <= globalDiffTol);
+      const isTotalPass = !checkTotalDiff || unifiedTraceWithinTolerance(totalP, totalN, globalDiffTol);
       traceChecks.push({
         id: `diff_${pair.base}_total`,
         category: 'trace',
@@ -194,11 +194,11 @@ function runTraceEngine(ctx) {
         targetType: '差分对',
         layer: '所有层合计',
         item: '差分总线长差',
-        actual: `总P=${totalP.toFixed(1)} / 总N=${totalN.toFixed(1)} ，差 ${totalDiff.toFixed(2)} mil`,
-        rule: `≤ ${globalDiffTol.toFixed(1)} mil`,
+        actual: `总P=${fmt(totalP)} / 总N=${fmt(totalN)} ，差 ${fmt(totalDiff)} mil`,
+        rule: `≤ ${fmt(globalDiffTol)} mil`,
         pass: isTotalPass,
-        deviation: isTotalPass ? '0 mil' : `总超差 +${(totalDiff - globalDiffTol).toFixed(2)} mil`,
-        reason: isTotalPass ? '差分网络总长匹配合格' : `所有层总 P/N 线长差 ${totalDiff.toFixed(2)} mil 超过总长允许值 ${globalDiffTol.toFixed(1)} mil`,
+        deviation: isTotalPass ? '0 mil' : `总超差 +${fmt(totalDiff - globalDiffTol)} mil`,
+        reason: isTotalPass ? '差分网络总长匹配合格' : `所有层总 P/N 线长差 ${fmt(totalDiff)} mil 超过总长允许值 ${fmt(globalDiffTol)} mil`,
         objId: pair.base
       });
     }

@@ -154,7 +154,7 @@ async function test(name, fn) {
         throw new Error('线宽检查未使用 L2 规则：' + JSON.stringify(widthChecks));
       }
       const layerDiff = checks.find(check => check.item === '差分逐层线长差');
-      if (!layerDiff || layerDiff.pass || layerDiff.layer !== '02IS01' || layerDiff.rule !== '≤ 0.3 mil') {
+      if (!layerDiff || layerDiff.pass || layerDiff.layer !== '02IS01' || layerDiff.rule !== '≤ 0.25 mil') {
         throw new Error('差分逐层容差未使用 L2 规则：' + JSON.stringify(layerDiff));
       }
     } finally {

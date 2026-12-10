@@ -39,7 +39,16 @@ const {openPage, tick, CHECKER_DIR} = require('../helpers/open-page');
   const center=e.getElementById('cfgCenterDistTol');center.value='0';u.State.reviewedSet.add('fanout_unit_1');u.runFanoutEngine(ctx);
   assert.strictEqual(got.at(-1),0);assert(!u.State.reviewedSet.has('fanout_unit_1'));
   u.exportMasterRules();const snapshot=JSON.parse(e.getElementById('txtModalExportContent').value);assert.strictEqual(snapshot.fanout.centerDistTol,0);
-  const upload=async (handler,obj)=>{u[handler]({target:{files:[new u.File([JSON.stringify(obj)],'rules.json')],value:''}});await tick(100)};
+  const upload=async (handler,obj)=>{
+   const OriginalReader=u.FileReader; let timer;
+   try {
+    await new Promise((resolve,reject)=>{
+     timer=setTimeout(()=>reject(new Error('规则文件读取超时')),5000);
+     u.FileReader=class extends OriginalReader { constructor(){super();this.addEventListener('loadend',resolve,{once:true});} };
+     u[handler]({target:{files:[new u.File([JSON.stringify(obj)],'rules.json')],value:''}});
+    });
+   } finally { clearTimeout(timer);u.FileReader=OriginalReader; }
+  };
   center.value='1';await upload('handleRulesFile',snapshot);assert.strictEqual(center.value,'0');
   await upload('handleFanoutRulesFile',{schemes:[{name:'A',vias:[]}],centerDistTolMil:0});assert.strictEqual(center.value,'0');
   for(const bad of ['', '-1','1e309']) {
