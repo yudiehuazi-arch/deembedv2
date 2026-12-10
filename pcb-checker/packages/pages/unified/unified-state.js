@@ -30,7 +30,7 @@ function showToast(msg, isSuccess = true) {
   toast.style.background = isSuccess ? '#ecfdf5' : '#fef2f2';
   toast.style.color = isSuccess ? '#065f46' : '#991b1b';
   toast.style.border = isSuccess ? '1px solid #a7f3d0' : '1px solid #fecaca';
-  toast.innerHTML = msg;
+  toast.textContent = msg;
   toast.style.opacity = '1';
   toast.style.transform = 'translateY(0)';
   setTimeout(() => {
@@ -99,11 +99,11 @@ const State = {
   },
   allChecks: [],
   results: {
-    trace: { pass: true, checks: [], score: 100 },
-    copper: { pass: true, checks: [], score: 100 },
-    dfm: { pass: true, checks: [], score: 100 },
-    fanout: { pass: true, checks: [], score: 100 },
-    pour: { pass: true, checks: [], score: 100 }
+    trace: { pass: true, checks: [], score: 100, hasData: false },
+    copper: { pass: true, checks: [], score: 100, hasData: false },
+    dfm: { pass: true, checks: [], score: 100, hasData: false },
+    fanout: { pass: true, checks: [], score: 100, hasData: false },
+    pour: { pass: true, checks: [], score: 100, hasData: false }
   },
   reviewedSet: new Set(),
   currentFilter: 'all',

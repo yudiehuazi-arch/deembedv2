@@ -3,6 +3,7 @@
  * 综合一体化工作台的页面包，经典脚本，函数与状态挂在全局作用域
  * ========================================================================== */
 function loadUnifiedSampleData() {
+  ['trace', 'constraint', 'dfmFanout', 'pour'].forEach(cancelCategoryReads);
   const sampleTxt = `EDA REPORT DATA - 5-IN-1 UNIFIED SUITE
 Total 18 Items
 

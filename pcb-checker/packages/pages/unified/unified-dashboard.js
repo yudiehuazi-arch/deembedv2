@@ -33,7 +33,9 @@ function updateMasterKPIs() {
   const scores = activeEngineList.length > 0 ? activeEngineList.map(r => r.score) : [100];
   const avgScore = Math.round(scores.reduce((a, b) => a + b, 0) / scores.length);
   
-  $('kpiHealthScore').textContent = `${avgScore} 分 · ${getGrade(avgScore)}`;
+  const incomplete = [State.results.trace, State.results.copper, State.results.dfm, State.results.fanout, State.results.pour]
+    .some(r => r && r.hasData && (r.unchecked || r.uncheckedCount || r.uncheckedReferences));
+  $('kpiHealthScore').textContent = `${avgScore} 分 · ${getGrade(avgScore)}${incomplete ? ' · 含未检查项' : ''}`;
   const circle = $('kpiScoreCircle');
   if (circle) {
     circle.textContent = getGradeLetter(avgScore);
@@ -107,7 +109,7 @@ function renderDashboard() {
     $(scoreId).textContent = `${r.score}%`;
     $(barId).style.width = `${r.score}%`;
     $(badgeId).className = `tag-badge ${bad ? 'bad' : 'ok'}`;
-    $(badgeId).textContent = bad ? `${bad} ${badLabel}` : (r.uncheckedReferences ? '未完整检查' : '合格');
+    $(badgeId).textContent = bad ? `${bad} ${badLabel}` : (r.uncheckedReferences || r.uncheckedCount ? '未完整检查' : '合格');
     $(detailId).textContent = okDetailFn(r, bad);
   };
 
@@ -117,7 +119,7 @@ function renderDashboard() {
 
   // 2. Copper Card
   fillCard('dashCopperScore', 'barCopper', 'dashCopperBadge', 'dashCopperDetail', res.copper,
-    (r, bad) => `总 ${r.checks.length} 项检查 | 不符合 ${bad}`, '处不符合');
+    (r, bad) => `总 ${r.checks.length} 项检查 | 不符合 ${bad} | 无连接记录 ${r.uncheckedCount || 0} 孔`, '处不符合');
 
   // 3. DFM Card
   fillCard('dashDfmScore', 'barDfm', 'dashDfmBadge', 'dashDfmDetail', res.dfm,
@@ -258,12 +260,17 @@ function clearAllReviews() {
   if (State.canvas.activeReviewCheckId) renderUnifiedCanvasReviewBox(State.canvas.activeReviewCheckId);
 }
 
+function unifiedModuleScore(result) {
+  if (result.hasData === false) return '未导入';
+  return result.unchecked ? '未检查' : result.score + '%';
+}
+
 function renderModularViews() {
-  if ($('pnlModTrace')) $('pnlModTrace').innerHTML = `走线检查：线宽组合、总线长、差分逐层与总长线长差。健康分 <b>${State.results.trace.score}%</b>。`;
-  if ($('pnlModCopper')) $('pnlModCopper').innerHTML = `约束检查：反焊盘、产品板非功能焊盘与 Padstack 连接层。健康分 <b>${State.results.copper.score}%</b>。`;
-  if ($('pnlModDfm')) $('pnlModDfm').innerHTML = `DFM 检查：孔-孔、线-孔间距，盲埋孔按 Padstack Defined 穿层过滤${State.dfmSkippedPairs ? `，排除 ${State.dfmSkippedPairs} 处非穿层对偶` : ''}），共检出 <b>${State.results.dfm.checks.length}</b> 处间隙隐患。当前 DFM 健康分 <b>${State.results.dfm.score}%</b>。`;
-  if ($('pnlModFanout')) $('pnlModFanout').innerHTML = `扇出检查：聚类 <b>${State.results.fanout.checks.length}</b> 个孔群。健康分 <b>${State.results.fanout.unchecked ? '未检查' : State.results.fanout.score + '%'}</b>。`;
-  if ($('pnlModPour')) $('pnlModPour').innerHTML = `铜皮检查：孔铺铜、异型铜皮、参考层投影与邻近铜、碎铜、圆弧。健康分 <b>${State.results.pour.unchecked ? '未检查' : State.results.pour.score + '%'}</b>。`;
+  if ($('pnlModTrace')) $('pnlModTrace').innerHTML = `走线检查：线宽组合、差分逐层与总长线长差。健康分 <b>${unifiedModuleScore(State.results.trace)}</b>。`;
+  if ($('pnlModCopper')) $('pnlModCopper').innerHTML = `约束检查：反焊盘、产品板非功能焊盘与 Padstack 连接层。健康分 <b>${unifiedModuleScore(State.results.copper)}</b>。`;
+  if ($('pnlModDfm')) $('pnlModDfm').innerHTML = `DFM 检查：孔-孔、线-孔间距，盲埋孔按 Padstack Defined 穿层过滤${State.dfmSkippedPairs ? `，排除 ${State.dfmSkippedPairs} 处非穿层对偶` : ''}），共检出 <b>${State.results.dfm.checks.length}</b> 处间隙隐患。当前 DFM 健康分 <b>${unifiedModuleScore(State.results.dfm)}</b>。`;
+  if ($('pnlModFanout')) $('pnlModFanout').innerHTML = `扇出检查：聚类 <b>${State.results.fanout.checks.length}</b> 个孔群。健康分 <b>${unifiedModuleScore(State.results.fanout)}</b>。`;
+  if ($('pnlModPour')) $('pnlModPour').innerHTML = `铜皮检查：孔铺铜、异型铜皮、参考层投影与邻近铜、碎铜、圆弧。健康分 <b>${unifiedModuleScore(State.results.pour)}</b>。`;
 }
 
 function renderAnalysisGuidance() {

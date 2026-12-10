@@ -80,7 +80,7 @@ async function test(name, fn) {
     const S = w.State;
     const byCat = {};
     S.allChecks.forEach(c => { byCat[c.category] = (byCat[c.category] || 0) + 1; });
-    const want = { trace: 16, copper: 40, dfm: 11, fanout: 1, pour: 153 };
+    const want = { trace: 16, copper: 38, dfm: 11, fanout: 1, pour: 153 };
     for (const k of Object.keys(want)) {
       if (byCat[k] !== want[k]) throw new Error(`${k} 检查项应为 ${want[k]}，实际 ${byCat[k]}`);
     }
@@ -109,10 +109,11 @@ async function test(name, fn) {
       throw new Error('综合检查结果错误包含非 SIG GND Via');
     }
 
+    if (S.results.copper.uncheckedCount !== 2) throw new Error('两个无连接记录的 Padstack 应标记为未检查');
     const fails = S.allChecks.filter(c => !c.pass).length;
     // 约束中配置的全叠层都要检查；物理 Via 层跨只限制 Shape 来源归属，不能裁掉规则层。
     if (fails !== 207) throw new Error('不符合项应为 207，实际 ' + fails);
-    if ($('kpiTotalChecks').textContent !== '221') throw new Error('遥测总检查项异常：' + $('kpiTotalChecks').textContent);
+    if ($('kpiTotalChecks').textContent !== '219') throw new Error('遥测总检查项异常：' + $('kpiTotalChecks').textContent);
     if ($('kpiDefectCount').textContent !== '207') throw new Error('遥测缺陷数异常：' + $('kpiDefectCount').textContent);
     ['trace', 'copper', 'dfm', 'fanout', 'pour'].forEach(k => {
       if (!S.results[k] || !S.results[k].hasData) throw new Error('引擎无数据：' + k);

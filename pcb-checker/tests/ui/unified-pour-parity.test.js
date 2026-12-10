@@ -17,6 +17,6 @@ try {
  assert(w.State.results.pour.unchecked);assert.strictEqual(w.State.results.pour.uncheckedReferences,1);assert.strictEqual(w.State.results.pour.pass,null);
  w.State.allChecks=[];w.exportUnifiedCSV();assert(d.getElementById('txtModalExportContent').value.includes('1 条走线无参考层规则'));w.exportUnifiedExcel();assert(d.getElementById('txtModalExportContent').value.includes('1 条走线无参考层规则'));
  w.State.allChecks=[{category:'pour',id:'pour_1',pass:false}];w.State.reviewedSet.add('pour_1');w.State.dataInputs.pour.text=top;d.getElementById('cfgPourMinArc').value='';w.runMasterInspection();
- assert.strictEqual(w.State.allChecks.length,0);assert(!w.State.reviewedSet.has('pour_1'));assert(w.State.results.pour.unchecked);
+ assert(!w.State.allChecks.some(x=>x.category==='pour'));assert(w.State.allChecks.length>0);assert(!w.State.reviewedSet.has('pour_1'));assert(w.State.results.pour.unchecked);
  assert.deepStrictEqual(c.errors,[]);console.log('PASS 综合铜皮五类引擎判定、未检查、分页、安全显示与完整导出');
 } finally {c.close();}})().catch(e=>{console.error(e);process.exitCode=1});

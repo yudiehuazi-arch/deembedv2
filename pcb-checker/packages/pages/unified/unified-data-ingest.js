@@ -3,6 +3,21 @@
  * 综合一体化工作台的页面包，经典脚本，函数与状态挂在全局作用域
  * ========================================================================== */
 // 4-Category TXT Data Ingestion (仅支持 .txt 文件选择或拖拽，不含粘贴输入)
+const DATA_CAT_PENDING = Object.create(null);
+
+function cancelCategoryReads(catKey) {
+  DATA_CAT_PENDING[catKey] = [];
+}
+
+function flushCategoryReads(catKey) {
+  const queue = DATA_CAT_PENDING[catKey];
+  while (queue && queue.length && queue[0].ready) {
+    const job = queue.shift();
+    if (job.error) alert(job.error.message || '读取 .txt 文件失败');
+    else applyCategoryTxtData(catKey, job.text, job.names, job.bytes, job.append);
+  }
+}
+
 const DATA_CAT_META = {
   trace:      { label: '① 走线检查数据', color: '#2563eb' },
   constraint: { label: '② 约束检查数据', color: '#7c3aed' },
@@ -136,31 +151,36 @@ function readCategoryTxtFiles(catKey, fileList, appendMode = false) {
     showToast(`已自动过滤非 .txt 文件，仅读取 ${txtFiles.length} 个 .txt 文件`, false);
   }
 
-  // 同时兼容单元测试同步 mock 文件对象 (f.content) 与真实浏览器异步 FileReader
+  // 替换/清空会作废旧读取；追加按用户操作顺序提交，不能按 IO 完成顺序覆盖。
+  if (!appendMode || !DATA_CAT_PENDING[catKey]) cancelCategoryReads(catKey);
+  const queue = DATA_CAT_PENDING[catKey];
+  const job = { append: appendMode, ready: false };
+  queue.push(job);
+  const finish = (results, error) => {
+    if (DATA_CAT_PENDING[catKey] !== queue) return;
+    job.error = error;
+    if (results) {
+      job.text = results.map(r => r.text).join('\n');
+      job.names = results.map(r => r.name);
+      job.bytes = results.reduce((sum, r) => sum + r.size, 0);
+    }
+    job.ready = true;
+    flushCategoryReads(catKey);
+  };
   if (txtFiles.every(f => typeof f.content === 'string')) {
-    const combined = txtFiles.map(f => f.content).join('\n');
-    const names = txtFiles.map(f => f.name || 'data.txt');
-    const bytes = txtFiles.reduce((s, f) => s + (f.size || f.content.length), 0);
-    applyCategoryTxtData(catKey, combined, names, bytes, appendMode);
+    finish(txtFiles.map(f => ({ name: f.name || 'data.txt', size: f.size || f.content.length, text: f.content })));
     return;
   }
-
   Promise.all(txtFiles.map(file => new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = ev => {
-      const decoded = decodeTxt(ev.target.result);
-      resolve({ name: file.name, size: file.size || 0, text: decoded.text });
+      try { resolve({ name: file.name, size: file.size || 0, text: decodeTxt(ev.target.result).text }); }
+      catch (error) { reject(error); }
     };
     reader.onerror = () => reject(new Error(`读取文件 ${file.name} 失败`));
+    reader.onabort = () => reject(new Error(`读取文件 ${file.name} 已取消`));
     reader.readAsArrayBuffer(file);
-  }))).then(results => {
-    const combined = results.map(r => r.text).join('\n');
-    const names = results.map(r => r.name);
-    const bytes = results.reduce((s, r) => s + r.size, 0);
-    applyCategoryTxtData(catKey, combined, names, bytes, appendMode);
-  }).catch(err => {
-    alert(err.message || '读取 .txt 文件失败');
-  });
+  }))).then(results => finish(results), error => finish(null, error));
 }
 
 function applyCategoryTxtData(catKey, text, names, bytes, appendMode = false) {
@@ -188,6 +208,7 @@ function applyCategoryTxtData(catKey, text, names, bytes, appendMode = false) {
 function clearCategoryData(catKey, ev) {
   if (ev && ev.stopPropagation) ev.stopPropagation();
   if (!State.dataInputs[catKey]) return;
+  cancelCategoryReads(catKey);
   State.dataInputs[catKey] = { text: '', fileNames: [], totalBytes: 0, statsText: '' };
 
   const anyLeft = ['trace', 'constraint', 'dfmFanout', 'pour'].some(k => Boolean(State.dataInputs[k].text && State.dataInputs[k].text.trim()));
@@ -207,6 +228,7 @@ function handleDataFileUpload(e) {
 
 function clearUnifiedData() {
   ['trace', 'constraint', 'dfmFanout', 'pour'].forEach(k => {
+    cancelCategoryReads(k);
     State.dataInputs[k] = { text: '', fileNames: [], totalBytes: 0, statsText: '' };
   });
   State.rawText = '';
