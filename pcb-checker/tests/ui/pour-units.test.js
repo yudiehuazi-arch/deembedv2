@@ -75,3 +75,29 @@ assert.ok(terminated && w.State.checkRunId > runId && !w.State.checkWorker && !$
 stale.onmessage({ data: { runId, type: 'result', result: {} } });
 assert.strictEqual(w.State.summary, null);
 console.log('  PASS 单位切换取消后台任务并丢弃旧结果');
+// 模板转换后即使使用科学计数法，预览和检查也应读取相同的完整精度。
+w.PourUnits.select('mil');
+const precise = shape.replace('400 (sq mil)', '0.0000000123456789012345 (sq mil)')
+  .replace(/20/g, '0.000111111111111111');
+const converted = w.PourUnits.convertShapeText(precise, 'mil', 'mm');
+assert.match(converted, /Area: .*e-/);
+const originalParsed = w.PourChecker.parsePcbElements(precise, 'mil').shapes[0];
+const previewTemplate = {rawShapeText: converted, rawShapeUnit: 'mm'};
+const resolved = w.resolveShapePreview(previewTemplate);
+assert(Math.abs((resolved.area - originalParsed.area) / originalParsed.area) < 1e-14);
+assert(Math.abs((resolved.boundary[0].x2 - originalParsed.boundary[0].x2) / originalParsed.boundary[0].x2) < 1e-14);
+w.State.viaCoverageRules.push({padstack:'PRECISION',layers:'L2',coverageRadius:0.123456789012345});
+w.openEditRule1Modal(w.State.viaCoverageRules.length - 1);
+assert.strictEqual(Number($('modalR1InpDist').value), 0.123456789012345);
+w.closeModal('modalRule1');
+$('rule4InpArea').value = '0.123456789012345';
+w.PourUnits.select('mm'); w.PourUnits.select('mil');
+assert(Math.abs(Number($('rule4InpArea').value) - 0.123456789012345) < 1e-14);
+w.PourUnits.select('cm');
+let overflowAlert = ''; w.alert = text => { overflowAlert = text; };
+$('rule4InpArea').value = '1e308'; const oldRadius = $('rule5InpRadius').value;
+w.PourUnits.select('mil');
+assert.strictEqual(w.State.dataUnit, 'cm');assert.strictEqual($('selPourDataUnit').value, 'cm');
+assert.strictEqual($('rule4InpArea').value, '1e308');assert.strictEqual($('rule5InpRadius').value, oldRadius);
+assert(overflowAlert.includes('单位未更改'));
+console.log('  PASS 模板精度、科学计数、预览单位和溢出事务保护');

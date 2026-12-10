@@ -137,7 +137,12 @@
 
   function onFanoutDataUnitChange() {
     var select = document.getElementById('selFanoutDataUnit');
-    State.dataUnit = FC.normalizeFanoutDataUnit ? FC.normalizeFanoutDataUnit(select ? select.value : State.dataUnit) : (select ? select.value : State.dataUnit);
+    var next = FC.normalizeFanoutDataUnit ? FC.normalizeFanoutDataUnit(select ? select.value : State.dataUnit) : (select ? select.value : State.dataUnit);
+    if (next !== State.dataUnit && root.syncDistTolerance && (!root.syncDistTolerance() || !Number.isFinite(fanoutMilToUnit(State.distToleranceMil, next)))) {
+      if (select) select.value = State.dataUnit;
+      root.alert('单位未更改：请先输入可转换的有限非负中心距容差。'); return;
+    }
+    State.dataUnit = next;
     State.unitResultsStale = Boolean(State.inspectionDataUnit && State.inspectionDataUnit !== State.dataUnit);
     var unitNotice = document.getElementById('fanoutUnitStaleNotice');
     if (unitNotice) unitNotice.hidden = !State.unitResultsStale;

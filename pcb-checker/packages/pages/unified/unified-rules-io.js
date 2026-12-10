@@ -63,6 +63,8 @@ function fallbackCopy(text, successMsg) {
 // 导出与导入全套五大规则 JSON
 function exportMasterRules() {
   try { PourThresholds.read('cfgPourSmallArea', '小铜皮面积阈值'); PourThresholds.read('cfgPourMinArc', '铜皮最小圆弧半径'); } catch (error) { alert(error.message); return; }
+  const centerDistTol = unifiedFanoutTolerance($('cfgCenterDistTol').value);
+  if (centerDistTol === null) { alert('扇出中心距容差必须是有限非负数，单位 mil'); return; }
   const rules = {
     version: '2.0-unified',
     exportTime: new Date().toISOString(),
@@ -88,7 +90,7 @@ function exportMasterRules() {
     },
     fanout: {
       geomTol: parseFloat($('cfgGeomTol')?.value) || 0.5,
-      centerDistTol: parseFloat($('cfgCenterDistTol')?.value) || 1.0
+      centerDistTol
     },
     fanoutSchemes: State.rules.fanoutSchemes,
     pourRule1: State.rules.pourRule1,
@@ -114,6 +116,7 @@ function handleRulesFile(e) {
       const decoded = decodeTxt(ev.target.result);
       const r = JSON.parse(decoded.text);
       PourThresholds.snapshot(r);
+      if (r.fanout && Object.prototype.hasOwnProperty.call(r.fanout, 'centerDistTol') && unifiedFanoutTolerance(r.fanout.centerDistTol) === null) throw new Error('扇出中心距容差必须是有限非负数，单位 mil');
       if (r.traceLayers || r.rules || r.layers) {
         const traces = parseTraceRulesJson(r);
         if (traces.length) State.rules.traceLayers = traces;
@@ -123,6 +126,7 @@ function handleRulesFile(e) {
         reexpandAll();
       }
       if (r.fanoutSchemes) State.rules.fanoutSchemes = r.fanoutSchemes;
+      if (r.fanout && r.fanout.centerDistTol != null) $('cfgCenterDistTol').value = r.fanout.centerDistTol;
       if (r.diffLayerTol && $('cfgDiffLayerTol')) $('cfgDiffLayerTol').value = r.diffLayerTol;
       if (r.diffTotalTol && $('cfgDiffTol')) $('cfgDiffTol').value = r.diffTotalTol;
       if (r.layerCount && $('cfgLayerCount')) $('cfgLayerCount').value = r.layerCount;
@@ -363,10 +367,11 @@ function handleFanoutRulesFile(e) {
       const decoded = decodeTxt(ev.target.result);
       const res = parseAndRepairFanoutJson(decoded.text);
       if (res.success && res.schemes && res.schemes.length > 0) {
-        State.rules.fanoutSchemes = res.schemes;
         const meta = res.meta || {};
+        if (meta.centerDistTolMil != null && unifiedFanoutTolerance(meta.centerDistTolMil) === null) throw new Error('扇出中心距容差必须是有限非负数，单位 mil');
+        State.rules.fanoutSchemes = res.schemes;
         if (meta.geomTolMil && $('cfgGeomTol')) $('cfgGeomTol').value = meta.geomTolMil;
-        if (meta.centerDistTolMil && $('cfgCenterDistTol')) $('cfgCenterDistTol').value = meta.centerDistTolMil;
+        if (meta.centerDistTolMil != null && $('cfgCenterDistTol')) $('cfgCenterDistTol').value = meta.centerDistTolMil;
         renderFanoutSchemesGrid();
         if (State.rawText) runMasterInspection();
         if (res.recovered) {

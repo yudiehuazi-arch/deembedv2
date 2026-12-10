@@ -132,7 +132,7 @@
     document.getElementById('modalR1Title').textContent = '新增孔铺铜覆盖规则';
     document.getElementById('modalR1InpPadstack').value = 'HDI_045drill_ring3_1_4';
     document.getElementById('modalR1InpLayers').value = 'L1-L5';
-    document.getElementById('modalR1InpDist').value = U.number(50);
+    document.getElementById('modalR1InpDist').value = U.inputNumber(50);
     renderHistoryChips();
     openModal('modalRule1');
   }
@@ -143,7 +143,7 @@
     document.getElementById('modalR1Title').textContent = '编辑孔铺铜覆盖规则 #' + (idx + 1);
     document.getElementById('modalR1InpPadstack').value = r.padstack;
     document.getElementById('modalR1InpLayers').value = String(r.layers);
-    document.getElementById('modalR1InpDist').value = U.number(r.coverageRadius);
+    document.getElementById('modalR1InpDist').value = U.inputNumber(r.coverageRadius);
     renderHistoryChips();
     openModal('modalRule1');
   }
@@ -194,7 +194,7 @@
     document.getElementById('modalR2InpHdiRadius').value = '';
     document.getElementById('modalR2InpLayer').value = '02G01P';
     document.getElementById('modalR2InpSet').value = 'Shape';
-    document.getElementById('modalR2InpTol').value = U.number(30, 2);
+    document.getElementById('modalR2InpTol').value = U.inputNumber(30, 2);
     document.getElementById('modalR2TxtShape').value =
       'Item 2  < Shape >\n  Set: Shape\n  Subset: 02G01P\n  Area: 452.38934  (sq mil)\nExterior Boundary:\n  Arc seg: xy [23274.13, 27990.27]  xy [23274.13, 27990.27]\n    Center-xy: [23286.13, 27990.27] Radius (12.0000) CCW';
     document.getElementById('modalR2TxtShape').value = U.convertShapeText(document.getElementById('modalR2TxtShape').value, 'mil', State.dataUnit);
@@ -212,14 +212,14 @@
     enableRule2Inputs();
     document.getElementById('modalR2InpName').value = t.name;
     document.getElementById('modalR2InpPadstack').value = t.padstack;
-    document.getElementById('modalR2InpDiffDist').value = optionalPositive(t.differentialCenterDistance) ? U.number(t.differentialCenterDistance) : '';
-    document.getElementById('modalR2InpHdiRadius').value = optionalPositive(t.hdiSearchRadiusMm) ? U.number(t.hdiSearchRadiusMm / 0.0254) : '';
+    document.getElementById('modalR2InpDiffDist').value = optionalPositive(t.differentialCenterDistance) ? U.inputNumber(t.differentialCenterDistance) : '';
+    document.getElementById('modalR2InpHdiRadius').value = optionalPositive(t.hdiSearchRadiusMm) ? U.inputNumber(t.hdiSearchRadiusMm / 0.0254) : '';
     document.getElementById('modalR2InpLayer').value = t.layer;
     document.getElementById('modalR2InpSet').value = normalizeRule2Set(t.set);
-    document.getElementById('modalR2InpTol').value = U.number(t.areaTolerance, 2);
+    document.getElementById('modalR2InpTol').value = U.inputNumber(t.areaTolerance, 2);
     document.getElementById('modalR2TxtShape').value = typeof t.rawShapeText === 'string'
       ? U.convertShapeText(t.rawShapeText, t.rawShapeUnit || 'mil', State.dataUnit)
-      : ('Item 1  < Shape >\n  Subset: ' + t.layer + '\n  Area: ' + U.number(t.expectedArea, 2) + ' (' + U.unit(2) + ')');
+      : ('Item 1  < Shape >\n  Subset: ' + t.layer + '\n  Area: ' + U.inputNumber(t.expectedArea, 2) + ' (' + U.unit(2) + ')');
     previewModalShape();
     renderHistoryChips();
     openModal('modalRule2');
@@ -338,7 +338,7 @@
     document.getElementById('modalR3InpTraceLayer').value = '19IS08';
     document.getElementById('modalR3InpUpperRef').value = '08IS03';
     document.getElementById('modalR3InpLowerRef').value = 'Bottom';
-    document.getElementById('modalR3InpMargin').value = U.number(50);
+    document.getElementById('modalR3InpMargin').value = U.inputNumber(50);
     renderHistoryChips();
     openModal('modalRule3');
   }
@@ -351,7 +351,7 @@
     document.getElementById('modalR3InpTraceLayer').value = r.traceLayer;
     document.getElementById('modalR3InpUpperRef').value = r.upperRefLayer || '';
     document.getElementById('modalR3InpLowerRef').value = r.lowerRefLayer || '';
-    document.getElementById('modalR3InpMargin').value = U.number(r.minMargin);
+    document.getElementById('modalR3InpMargin').value = U.inputNumber(r.minMargin);
     renderHistoryChips();
     openModal('modalRule3');
   }
@@ -460,12 +460,12 @@
     if (typeof data.smallCopperAreaThreshold === 'number') {
       State.smallCopperAreaThreshold = data.smallCopperAreaThreshold;
       var inp4 = document.getElementById('rule4InpArea');
-      if (inp4) inp4.value = U.number(State.smallCopperAreaThreshold, 2);
+      if (inp4) inp4.value = U.inputNumber(State.smallCopperAreaThreshold, 2);
     }
     if (typeof data.minArcRadius === 'number') {
       State.minArcRadius = data.minArcRadius;
       var inp5 = document.getElementById('rule5InpRadius');
-      if (inp5) inp5.value = U.number(State.minArcRadius);
+      if (inp5) inp5.value = U.inputNumber(State.minArcRadius);
     }
     if (data.history && typeof data.history === 'object') {
       State.history = Object.assign(State.history, data.history);
@@ -541,8 +541,8 @@
 
     var inp4 = document.getElementById('rule4InpArea');
     var inp5 = document.getElementById('rule5InpRadius');
-    if (inp4) inp4.value = U.number(500, 2);
-    if (inp5) inp5.value = U.number(10);
+    if (inp4) inp4.value = U.inputNumber(500, 2);
+    if (inp5) inp5.value = U.inputNumber(10);
 
     try { localStorage.removeItem('pcb_pour_saved_rules'); } catch (e) {}
 

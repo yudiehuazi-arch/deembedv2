@@ -9,6 +9,10 @@
   function unit(power) { return power === 2 ? 'sq ' + label() : label(); }
   function fromMil(value, power, target) { return Number(value) / Math.pow(scale(target), power || 1); }
   function toMil(value, power, source) { return Number(value) * Math.pow(scale(source), power || 1); }
+  function inputNumber(value, power, target) {
+    var result = fromMil(value, power, target);
+    return isFinite(result) ? String(result) : '—';
+  }
   function number(value, power, target) {
     var result = fromMil(value, power, target);
     return isFinite(result) ? String(Number(result.toPrecision(10))) : '—';
@@ -21,13 +25,13 @@
       var mil = toMil(value, kind === 2 ? 2 : 1);
       return String(kind === 'mm' ? mil * 0.0254 : mil);
     }
-    return number(kind === 'mm' ? Number(value) / 0.0254 : value, kind === 2 ? 2 : 1);
+    return inputNumber(kind === 'mm' ? Number(value) / 0.0254 : value, kind === 2 ? 2 : 1);
   }
   function convertShapeText(text, from, to) {
     var ratio = scale(from) / scale(to);
     if (ratio === 1) return text;
     var n = '[-+]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][-+]?\\d+)?';
-    function convert(value, factor) { var n = Number(value) * factor; return Math.abs(n) < 1e-5 ? n.toFixed(16).replace(/0+$/, '').replace(/\.$/, '') : String(Number(n.toPrecision(12))); }
+    function convert(value, factor) { var n = Number(value) * factor; if (!Number.isFinite(n)) throw new Error('模板数值超出单位转换范围'); return String(n); }
     return String(text).replace(new RegExp('(\\b(?:Origin-xy|Center-xy|xy|Location):?\\s*\\[\\s*)(' + n + ')(\\s*,\\s*)(' + n + ')(\\s*\\])', 'gi'),
       function (_, a, x, b, y, c) { return a + convert(x, ratio) + b + convert(y, ratio) + c; })
       .replace(new RegExp('(\\bArea:\\s*)(' + n + ')', 'gi'), function (_, prefix, value) { return prefix + convert(value, ratio * ratio); })
@@ -58,14 +62,21 @@
     var sel = document.getElementById('selPourDataUnit');
     var next = sel.value, old = State.dataUnit;
     if (!labels[next] || next === old) return;
+    var updates = [], shapeInput = document.getElementById('modalR2TxtShape');
+    try {
+      [['rule4InpArea', 2], ['rule5InpRadius', 1], ['modalR1InpDist', 1], ['modalR2InpDiffDist', 1],
+        ['modalR2InpHdiRadius', 1], ['modalR2InpTol', 2], ['modalR3InpMargin', 1]].forEach(function (entry) {
+        var el = document.getElementById(entry[0]);
+        if (el && el.value !== '' && isFinite(Number(el.value))) {
+          var mil = toMil(el.value, entry[1], old), converted = fromMil(mil, entry[1], next);
+          if (!Number.isFinite(mil) || !Number.isFinite(converted)) throw new Error('规则数值超出单位转换范围');
+          updates.push([el, String(converted)]);
+        }
+      });
+      if (shapeInput && shapeInput.value) updates.push([shapeInput, convertShapeText(shapeInput.value, old, next)]);
+    } catch (error) { sel.value = old; root.alert('单位未更改：' + error.message); return; }
     if (root.cancelCopperChecks) root.cancelCopperChecks();
-    [['rule4InpArea', 2], ['rule5InpRadius', 1], ['modalR1InpDist', 1], ['modalR2InpDiffDist', 1],
-      ['modalR2InpHdiRadius', 1], ['modalR2InpTol', 2], ['modalR3InpMargin', 1]].forEach(function (entry) {
-      var el = document.getElementById(entry[0]);
-      if (el && el.value !== '' && isFinite(Number(el.value))) el.value = number(toMil(el.value, entry[1], old), entry[1], next);
-    });
-    var shapeInput = document.getElementById('modalR2TxtShape');
-    if (shapeInput && shapeInput.value) shapeInput.value = convertShapeText(shapeInput.value, old, next);
+    updates.forEach(function (item) { item[0].value = item[1]; });
     State.dataUnit = next;
     updateLabels();
     if (root.renderAllRuleTables) root.renderAllRuleTables();
@@ -89,7 +100,7 @@
     if (selector && labels[unit]) { selector.value = unit; onChange(); }
   }
   root.PourUnits = { select: select, scale: scale, label: label, unit: unit, fromMil: fromMil, toMil: toMil,
-    number: number, text: text, historyValue: historyValue, convertShapeText: convertShapeText, formatEngineText: formatEngineText, updateLabels: updateLabels };
+    number: number, inputNumber: inputNumber, text: text, historyValue: historyValue, convertShapeText: convertShapeText, formatEngineText: formatEngineText, updateLabels: updateLabels };
   var selector = document.getElementById('selPourDataUnit');
   if (selector) selector.addEventListener('change', onChange);
   updateLabels();

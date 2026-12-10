@@ -268,9 +268,9 @@
       var copy = Object.assign({}, scheme, { unit: unit, description: root.formatFanoutDescription(scheme.description || '') });
       copy.vias = (scheme.vias || []).map(function (via) {
         return Object.assign({}, via, {
-          x: Number(root.formatFanoutNumber(via.x)),
-          y: Number(root.formatFanoutNumber(via.y)),
-          drill: Number(root.formatFanoutNumber(via.drill || 0))
+          x: root.fanoutMilToUnit(via.x),
+          y: root.fanoutMilToUnit(via.y),
+          drill: root.fanoutMilToUnit(via.drill || 0)
         });
       });
       return copy;
@@ -336,8 +336,8 @@
     if (!tbody) return;
     tbody.innerHTML = State.modalVias.map(function (v, idx) {
       return '<tr><td style="font-weight:700">#' + (v.id || (idx + 1)) + '</td>' +
-        '<td><input type="number" data-no-persist step="any" value="' + root.formatFanoutNumber(v.x) + '" style="width:86px;padding:2px 4px;font-size:11px" onchange="updateModalVia(' + idx + ', \'x\', this.value)"></td>' +
-        '<td><input type="number" data-no-persist step="any" value="' + root.formatFanoutNumber(v.y) + '" style="width:86px;padding:2px 4px;font-size:11px" onchange="updateModalVia(' + idx + ', \'y\', this.value)"></td>' +
+        '<td><input type="number" data-no-persist step="any" value="' + root.fanoutMilToUnit(v.x) + '" style="width:86px;padding:2px 4px;font-size:11px" onchange="updateModalVia(' + idx + ', \'x\', this.value)"></td>' +
+        '<td><input type="number" data-no-persist step="any" value="' + root.fanoutMilToUnit(v.y) + '" style="width:86px;padding:2px 4px;font-size:11px" onchange="updateModalVia(' + idx + ', \'y\', this.value)"></td>' +
         '<td><input type="text" data-no-persist value="' + escapeHtml(v.padstack) + '" style="width:160px;padding:2px 4px;font-size:11px" onchange="updateModalVia(' + idx + ', \'padstack\', this.value)"></td>' +
         '<td><input type="text" data-no-persist value="' + escapeHtml(v.net || '') + '" style="width:70px;padding:2px 4px;font-size:11px" onchange="updateModalVia(' + idx + ', \'net\', this.value)"></td>' +
         '<td><input type="text" data-no-persist value="' + escapeHtml(v.role || '') + '" style="width:90px;padding:2px 4px;font-size:11px" onchange="updateModalVia(' + idx + ', \'role\', this.value)"></td>' +

@@ -102,7 +102,7 @@ function renderDashboard() {
       $(detailId).textContent = '未导入对应 .txt 检查数据';
       return;
     }
-    if (r && r.unchecked) { $(scoreId).textContent = '--'; $(barId).style.width = '0%'; $(badgeId).className = 'tag-badge'; $(badgeId).textContent = '未检查'; $(detailId).textContent = '没有可判定的铜皮检查项'; return; }
+    if (r && r.unchecked) { $(scoreId).textContent = '--'; $(barId).style.width = '0%'; $(badgeId).className = 'tag-badge'; $(badgeId).textContent = '未检查'; $(detailId).textContent = r.uncheckedReason || '没有可判定的铜皮检查项'; return; }
     const bad = r.checks.filter(c => !c.pass).length;
     $(scoreId).textContent = `${r.score}%`;
     $(barId).style.width = `${r.score}%`;
@@ -262,7 +262,7 @@ function renderModularViews() {
   if ($('pnlModTrace')) $('pnlModTrace').innerHTML = `走线检查：线宽组合、总线长、差分逐层与总长线长差。健康分 <b>${State.results.trace.score}%</b>。`;
   if ($('pnlModCopper')) $('pnlModCopper').innerHTML = `约束检查：反焊盘、产品板非功能焊盘与 Padstack 连接层。健康分 <b>${State.results.copper.score}%</b>。`;
   if ($('pnlModDfm')) $('pnlModDfm').innerHTML = `DFM 检查：孔-孔、线-孔间距，盲埋孔按 Padstack Defined 穿层过滤${State.dfmSkippedPairs ? `，排除 ${State.dfmSkippedPairs} 处非穿层对偶` : ''}），共检出 <b>${State.results.dfm.checks.length}</b> 处间隙隐患。当前 DFM 健康分 <b>${State.results.dfm.score}%</b>。`;
-  if ($('pnlModFanout')) $('pnlModFanout').innerHTML = `扇出检查：聚类 <b>${State.results.fanout.checks.length}</b> 个孔群。健康分 <b>${State.results.fanout.score}%</b>。`;
+  if ($('pnlModFanout')) $('pnlModFanout').innerHTML = `扇出检查：聚类 <b>${State.results.fanout.checks.length}</b> 个孔群。健康分 <b>${State.results.fanout.unchecked ? '未检查' : State.results.fanout.score + '%'}</b>。`;
   if ($('pnlModPour')) $('pnlModPour').innerHTML = `铜皮检查：孔铺铜、异型铜皮、参考层投影与邻近铜、碎铜、圆弧。健康分 <b>${State.results.pour.unchecked ? '未检查' : State.results.pour.score + '%'}</b>。`;
 }
 

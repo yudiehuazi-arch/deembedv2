@@ -213,7 +213,7 @@
     const type = typeM ? typeM[1].trim() : 'Shape(Static)';
     const netM = block.match(/Net:\s*([^\r\n]+)/i);
     const net = netM ? netM[1].trim() : '';
-    const areaM = block.match(/Area:\s*([\d\.\-]+)/i);
+    const areaM = block.match(/Area:\s*([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?)/i);
     const area = areaM ? parseFloat(areaM[1]) * scale * scale : 0;
 
     const parsedBoundary = parseShapeBoundary(block);

@@ -29,13 +29,14 @@
     State.inspectionLibrarySignature = '';
     State.resultsStale = false;
     State.inspectionDataUnit = '';
+    State.inspectionDistToleranceMil = null;
     State.unitResultsStale = false;
     State.reviewedClusters.clear();
     State.selectedClusterId = null;
     State.selectedTraceId = null;
     State.canvas.returnPosition = null;
     State.canvas.hasInitialFit = false;
-    ['fanoutLibraryStaleNotice', 'fanoutUnitStaleNotice'].forEach(function (id) {
+    ['fanoutLibraryStaleNotice', 'fanoutUnitStaleNotice', 'fanoutToleranceStaleNotice'].forEach(function (id) {
       var el = document.getElementById(id);
       if (el) el.hidden = true;
     });

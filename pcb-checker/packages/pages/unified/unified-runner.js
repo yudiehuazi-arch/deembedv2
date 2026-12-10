@@ -374,6 +374,11 @@ function runDfmEngine(ctx) {
   return dfmChecks;
 }
 
+function unifiedFanoutTolerance(raw) {
+  if (raw == null || String(raw).trim() === '') return null;
+  const value = Number(raw);
+  return Number.isFinite(value) && value >= 0 ? value : null;
+}
 /** 扇出方案检查：出线信号孔触发与方案拓扑匹配。结果写入 State.results 并返回缺陷条目。 */
 function runFanoutEngine(ctx) {
   const { tDfmFanout, parsedDfmFanout } = ctx;
@@ -381,9 +386,11 @@ function runFanoutEngine(ctx) {
   // ENGINE 4: 扇出方案检查 (共用 ③ DFM 与扇出方案数据框 tDfmFanout)
   // ==========================================
   const fanoutChecks = [];
+  for (const id of State.reviewedSet) if (String(id).startsWith('fanout_unit_')) State.reviewedSet.delete(id);
   const fanoutEngine = (typeof FanoutChecker !== 'undefined') ? FanoutChecker : null;
-  if (tDfmFanout && fanoutEngine && parsedDfmFanout.vias.length > 0) {
-    const centerDistTolMil = parseFloat($('cfgCenterDistTol')?.value) || 1.0;
+  const centerDistTolMil = unifiedFanoutTolerance($('cfgCenterDistTol')?.value);
+  const unchecked = Boolean(tDfmFanout) && centerDistTolMil === null;
+  if (tDfmFanout && fanoutEngine && parsedDfmFanout.vias.length > 0 && !unchecked) {
 
     const fanoutLib = new fanoutEngine.FanoutLibrary();
     if (State.rules.fanoutSchemes && State.rules.fanoutSchemes.length > 0) {
@@ -444,9 +451,9 @@ function runFanoutEngine(ctx) {
   }
   State.results.fanout = {
     hasData: Boolean(tDfmFanout),
-    pass: fanoutChecks.every(c => c.pass),
-    checks: fanoutChecks,
-    score: fanoutChecks.length === 0 ? 100 : Math.round((fanoutChecks.filter(c => c.pass).length / fanoutChecks.length) * 100)
+    pass: unchecked ? null : fanoutChecks.every(c => c.pass),
+    checks: fanoutChecks, unchecked, uncheckedReason: unchecked ? '扇出中心距容差必须是有限非负数，单位 mil' : '',
+    score: unchecked ? null : (fanoutChecks.length === 0 ? 100 : Math.round((fanoutChecks.filter(c => c.pass).length / fanoutChecks.length) * 100))
   };
   return fanoutChecks;
 }

@@ -9,22 +9,29 @@
 
   function syncDistTolerance() {
     var input = document.getElementById('inpDistTol');
-    var value = parseFloat(input && input.value);
-    if (isFinite(value) && value > 0) State.distToleranceMil = root.fanoutUnitToMil(value);
-    State.distTolerance = State.distToleranceMil;
+    var raw = input ? input.value : '', value = raw === '' ? NaN : Number(raw);
+    var mil = Number.isFinite(value) && value >= 0 ? root.fanoutUnitToMil(value) : NaN;
+    var valid = Number.isFinite(mil) && mil >= 0;
+    var notice = document.getElementById('fanoutToleranceStaleNotice');
+    if (notice) notice.hidden = State.inspectionDistToleranceMil == null || (valid && mil === State.inspectionDistToleranceMil);
+    if (!valid) return false;
+    State.distToleranceMil = mil;
+    State.distTolerance = mil;
+    return true;
   }
 
   function setDistTol(value, unit) {
     State.distToleranceMil = root.fanoutUnitToMil(value, unit || State.dataUnit);
     State.distTolerance = State.distToleranceMil;
     syncFanoutRuleUnitUI();
+    syncDistTolerance();
   }
 
   function syncFanoutRuleUnitUI() {
     var definition = root.getFanoutUnitDefinition();
     var toleranceInput = document.getElementById('inpDistTol');
     if (toleranceInput) {
-      toleranceInput.value = root.formatFanoutNumber(State.distToleranceMil);
+      toleranceInput.value = String(root.fanoutMilToUnit(State.distToleranceMil));
       toleranceInput.step = definition.value === 'micron' ? '0.1' : (definition.value === 'mil' ? '0.1' : '0.0001');
     }
     var toleranceChips = document.getElementById('historyDistTolChips');

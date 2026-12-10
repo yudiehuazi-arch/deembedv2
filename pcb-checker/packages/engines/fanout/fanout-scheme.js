@@ -12,7 +12,6 @@ var parser = (typeof module === "object" && module.exports) ? require("./fanout-
   var MM_PER_MIL = parser.MM_PER_MIL;
   var MIL_PER_MM = parser.MIL_PER_MM;
   var dist2D = parser.dist2D;
-  var roundN = parser.roundN;
   var parseViaData = parser.parseViaData;
   var isSignalVia = parser.isSignalVia;
   var syncLibraryPadstackColors = palette.syncLibraryPadstackColors;
@@ -90,8 +89,8 @@ var parser = (typeof module === "object" && module.exports) ? require("./fanout-
         unit: 'mil',
         vias: this.vias.map(v => ({
           id: v.id,
-          x: roundN(v.x, 4),
-          y: roundN(v.y, 4),
+          x: v.x,
+          y: v.y,
           padstack: v.padstack,
           net: v.net,
           role: v.role,
