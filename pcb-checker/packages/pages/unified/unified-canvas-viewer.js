@@ -473,17 +473,17 @@ function renderUnifiedCanvasReviewBox(checkId) {
     ${!chk.pass ? `
       <div style="${barBg}border-radius:6px;padding:8px 10px;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;gap:8px">
         <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;font-weight:700;color:${isReviewed ? '#6ee7b7' : '#fde68a'};margin:0">
-          <input type="checkbox" id="chkUnifiedSpatialReview" ${isReviewed ? 'checked' : ''} onchange="toggleReview('${chk.id}', this.checked)" style="width:15px;height:15px;cursor:pointer;accent-color:#10b981">
+          <input type="checkbox" id="chkUnifiedSpatialReview" ${isReviewed ? 'checked' : ''} data-check-id="${escHtml(chk.id)}" onchange="toggleReview(this.dataset.checkId, this.checked)" style="width:15px;height:15px;cursor:pointer;accent-color:#10b981">
           <span>${isReviewed ? '已复核，清单已同步' : '勾选复核此异常'}</span>
         </label>
-        <button class="btn small" onclick="toggleReview('${chk.id}', ${!isReviewed})" style="padding:3px 9px;font-size:11px;border:none;background:${isReviewed ? 'rgba(51,65,85,.9)' : '#10b981'};color:#fff">
+        <button class="btn small" data-check-id="${escHtml(chk.id)}" onclick="toggleReview(this.dataset.checkId, ${!isReviewed})" style="padding:3px 9px;font-size:11px;border:none;background:${isReviewed ? 'rgba(51,65,85,.9)' : '#10b981'};color:#fff">
           ${isReviewed ? '取消复核' : ' 确认复核'}
         </button>
       </div>
     ` : ''}
     <div style="font-size:12px;color:#cbd5e1;line-height:1.55;margin-bottom:8px">
       <div>物理层: <strong style="color:#cbd5e1">${escHtml(chk.layer || '-')}</strong> | 检查项: <strong>${escHtml(chk.item || '-')}</strong></div>
-      <div>实测 vs 规则: <strong style="font-family:var(--mono);color:#fef08a">${chk.actual || '-'}</strong> / <span style="font-family:var(--mono)">${chk.rule || '-'}</span></div>
+      <div>实测 vs 规则: <strong style="font-family:var(--mono);color:#fef08a">${escHtml(chk.actual ?? '-')}</strong> / <span style="font-family:var(--mono)">${escHtml(chk.rule ?? '-')}</span></div>
       <div style="margin-top:4px;color:#94a3b8">${escHtml(chk.reason || '')}</div>
     </div>
     <div style="display:flex;justify-content:flex-end">

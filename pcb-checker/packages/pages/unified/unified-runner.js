@@ -475,6 +475,11 @@ function runMasterInspection() {
     return;
   }
 
+  // 复核属于上一次检查快照，重新检查后不得继承到相同 ID 的新结果。
+  State.reviewedSet.clear();
+  State.canvas.activeReviewCheckId = null;
+  State.canvas.highlightTarget = null;
+  if ($('unifiedCanvasReviewBox')) $('unifiedCanvasReviewBox').style.display = 'none';
   $('kpiViaCount').textContent = State.elements.vias.length;
   $('kpiTraceCount').textContent = State.elements.traces.length;
   $('kpiShapeCount').textContent = State.elements.shapes.length;

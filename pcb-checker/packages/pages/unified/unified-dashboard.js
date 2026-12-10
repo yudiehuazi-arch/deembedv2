@@ -144,7 +144,7 @@ function renderDashboard() {
     pnlRisk.innerHTML = fails.slice(0, 5).map(f => `
       <div style="background:#fef2f2;border:1px solid #fecaca;border-left:4px solid #ef4444;padding:8px 12px;border-radius:4px">
         <div style="display:flex;justify-content:space-between;align-items:center">
-          <b><span class="cat-pill ${f.category}">${escHtml(f.categoryName)}</span> ${escHtml(f.target)}</b>
+          <b><span class="cat-pill ${escHtml(f.category)}">${escHtml(f.categoryName)}</span> ${escHtml(f.target)}</b>
           <span class="tag-badge bad">${escHtml(f.item)}</span>
         </div>
         <div style="color:#6b7280;font-size:12px;margin-top:4px">${escHtml(f.reason)}</div>
@@ -153,7 +153,7 @@ function renderDashboard() {
   }
 
   // Layer & Net Rankings
-  const layerCounts = {};
+  const layerCounts = Object.create(null);
   fails.forEach(f => { layerCounts[f.layer] = (layerCounts[f.layer] || 0) + 1; });
   const sortedLayers = Object.entries(layerCounts).sort((a,b) => b[1] - a[1]);
 
@@ -206,9 +206,9 @@ function renderMasterDefectsTable() {
     return `
       <tr class="${rowClass} ${reviewedClass}">
         <td style="text-align:center">
-          ${!c.pass ? `<input type="checkbox" ${isReviewed ? 'checked' : ''} onchange="toggleReview('${c.id}')">` : '-'}
+          ${!c.pass ? `<input type="checkbox" ${isReviewed ? 'checked' : ''} data-check-id="${escHtml(c.id)}" onchange="toggleReview(this.dataset.checkId)">` : '-'}
         </td>
-        <td><span class="cat-pill ${c.category}">${escHtml(c.categoryName)}</span></td>
+        <td><span class="cat-pill ${escHtml(c.category)}">${escHtml(c.categoryName)}</span></td>
         <td><b>${escHtml(c.target)}</b></td>
         <td><span class="tag-badge info">${escHtml(c.layer)}</span></td>
         <td>${escHtml(c.item)}</td>
@@ -218,7 +218,7 @@ function renderMasterDefectsTable() {
         </td>
         <td style="color:#6b7280">${escHtml(c.reason)}</td>
         <td style="text-align:center">
-          <button class="btn sec small" style="background:#2563eb;color:#ffffff;font-weight:600;padding:3px 10px;border:none" onclick="locateDefectInCanvas('${c.category}', '${c.id}')">定位</button>
+          <button class="btn sec small" style="background:#2563eb;color:#ffffff;font-weight:600;padding:3px 10px;border:none" data-category="${escHtml(c.category)}" data-check-id="${escHtml(c.id)}" onclick="locateDefectInCanvas(this.dataset.category, this.dataset.checkId)">定位</button>
         </td>
       </tr>
     `;
@@ -278,7 +278,7 @@ function renderAnalysisGuidance() {
 
   // Top summary chips
   const catCounts = { trace: 0, copper: 0, dfm: 0, fanout: 0, pour: 0 };
-  const layerCounts = {};
+  const layerCounts = Object.create(null);
   fails.forEach(f => {
     layerCounts[f.layer] = (layerCounts[f.layer] || 0) + 1;
     catCounts[f.category] = (catCounts[f.category] || 0) + 1;
@@ -332,14 +332,14 @@ function renderAnalysisGuidance() {
     tbodyTarget.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:24px;color:#059669">未检出任何目标对象缺陷</td></tr>';
   } else {
     tbodyTarget.innerHTML = targetList.map((t) => {
-      const catPills = Array.from(t.categories).map(c => `<span class="tag-badge info" style="margin:1px 2px">${c}</span>`).join('');
+      const catPills = Array.from(t.categories).map(c => `<span class="tag-badge info" style="margin:1px 2px">${escHtml(c)}</span>`).join('');
       const layerStr = Array.from(t.layers).join(', ');
       const isAllReviewed = t.defects.every(d => State.reviewedSet.has(d.id));
 
       const defectItemsHtml = t.defects.map(d => `
         <div style="padding:4px 0;border-bottom:1px dashed #e3e8ef;font-size:12px">
-          <span class="cat-pill ${d.category}">${d.categoryName}</span>
-          <b>${escHtml(d.item)}</b> [${escHtml(d.layer)}]: 实测 <code style="color:#111827;background:#f1f5f9;padding:1px 4px;border-radius:3px">${d.actual}</code> vs 规则 <code style="background:#f1f5f9;padding:1px 4px;border-radius:3px">${d.rule}</code>
+          <span class="cat-pill ${escHtml(d.category)}">${escHtml(d.categoryName)}</span>
+          <b>${escHtml(d.item)}</b> [${escHtml(d.layer)}]: 实测 <code style="color:#111827;background:#f1f5f9;padding:1px 4px;border-radius:3px">${escHtml(d.actual)}</code> vs 规则 <code style="background:#f1f5f9;padding:1px 4px;border-radius:3px">${escHtml(d.rule)}</code>
           <div style="color:#6b7280;margin-top:2px"> ${escHtml(d.reason)}</div>
         </div>
       `).join('');
@@ -347,10 +347,10 @@ function renderAnalysisGuidance() {
       return `
         <tr>
           <td><b style="color:#2563eb">${escHtml(t.target)}</b></td>
-          <td><span class="tag-badge info">${t.targetType}</span></td>
+          <td><span class="tag-badge info">${escHtml(t.targetType)}</span></td>
           <td><span class="tag-badge bad" style="font-weight:700">${t.defectCount} 处</span></td>
           <td>${catPills}</td>
-          <td><span style="font-family:var(--mono);color:#6b7280">${layerStr}</span></td>
+          <td><span style="font-family:var(--mono);color:#6b7280">${escHtml(layerStr)}</span></td>
           <td>${defectItemsHtml}</td>
           <td style="text-align:center">
             ${isAllReviewed ? '<span class="tag-badge ok">已复核</span>' : '<span class="tag-badge warn">待复核</span>'}
@@ -401,8 +401,8 @@ function renderAnalysisGuidance() {
       return `
         <tr>
           <td>
-            <span class="cat-pill ${r.category}">${r.categoryName}</span>
-            <div style="font-weight:700;margin-top:4px;color:#111827">${r.item}</div>
+            <span class="cat-pill ${escHtml(r.category)}">${escHtml(r.categoryName)}</span>
+            <div style="font-weight:700;margin-top:4px;color:#111827">${escHtml(r.item)}</div>
           </td>
           <td><span class="tag-badge bad" style="font-size:12px;font-weight:700">${r.targets.length} 条</span></td>
           <td>
@@ -410,7 +410,7 @@ function renderAnalysisGuidance() {
             <div style="font-size:12px;color:#6b7280;margin-bottom:4px"><b>对应目标对象明细:</b></div>
             <div>${targetPills}</div>
           </td>
-          <td><span class="tag-badge info">${layerStr}</span></td>
+          <td><span class="tag-badge info">${escHtml(layerStr)}</span></td>
           <td style="font-size:12px;color:#6b7280">${guidance}</td>
         </tr>
       `;

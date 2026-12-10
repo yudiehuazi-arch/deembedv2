@@ -234,6 +234,10 @@ function clearUnifiedData() {
   State.rawText = '';
   State.elements = { vias: [], traces: [], shapes: [], layers: [] };
   State.allChecks = [];
+  State.reviewedSet.clear();
+  State.canvas.activeReviewCheckId = null;
+  State.canvas.highlightTarget = null;
+  if ($('unifiedCanvasReviewBox')) $('unifiedCanvasReviewBox').style.display = 'none';
   State.results = {
     trace:  { pass: true, checks: [], score: 100, hasData: false },
     copper: { pass: true, checks: [], score: 100, hasData: false },
