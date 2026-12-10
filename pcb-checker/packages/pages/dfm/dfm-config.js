@@ -290,7 +290,7 @@
       alert('请先导入或加载 PCB 坐标数据');
       return;
     }
-
+    try { Units.validateThresholds(); } catch (error) { invalidateCheckResult(error.message); alert(error.message); return; }
     var btn = $('btnRunCheck');
     var origBtnText = btn ? btn.innerHTML : '';
     if (btn) {
@@ -300,8 +300,8 @@
     if ($('runHint')) $('runHint').textContent = '正在执行空间网格索引与几何求距...';
 
     var doCheck = function () {
-      var threshGnd = Units.inputMil('inpThresholdGnd', 6) || 6;
-      var threshSig = Units.inputMil('inpThresholdSignal', 6) || 6;
+      var threshGnd = Units.inputMil('inpThresholdGnd', 6);
+      var threshSig = Units.inputMil('inpThresholdSignal', 6);
       var mode = $('selMode').value;
       var gndPadDiam = Units.inputMil('inpGndPadDiam', 7.906) || 7.906;
       var sigPadDiam = Units.inputMil('inpSignalPadDiam', 9.94) || 9.94;

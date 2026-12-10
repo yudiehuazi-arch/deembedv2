@@ -136,7 +136,7 @@ test('【保存规则到本地 (JSON)】整页规则导出功能验证', () => {
 
 test('【从本地文件读取约束 (JSON)】规则导入与一键恢复验证', () => {
   const customRulePack = {
-    version: '1.0',
+    version: '1.0', hdiRadiusUnit: 'mm',
     tool: 'pcb_pour_checker',
     viaCoverageRules: [
       { id: 'custom_cov_1', padstack: 'TEST_CUSTOM_VIA_STACK', layers: 'L1-L12', coverageRadius: 60.0 }

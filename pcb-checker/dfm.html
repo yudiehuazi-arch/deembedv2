@@ -4,12 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>PCB 加工能力与空间间距检查工具</title>
-<link rel="stylesheet" href="assets/styles/tokens.css?v=112">
-<link rel="stylesheet" href="assets/styles/eda-shell.css?v=112">
-<link rel="stylesheet" href="assets/styles/eda-dock.css?v=112">
-<link rel="stylesheet" href="assets/styles/components.css?v=112">
-<link rel="stylesheet" href="assets/styles/pages/dfm.css?v=112"><link rel="stylesheet" href="assets/styles/check-guide.css?v=112">
-<link rel="stylesheet" href="assets/styles/pages/dfm-panels.css?v=112">
+<link rel="stylesheet" href="assets/styles/tokens.css?v=113">
+<link rel="stylesheet" href="assets/styles/eda-shell.css?v=113">
+<link rel="stylesheet" href="assets/styles/eda-dock.css?v=113">
+<link rel="stylesheet" href="assets/styles/components.css?v=113">
+<link rel="stylesheet" href="assets/styles/pages/dfm.css?v=113"><link rel="stylesheet" href="assets/styles/check-guide.css?v=113">
+<link rel="stylesheet" href="assets/styles/pages/dfm-panels.css?v=113">
 </head>
 <body class="eda-workbench">
 
@@ -223,8 +223,8 @@
             <tbody id="layerRuleDefaultBody">
               <tr data-default style="background:var(--surface-subtle)">
                 <td><b>默认</b><div class="hint">其余未命中层</div></td>
-                <td><label class="sr-only" for="inpThresholdGnd">默认线到 GND 孔阈值</label><input type="number" id="inpThresholdGnd" value="4.01575" step="0.00001" min="0.1" style="width:100%"><div class="hist-bar" id="hist_thresh_gnd"></div></td>
-                <td><label class="sr-only" for="inpThresholdSignal">默认线到信号孔阈值</label><input type="number" id="inpThresholdSignal" value="5.04725" step="0.00001" min="0.1" style="width:100%"><div class="hist-bar" id="hist_thresh_sig"></div></td>
+                <td><label class="sr-only" for="inpThresholdGnd">默认线到 GND 孔阈值</label><input type="number" id="inpThresholdGnd" value="4.01575" step="0.00001" min="0" style="width:100%"><div class="hist-bar" id="hist_thresh_gnd"></div></td>
+                <td><label class="sr-only" for="inpThresholdSignal">默认线到信号孔阈值</label><input type="number" id="inpThresholdSignal" value="5.04725" step="0.00001" min="0" style="width:100%"><div class="hist-bar" id="hist_thresh_sig"></div></td>
                 <td><label class="sr-only" for="inpThresholdPadPair">默认 GND 孔盘到信号孔盘阈值</label><input type="number" id="inpThresholdPadPair" value="6.0" step="0.00001" min="0" style="width:100%" data-tip="GND 焊盘到信号焊盘空气间隙阈值，填 0 关闭"><div class="hist-bar" id="hist_thresh_padpair"></div></td>
                 <td class="lrHit" style="font-size:12px;color:var(--sub)">—</td>
                 <td></td>
@@ -609,27 +609,27 @@
 
 <div class="tooltip" id="canvasTooltip"></div>
 
-<script src="packages/shared/check-guide.js?v=112"></script><script src="packages/shared/dom-utils.js?v=112"></script>
-<script src="packages/geometry/pad-primitives.js?v=112"></script>
-<script src="packages/geometry/pad-region.js?v=112"></script>
-<script src="packages/engines/dfm/dfm-layers.js?v=112"></script>
-<script src="packages/engines/dfm/dfm-parser.js?v=112"></script><script src="packages/engines/dfm/dfm-via-pairs.js?v=112"></script>
-<script src="packages/engines/dfm/dfm-engine.js?v=112"></script>
-<script src="packages/engines/dfm/dfm-pattern.js?v=112"></script>
-<script src="packages/pages/dfm/dfm-units.js?v=112"></script><script src="packages/pages/dfm/dfm-config.js?v=112"></script>
-<script src="packages/pages/dfm/dfm-padstack-rules.js?v=112"></script>
-<script src="packages/pages/dfm/dfm-rule-export.js?v=112"></script>
-<script src="packages/pages/dfm/dfm-rules-io.js?v=112"></script>
-<script src="packages/pages/dfm/dfm-result-nav.js?v=112"></script>
-<script src="packages/pages/dfm/dfm-results-pairs.js?v=112"></script>
-<script src="packages/pages/dfm/dfm-results-ui.js?v=112"></script>
-<script src="packages/pages/dfm/dfm-pattern-ui.js?v=112"></script>
-<script src="packages/pages/dfm/dfm-pattern-filter-popover.js?v=112"></script>
-<script src="packages/pages/dfm/dfm-pattern-board.js?v=112"></script>
-<script src="packages/pages/dfm/dfm-pattern-modes.js?v=112"></script>
-<script src="packages/pages/dfm/dfm-canvas-vias.js?v=112"></script><script src="packages/pages/dfm/dfm-canvas-defects.js?v=112"></script><script src="packages/pages/dfm/dfm-canvas-viewer.js?v=112"></script>
-<script src="packages/shared/eda-tooltip.js?v=112"></script>
-<script src="packages/shared/eda-shell.js?v=112"></script>
-<script src="packages/shared/ui-prefs.js?v=112"></script>
+<script src="packages/shared/check-guide.js?v=113"></script><script src="packages/shared/dom-utils.js?v=113"></script>
+<script src="packages/geometry/pad-primitives.js?v=113"></script>
+<script src="packages/geometry/pad-region.js?v=113"></script>
+<script src="packages/engines/dfm/dfm-layers.js?v=113"></script>
+<script src="packages/engines/dfm/dfm-parser.js?v=113"></script><script src="packages/engines/dfm/dfm-via-pairs.js?v=113"></script>
+<script src="packages/engines/dfm/dfm-engine.js?v=113"></script>
+<script src="packages/engines/dfm/dfm-pattern.js?v=113"></script>
+<script src="packages/pages/dfm/dfm-units.js?v=113"></script><script src="packages/pages/dfm/dfm-config.js?v=113"></script>
+<script src="packages/pages/dfm/dfm-padstack-rules.js?v=113"></script>
+<script src="packages/pages/dfm/dfm-rule-export.js?v=113"></script>
+<script src="packages/pages/dfm/dfm-rules-io.js?v=113"></script>
+<script src="packages/pages/dfm/dfm-result-nav.js?v=113"></script>
+<script src="packages/pages/dfm/dfm-results-pairs.js?v=113"></script>
+<script src="packages/pages/dfm/dfm-results-ui.js?v=113"></script>
+<script src="packages/pages/dfm/dfm-pattern-ui.js?v=113"></script>
+<script src="packages/pages/dfm/dfm-pattern-filter-popover.js?v=113"></script>
+<script src="packages/pages/dfm/dfm-pattern-board.js?v=113"></script>
+<script src="packages/pages/dfm/dfm-pattern-modes.js?v=113"></script>
+<script src="packages/pages/dfm/dfm-canvas-vias.js?v=113"></script><script src="packages/pages/dfm/dfm-canvas-defects.js?v=113"></script><script src="packages/pages/dfm/dfm-canvas-viewer.js?v=113"></script>
+<script src="packages/shared/eda-tooltip.js?v=113"></script>
+<script src="packages/shared/eda-shell.js?v=113"></script>
+<script src="packages/shared/ui-prefs.js?v=113"></script>
 </body>
 </html>

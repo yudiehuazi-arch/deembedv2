@@ -399,7 +399,10 @@
   function removeModalVia(idx) { State.modalVias.splice(idx, 1); renderModalTable(); }
 
   function updateModalVia(idx, field, val) {
-    if (field === 'x' || field === 'y') State.modalVias[idx][field] = root.fanoutUnitToMil(parseFloat(val) || 0);
+    if (field === 'x' || field === 'y') {
+      if (!String(val).trim() || !Number.isFinite(Number(val)) || !Number.isFinite(root.fanoutUnitToMil(Number(val)))) { root.alert('坐标必须是有限数值'); renderModalTable(); return; }
+      State.modalVias[idx][field] = root.fanoutUnitToMil(Number(val));
+    }
     else State.modalVias[idx][field] = val.trim();
     updateModalPreview();
   }

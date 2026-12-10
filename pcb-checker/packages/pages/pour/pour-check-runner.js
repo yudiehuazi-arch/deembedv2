@@ -6,7 +6,7 @@
   if (typeof document === 'undefined') return;
 
   var State = root.State;
-  var WORKER_URL = 'packages/pages/pour/pour-check-worker.js?v=112';
+  var WORKER_URL = 'packages/pages/pour/pour-check-worker.js?v=113';
   var LARGE_FILE_LIMIT = 2 * 1024 * 1024;
   var PREVIEW_CHARS = 200000;
   var IDLE_BUTTON_TEXT = '▶ 运行铜皮五项检查';
@@ -48,6 +48,7 @@
 
   function setImportedText(text, fileName, fileSize) {
     var input = document.getElementById('txtDataInput');
+    cancelCopperChecks(); clearPreviousResult();
     text = String(text || '');
     State.importedText = text;
     State.hasImportedText = true;
@@ -78,6 +79,7 @@
       }
     });
     input.addEventListener('input', function () {
+      cancelCopperChecks(); clearPreviousResult();
       if (input.dataset.largeFilePreview !== '1') {
         State.importedText = '';
         State.hasImportedText = false;
@@ -216,8 +218,21 @@
     return running;
   }
 
+  function clearPreviousResult() {
+    cancelCopperChecks();
+    State.shapes = []; State.vias = []; State.traces = []; State.layers = [];
+    State.rawResults = []; State.groupedResults = []; State.results = []; State.filteredResults = []; State.summary = null;
+    State.reviewedItems.clear(); State.expandedRows.clear(); State.canvas.activeProblem = null; State.canvas.returnPosition = null;
+    if (root.updateTopKPIs) root.updateTopKPIs();
+    if (root.applyFilters) root.applyFilters();
+    if (root.renderAnalysisTab) root.renderAnalysisTab();
+    if (root.renderCanvas) root.renderCanvas();
+  }
+
   function executeCopperChecks() {
     if (State.checkWorker) { cancelCopperChecks(); return; }
+    clearPreviousResult();
+    if (State.savedRulesInvalid) { root.alert('已保存规则未能载入，请重新导入规则或恢复默认规则。'); return; }
     var input = document.getElementById('txtDataInput');
     var text = State.hasImportedText ? State.importedText : (input ? input.value : '');
     if (!text || !/\S/.test(text)) {
@@ -244,7 +259,9 @@
   root.handleFileUpload = handleFileUpload;
   root.loadSampleShapes = loadSampleShapes;
   root.executeCopperChecks = executeCopperChecks;
+  root.clearPourResult = clearPreviousResult;
   root.cancelCopperChecks = cancelCopperChecks;
   root.setPourImportedText = setImportedText;
   bindImportedTextEditor();
+  ['rule4InpArea', 'rule5InpRadius'].forEach(function (id) { document.getElementById(id).addEventListener('input', function () { cancelCopperChecks(); clearPreviousResult(); }); });
 })(typeof window !== 'undefined' ? window : globalThis);

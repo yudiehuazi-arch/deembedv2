@@ -19,7 +19,6 @@
   var renderHistoryChips = function () { if (root.renderHistoryChips) root.renderHistoryChips(); };
   var switchTab = function (id) { if (root.switchTab) root.switchTab(id); };
   var showExportBox = function (f, t, h, m) { if (root.showExportBox) root.showExportBox(f, t, h, m); };
-
   function optionalPositive(value) {
     var number = parseFloat(value);
     return number > 0 ? number : null;
@@ -147,12 +146,11 @@
     renderHistoryChips();
     openModal('modalRule1');
   }
-
   function saveRule1FromModal() {
     var pad = document.getElementById('modalR1InpPadstack').value.trim();
     var layers = document.getElementById('modalR1InpLayers').value.trim();
-    var distInput = parseFloat(document.getElementById('modalR1InpDist').value) || U.fromMil(50);
-    var dist = U.toMil(distInput);
+    var distInput; try { distInput = root.PourThresholds.read('modalR1InpDist', '孔铺铜距离'); } catch (e) { root.alert(e.message); return; }
+    var dist; try { dist = root.PourThresholds.value(U.toMil(distInput), '孔铺铜距离'); } catch (e) { root.alert(e.message); return; }
 
     recordHistory('r1_padstack', pad);
     recordHistory('r1_layers', layers);
@@ -164,15 +162,15 @@
     } else {
       State.viaCoverageRules.push(newRule);
     }
+    if (root.clearPourResult) root.clearPourResult();
     renderRule1Table();
     closeModal('modalRule1');
   }
-
   function deleteRule1(idx) {
+    if (root.clearPourResult) root.clearPourResult();
     State.viaCoverageRules.splice(idx, 1);
     renderRule1Table();
   }
-
   function enableRule2Inputs() {
     ['modalR2InpName', 'modalR2InpPadstack', 'modalR2InpDiffDist', 'modalR2InpHdiRadius',
       'modalR2InpLayer', 'modalR2InpSet', 'modalR2InpTol', 'modalR2TxtShape'].forEach(function (id) {
@@ -182,7 +180,6 @@
       el.style.background = '#ffffff';
     });
   }
-
   function openAddRule2Modal() {
     State.editingIndex = -1;
     State.editingRule2Original = null;
@@ -202,7 +199,6 @@
     renderHistoryChips();
     openModal('modalRule2');
   }
-
   function openEditRule2Modal(idx) {
     State.editingIndex = idx;
     var t = State.specialShapeTemplates[idx];
@@ -224,7 +220,6 @@
     renderHistoryChips();
     openModal('modalRule2');
   }
-
   function previewModalShape() {
     var PC = root.PourChecker;
     if (!PC || !PC.parsePcbElements) return;
@@ -254,21 +249,21 @@
       desc.textContent = '请粘贴包含 < Shape > 与 Area 字段的 EDA 报告片段。';
     }
   }
-
   function saveRule2FromModal() {
     var name = document.getElementById('modalR2InpName').value.trim();
     var pad = document.getElementById('modalR2InpPadstack').value.trim();
-    var diffInput = optionalPositive(document.getElementById('modalR2InpDiffDist').value);
-    var diffDist = diffInput == null ? null : U.toMil(diffInput);
-    var hdiInput = optionalPositive(document.getElementById('modalR2InpHdiRadius').value);
-    var hdiSearchRadiusMm = hdiInput == null ? null : U.toMil(hdiInput) * 0.0254;
+    var diffInput; try { var rawDiff = document.getElementById('modalR2InpDiffDist').value.trim(); diffInput = rawDiff ? optionalPositive(root.PourThresholds.value(rawDiff, '差分孔中心距')) : null; } catch (e) { root.alert(e.message); return; }
+    var diffDist; try { diffDist = diffInput == null ? null : root.PourThresholds.value(U.toMil(diffInput), '差分孔中心距'); } catch (e) { root.alert(e.message); return; }
+    var hdiInput; try { var rawHdi = document.getElementById('modalR2InpHdiRadius').value.trim(); hdiInput = rawHdi ? optionalPositive(root.PourThresholds.value(rawHdi, 'HDI 搜索距离')) : null; } catch (e) { root.alert(e.message); return; }
+    var hdiSearchRadiusMm; try { hdiSearchRadiusMm = hdiInput == null ? null : root.PourThresholds.value(U.toMil(hdiInput) * 0.0254, 'HDI 搜索距离'); } catch (e) { root.alert(e.message); return; }
     if (diffDist != null && hdiSearchRadiusMm == null) { root.alert('配置差分孔中心距时必须同时配置 HDI/SLP 搜索距离；请补充搜索距离或删除中心距。'); return; }
     var layer = document.getElementById('modalR2InpLayer').value.trim();
     var set = normalizeRule2Set(document.getElementById('modalR2InpSet').value);
-    var tolInput = parseFloat(document.getElementById('modalR2InpTol').value) || U.fromMil(30, 2);
-    var tol = U.toMil(tolInput, 2);
+    var tolInput; try { tolInput = root.PourThresholds.read('modalR2InpTol', '面积容差'); } catch (e) { root.alert(e.message); return; }
+    var tol; try { tol = root.PourThresholds.value(U.toMil(tolInput, 2), '面积容差'); } catch (e) { root.alert(e.message); return; }
     var rawTxt = document.getElementById('modalR2TxtShape').value;
     previewModalShape();
+    if (rawTxt.trim() && !State.modalShapeParsed) { root.alert('Shape 文本无效，请修正后保存'); return; }
 
     recordHistory('r2_name', name);
     recordHistory('r2_padstack', pad);
@@ -311,19 +306,20 @@
       State.specialShapeTemplates.push(newTmpl);
     }
 
+    if (root.clearPourResult) root.clearPourResult();
     renderRule2Table();
     closeModal('modalRule2');
     State.editingRule2Original = null;
   }
-
   function deleteRule2(idx) {
+    if (root.clearPourResult) root.clearPourResult();
     State.specialShapeTemplates.splice(idx, 1);
     renderRule2Table();
   }
-
   function duplicateRule2ForLayer(idx) {
     var source = State.specialShapeTemplates[idx];
     if (!source) return;
+    if (root.clearPourResult) root.clearPourResult();
     var copy = JSON.parse(JSON.stringify(source));
     copy.id = 'tmpl_' + Date.now() + '_' + (idx + 1);
     copy.name = (source.name || '异型铜皮模板') + '_新增层';
@@ -331,7 +327,6 @@
     renderRule2Table();
     openEditRule2Modal(idx + 1);
   }
-
   function openAddRule3Modal() {
     State.editingIndex = -1;
     document.getElementById('modalR3Title').textContent = '新增走线参考层投影与邻近铜规则';
@@ -342,7 +337,6 @@
     renderHistoryChips();
     openModal('modalRule3');
   }
-
   function openEditRule3Modal(idx) {
     State.editingIndex = idx;
     var r = State.traceMarginRules[idx];
@@ -355,13 +349,12 @@
     renderHistoryChips();
     openModal('modalRule3');
   }
-
   function saveRule3FromModal() {
     var traceL = document.getElementById('modalR3InpTraceLayer').value.trim();
     var upper = document.getElementById('modalR3InpUpperRef').value.trim();
     var lower = document.getElementById('modalR3InpLowerRef').value.trim();
-    var marginInput = parseFloat(document.getElementById('modalR3InpMargin').value) || U.fromMil(50);
-    var margin = U.toMil(marginInput);
+    var marginInput; try { marginInput = root.PourThresholds.read('modalR3InpMargin', '参考层邻近距离'); } catch (e) { root.alert(e.message); return; }
+    var margin; try { margin = root.PourThresholds.value(U.toMil(marginInput), '参考层邻近距离'); } catch (e) { root.alert(e.message); return; }
 
     recordHistory('r3_tracelayer', traceL);
     recordHistory('r3_upperref', upper);
@@ -382,11 +375,12 @@
       State.traceMarginRules.push(newRule);
     }
 
+    if (root.clearPourResult) root.clearPourResult();
     renderRule3Table();
     closeModal('modalRule3');
   }
-
   function deleteRule3(idx) {
+    if (root.clearPourResult) root.clearPourResult();
     State.traceMarginRules.splice(idx, 1);
     renderRule3Table();
   }
@@ -397,7 +391,7 @@
     State.smallCopperAreaThreshold = area; State.minArcRadius = radius;
 
     return {
-      version: '1.2', dataUnit: State.dataUnit, internalUnit: 'mil',
+      version: '1.2', dataUnit: State.dataUnit, internalUnit: 'mil', hdiRadiusUnit: 'mm',
       tool: 'pcb_pour_checker',
       exportTime: new Date().toLocaleString(),
       viaCoverageRules: JSON.parse(JSON.stringify(State.viaCoverageRules)),
@@ -429,7 +423,9 @@
   }
   function applyRuleSnapshot(data, saveToStorage) {
     if (!data || typeof data !== 'object') return;
-    root.PourThresholds.snapshot(data);
+    data = root.PourRuleSafety.prepare(data);
+    State.savedRulesInvalid = false;
+    if (root.clearPourResult) root.clearPourResult();
     if (saveToStorage === undefined) saveToStorage = true;
     if (data.dataUnit) U.select(data.dataUnit);
 
@@ -481,7 +477,6 @@
       } catch (e) {}
     }
   }
-
   function importRulesFromLocalFile(event) {
     var file = event && event.target && event.target.files && event.target.files[0];
     if (!file) return;
@@ -512,20 +507,20 @@
     };
     reader.readAsText(file, 'utf-8');
   }
-
   function loadSavedRules() {
     try {
       var raw = localStorage.getItem('pcb_pour_saved_rules');
       if (raw) {
         applyRuleSnapshot(JSON.parse(raw), false);
       }
-    } catch (e) {}
+    } catch (e) { State.savedRulesInvalid = true; root.alert('已保存的铜皮规则无法载入：' + e.message + '。请重新导入规则或恢复默认规则后再检查。'); }
   }
-
   function resetToDefaultRules() {
     var ok = true;
     try { ok = root.confirm('恢复内置默认规则配置？当前修改将被覆盖。'); } catch (e) { ok = true; }
     if (!ok) return;
+    State.savedRulesInvalid = false;
+    if (root.clearPourResult) root.clearPourResult();
 
     State.viaCoverageRules = [
       { id: 'cov_1', padstack: 'HDI_045drill_ring3_1_4', layers: 'L1-L5', coverageRadius: 50.0 },
@@ -555,7 +550,6 @@
       statusEl.textContent = '已恢复默认规则配置。';
     }
   }
-
   function saveRulesAndJump() {
     try { getRulesSnapshot(); } catch (error) { root.alert(error.message); return; }
     recordHistory('r4_area', document.getElementById('rule4InpArea').value);

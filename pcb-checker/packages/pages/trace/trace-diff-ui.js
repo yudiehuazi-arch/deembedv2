@@ -53,18 +53,26 @@
     });
   }
 
+  function readDiffTolerances() {
+    var rawLayer = $('inpDiffTol').value.trim(), rawTotal = $('inpTotalDiffTol').value.trim();
+    var layer = Number(rawLayer), total = Number(rawTotal);
+    if (!rawLayer || !rawTotal || !Number.isFinite(layer) || !Number.isFinite(total) || layer < 0 || total < 0) {
+      throw new Error('差分逐层和总长容差必须是有限非负数');
+    }
+    return { layerTol: layer, totalTol: total,
+      checkLayer: $('chkCheckLayerDiff').checked, checkTotal: $('chkCheckTotalDiff').checked };
+  }
+
   function runDiff() {
     if (!S.records.length) {
       alert('请先导入数据');
       App.switchTab('import');
       return;
     }
-    S.diffTol = parseFloat($('inpDiffTol').value);
-    if (isNaN(S.diffTol)) S.diffTol = 1;
-    var totVal = $('inpTotalDiffTol') ? parseFloat($('inpTotalDiffTol').value) : NaN;
-    S.totalDiffTol = isNaN(totVal) ? S.diffTol : totVal;
-    S.checkLayerDiff = $('chkCheckLayerDiff') ? $('chkCheckLayerDiff').checked : true;
-    S.checkTotalDiff = $('chkCheckTotalDiff') ? $('chkCheckTotalDiff').checked : true;
+    var opts;
+    try { opts = readDiffTolerances(); } catch (error) { alert(error.message); return; }
+    S.diffTol = opts.layerTol; S.totalDiffTol = opts.totalTol;
+    S.checkLayerDiff = opts.checkLayer; S.checkTotalDiff = opts.checkTotal;
     var manual = manualPairList();
     var used = new Set();
     manual.forEach(function (p) { used.add(p.pos); used.add(p.neg); });
@@ -164,29 +172,17 @@
     if (!S.records.length) { alert('请先导入并应用数据'); App.switchTab('import'); return; }
     if (!S.checkRes) { alert('请先运行检查'); return; }
 
-    var diffItems = [];
+    var diffItems, diffOptions;
     try {
-      if (S.diffDone) {
-        diffItems = diffComputed();
-      } else {
-        var manual = manualPairList();
-        var used = new Set();
-        manual.forEach(function (p) { used.add(p.pos); used.add(p.neg); });
-        var nets = Array.from(S.netLens.keys()).filter(function (n) { return !used.has(n); });
-        var auto = TE.detectPairs(nets, currentSuffixPairs());
-        var allPairs = manual.concat(auto.pairs);
-        var diffTol = parseFloat($('inpDiffTol') ? $('inpDiffTol').value : '1') || 1;
-        var totTol = parseFloat($('inpTotalDiffTol') ? $('inpTotalDiffTol').value : '1') || diffTol;
-        var chkL = $('chkCheckLayerDiff') ? $('chkCheckLayerDiff').checked : true;
-        var chkT = $('chkCheckTotalDiff') ? $('chkCheckTotalDiff').checked : true;
-        diffItems = allPairs.map(function (p) {
-          return {
-            pair: p,
-            d: TE.computePairDiff(p, S.netLens, { layerTol: diffTol, totalTol: totTol, checkLayer: chkL, checkTotal: chkT })
-          };
-        });
-      }
-    } catch (e) {}
+      diffOptions = readDiffTolerances();
+      var manual = manualPairList(), used = new Set();
+      manual.forEach(function (p) { used.add(p.pos); used.add(p.neg); });
+      var nets = Array.from(S.netLens.keys()).filter(function (n) { return !used.has(n); });
+      var allPairs = manual.concat(TE.detectPairs(nets, currentSuffixPairs()).pairs);
+      diffItems = allPairs.map(function (p) {
+        return { pair: p, d: TE.computePairDiff(p, S.netLens, diffOptions) };
+      });
+    } catch (error) { alert('差分报告未导出：' + error.message); return; }
 
     var rep = TE.generateUnifiedReportData(
       S.records,
@@ -197,7 +193,7 @@
       S.traceReviewed,
       diffItems,
       S.netLens,
-      { layerTol: S.diffTol || 1, totalTol: S.totalDiffTol || 1, checkLayer: S.checkLayerDiff !== false, checkTotal: S.checkTotalDiff !== false },
+      diffOptions,
       S.diffReviewed
     );
 
@@ -276,18 +272,23 @@
 
   function exportDiff() {
     if (!S.diffDone) { alert('请先分析差分'); return; }
+    var opts; try { opts = readDiffTolerances(); } catch (error) { alert(error.message); return; }
+    var manual = manualPairList(), used = new Set();
+    manual.forEach(function (p) { used.add(p.pos); used.add(p.neg); });
+    var nets = Array.from(S.netLens.keys()).filter(function (n) { return !used.has(n); });
+    var pairs = manual.concat(TE.detectPairs(nets, currentSuffixPairs()).pairs);
     var rows = [];
-    diffComputed().forEach(function (x) {
+    pairs.map(function (pair) { return { pair: pair, d: TE.computePairDiff(pair, S.netLens, opts) }; }).forEach(function (x) {
       x.d.rows.forEach(function (r) {
         rows.push([
           x.pair.base, x.pair.pos, x.pair.neg, r.layer, fmt(r.lenP), fmt(r.lenN), fmt(r.diff), fmt(r.tol),
-          S.checkLayerDiff ? (r.exceed ? '逐层超差' : 'OK') : '未检查',
+          opts.checkLayer ? (r.exceed ? '逐层超差' : 'OK') : '未检查',
           x.d.setMismatch ? '层不一致' : '', r.note
         ]);
       });
       rows.push([
         x.pair.base, x.pair.pos, x.pair.neg, '总线长差(所有层合计)', fmt(x.d.total.lenP), fmt(x.d.total.lenN), fmt(x.d.total.diff), fmt(x.d.total.tol),
-        S.checkTotalDiff ? (x.d.total.exceed ? '总长超差' : 'OK') : '未检查',
+        opts.checkTotal ? (x.d.total.exceed ? '总长超差' : 'OK') : '未检查',
         x.d.setMismatch ? '层不一致' : '', ''
       ]);
     });

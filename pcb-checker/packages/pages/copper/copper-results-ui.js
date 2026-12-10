@@ -67,6 +67,7 @@
       enabled: checkEnabled(), productMode: S.scheme === 'product'
     });
     var r = UI.result;
+    r.groups.forEach(function (g) { g.rows.forEach(function (row) { if (row.isPadstackCheck && row.reason === '无连接记录') row.status = '未检查'; }); });
     UI.viewVer++;
     UI.runSeq++;
     var gcount = r.groups.length;
