@@ -14,7 +14,7 @@ function unifiedUncheckedModules() {
 }
 function unifiedCopperPending() {
   const r = State.results.copper;
-  return r.uncheckedCount && !r.unchecked ? `${r.uncheckedCount} 个信号孔无连接记录，Padstack 层名未检查` : '';
+  return r.uncheckedCount && !r.unchecked ? r.uncheckedReason : '';
 }
 function exportUnifiedCSV() {
   UnifiedRunSafety.verify();

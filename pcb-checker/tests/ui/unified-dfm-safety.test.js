@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('assert');
 const {openPage,tick}=require('../helpers/open-page');
-(async()=>{const ctx=openPage('unified.html',{syncCheck:true}); await tick(100);
+(async()=>{const ctx=openPage('unified.html',{syncCheck:true,unifiedFixtureUnit:'mil'}); await tick(100);
 try {const {w,d}=ctx, safety=w.eval('UnifiedDfmSafety'), master=w.eval('UnifiedMasterRules');
  const el=id=>d.getElementById(id);
  el('inpThresholdGnd').value='0'; el('inpThresholdSignal').value='0'; el('inpThresholdPadPair').value='0';

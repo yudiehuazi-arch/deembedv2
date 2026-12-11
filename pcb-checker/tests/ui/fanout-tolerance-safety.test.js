@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const {openPage, tick, CHECKER_DIR} = require('../helpers/open-page');
 (async () => {
- const a = openPage('fanout.html', {syncCheck:true}), b = openPage('unified.html', {syncCheck:true});
+ const a = openPage('fanout.html', {syncCheck:true}), b = openPage('unified.html',{syncCheck:true,unifiedFixtureUnit:'mil'});
  await tick(150); const w=a.w, d=a.d, u=b.w, e=b.d; let alerts=[];
  w.alert=u.alert=msg=>alerts.push(String(msg)); u.TextDecoder=TextDecoder;
  try {

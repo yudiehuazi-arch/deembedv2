@@ -1,5 +1,5 @@
 'use strict';const assert=require('assert');const {openPage,tick}=require('../helpers/open-page');
-(async()=>{const c=openPage('unified.html',{syncCheck:true});await tick(150);const {w,d}=c;w.alert=()=>{};
+(async()=>{const c=openPage('unified.html',{syncCheck:true,unifiedFixtureUnit:'mil'});await tick(150);const {w,d}=c;w.alert=()=>{};
 try {
  for(const key of ['trace','constraint','dfmFanout','pour'])w.State.dataInputs[key].text='无法识别的报告';
  w.runMasterInspection();for(const key of ['trace','copper','dfm','fanout','pour']){

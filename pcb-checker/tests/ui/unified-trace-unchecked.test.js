@@ -2,7 +2,7 @@
 const assert = require('assert');
 const { openPage, tick } = require('../helpers/open-page');
 (async () => {
- const ctx = openPage('unified.html', {syncCheck:true}); await tick(100);
+ const ctx = openPage('unified.html',{syncCheck:true,unifiedFixtureUnit:'mil'}); await tick(100);
  try {
   const {w,d}=ctx;
   d.getElementById('cfgCheckLayerDiff').checked=false;

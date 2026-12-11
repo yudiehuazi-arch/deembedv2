@@ -20,6 +20,26 @@ const UnifiedFanoutSafety = (() => {
     });
     return Object.assign({}, scheme, {unit:'mil', vias});
   }
+  // 任意遗漏的 Via 都可能改变孔群与伴随地孔判定；不可用剩余数据宣称匹配。
+  function inspectionError(text, parsed, scale = 1) {
+    const blocks = String(text || '').match(/^[ \t]*Item\s+\d+[^\r\n]*(?:\r?\n|$)[\s\S]*?(?=^[ \t]*Item\s+\d+\b|$(?![\s\S]))/gim) || [];
+    const vias = blocks.filter(block => /<\s*Via\s*>/i.test(block.split(/\r?\n/,1)[0]));
+    if (vias.length !== (parsed.vias || []).length) return '存在未解析的 Via，扇出未检查';
+    const number = '[-+]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][-+]?\\d+)?';
+    const coord = new RegExp('^\\s*Origin-xy\\s*:\\s*\\[\\s*('+number+')\\s*,\\s*('+number+')\\s*\\]\\s*$', 'im');
+    const drill = new RegExp('^\\s*Circle\\s+Drill\\s*:\\s*('+number+')(?:[ \\t]+(?:Plated|Non[- ]?Plated))?[ \\t]*$', 'im');
+    for (let i = 0; i < vias.length; i++) {
+      const block = vias[i], xy = block.match(coord), via = parsed.vias[i];
+      if (!xy || !/^[ \t]*Padstack[ \t]+Name[ \t]*:[ \t]*[^\s]/im.test(block)) return 'Via 坐标或 Padstack 不完整，扇出未检查';
+      if (Number(xy[1]) * scale !== via.x || Number(xy[2]) * scale !== via.y) return 'Via 坐标未完整解析，扇出未检查';
+      if (/^\s*Circle\s+Drill\s*:/im.test(block)) {
+        const d = block.match(drill);
+        if (!d || !Number.isFinite(Number(d[1])) || Number(d[1]) < 0 || Number(d[1]) * scale !== via.drill) return 'Via 钻孔数据无效，扇出未检查';
+      }
+    }
+    if ((parsed.vias || []).some(v => !Number.isFinite(v.x) || !Number.isFinite(v.y))) return 'Via 坐标无效，扇出未检查';
+    return '';
+  }
   function parseBatch(text, count, unit) {
     if (!units.includes(unit)) return [];
     const list = FanoutChecker.parseMultiSchemeTxt(text, count, unit);
@@ -51,5 +71,5 @@ const UnifiedFanoutSafety = (() => {
       return normalize(Object.assign({}, s, {vias:raw.map(v => Object.assign({}, v, {x:v.rawX-base.rawX, y:v.rawY-base.rawY}))}));
     });
   }
-  return {normalize, parseBatch};
+  return {normalize, parseBatch, inspectionError};
 })();

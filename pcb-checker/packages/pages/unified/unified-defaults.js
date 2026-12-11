@@ -167,8 +167,9 @@ function normalizeTraceRule(item, layerName) {
 
 function validateUnifiedTraceImport(data) {
   if (!data || typeof data !== 'object') throw new Error('走线规则必须是对象或数组');
+  if (UnifiedTraceSingleImport.isSnapshot(data)) { UnifiedTraceSingleImport.translate(data); return; }
   const unsupported = ['enabled','checkWidth','checkLen','checkWidthLen','checkRad','lenMode','radMode','lengths','lenRanges','radii','defaultRule','def'];
-  if (!Array.isArray(data) && (['checkWidth','checkLen','checkWidthLen','checkRad','unit','tol','def','defaultRule'].some(k => Object.prototype.hasOwnProperty.call(data,k)))) {
+  if (!Array.isArray(data) && (['checkWidth','checkLen','checkWidthLen','checkRad','unit','def','defaultRule'].some(k => Object.prototype.hasOwnProperty.call(data,k)) || (Object.prototype.hasOwnProperty.call(data,'tol') && !(data.kind === 'pcb-trace-rules' && data.version === 5)))) {
     throw new Error('单项走线快照包含独立开关、默认规则或单位，尚不能无损导入综合页；请手动配置综合规则');
   }
   if (!Array.isArray(data)) {
@@ -183,6 +184,7 @@ function validateUnifiedTraceImport(data) {
 }
 function parseTraceRulesJson(jsonObj) {
   validateUnifiedTraceImport(jsonObj);
+  if (UnifiedTraceSingleImport.isSnapshot(jsonObj)) return UnifiedTraceSingleImport.translate(jsonObj);
   let newRules = [];
   const r = jsonObj;
 

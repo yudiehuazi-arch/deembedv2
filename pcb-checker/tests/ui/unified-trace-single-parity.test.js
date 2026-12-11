@@ -1,0 +1,21 @@
+'use strict';
+const assert=require('assert');
+const {openPage,tick}=require('../helpers/open-page');
+(async()=>{const ctx=openPage('unified.html',{syncCheck:true,unifiedFixtureUnit:'mil'});await tick(100);try {
+ const {w,d}=ctx, te=w.TraceEngine;
+ d.getElementById('cfgCheckLayerDiff').checked=false;d.getElementById('cfgCheckTotalDiff').checked=false;
+ const item=(i,widths)=>`Item ${i} < Trace >\nSubset: Top\nNet: BUS\nLength: 10\n`+widths.map((x,j)=>`Seg: xy [${j},0] xy [${j+1},0] Width (${x})\n`).join('');
+ const data=item(1,[5,7])+item(2,[7,5])+item(3,[5])+item(4,[5.016,7]);
+ const rules=[{layer:'Top',combos:'5-7'}];w.State.rules.traceLayers=rules;
+ const rows=w.runTraceEngine({tTrace:data,parsedTrace:w.PourChecker.parsePcbElements(data)}).filter(x=>x.item==='出线层线宽组合顺序');
+ const recs=te.parseBlockText(data), rule={layer:'Top',enabled:true,widthsText:'5-7'};
+ const direct=te.runChecks(recs,[rule],null,{tol:0.001,checkWidth:true,checkLen:false,checkWidthLen:false,checkRad:false});
+ assert.strictEqual(rows.length,recs.length);
+ recs.forEach(rec=>assert.strictEqual(rows.find(x=>x.objId===Number(rec.item)).pass,!direct.recViol.has(rec.idx),`Item ${rec.item}`));
+ assert.deepStrictEqual(Array.from(rows,x=>x.pass),[true,true,false,false]);
+ const bad=item(1,[5])+`Seg: xy [1,0] xy [2,0] Width (broken)\n`;
+ const out=w.runTraceEngine({tTrace:bad,parsedTrace:w.PourChecker.parsePcbElements(bad)});
+ assert(!out.some(x=>x.item==='出线层线宽组合顺序'));assert(w.State.results.trace.uncheckedCount>0);
+ assert(w.unifiedValidWidthCombos('5->7 或 8-9'));assert(!w.unifiedValidWidthCombos('5oops'));
+ assert.deepStrictEqual(ctx.errors,[]);console.log('PASS 同网同层多 Item、线宽组合与单项引擎逐条对拍，损坏线段未检查');
+}finally{ctx.close()}})().catch(e=>{console.error(e);process.exitCode=1});

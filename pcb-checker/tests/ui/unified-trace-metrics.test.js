@@ -3,7 +3,7 @@ const assert = require('assert');
 const fs = require('fs');
 const {openPage,tick}=require('../helpers/open-page');
 (async()=>{
- const ctx=openPage('unified.html',{syncCheck:true}); await tick(100);
+ const ctx=openPage('unified.html',{syncCheck:true,unifiedFixtureUnit:'mil'}); await tick(100);
  try {
   const {w,d}=ctx, metrics=w.eval('UnifiedTraceMetrics');
   d.getElementById('cfgCheckLayerDiff').checked=false; d.getElementById('cfgCheckTotalDiff').checked=false;
@@ -55,7 +55,7 @@ const {openPage,tick}=require('../helpers/open-page');
     const actual=fs.readFileSync(file,'utf8');const ps=w.PourChecker.parsePcbElements(actual,'mil');
     w.State.rules.traceLayers=[{layer:'Top',combos:'67',lenRange:'0-100000',specificRule:'67>=0',minArc:0}];
     const r=metrics.run(actual,ps.traces); const direct=w.TraceEngine.parseBlockText(actual).filter(x=>x.layer==='Top');
-    assert.strictEqual(r.recognized,242); assert.strictEqual(r.pending,0);
+    assert.strictEqual(r.recognized,242); assert.strictEqual(r.pending,242-direct.length);
     assert.strictEqual(r.checks.filter(x=>x.item==='总线长').length,direct.length);
     assert(r.checks.filter(x=>x.item==='总线长').every(x=>x.pass));
     w.State.rules.traceLayers[0].lenRange='50-80';w.State.rules.traceLayers[0].specificRule='67<=25';

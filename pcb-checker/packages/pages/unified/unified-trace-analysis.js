@@ -40,6 +40,7 @@ function findUnifiedTraceLayerRule(layer, rules) {
 
 function unifiedTraceToleranceError(hasData) {
   if (!hasData) return '';
+  if (unifiedFanoutTolerance($('cfgTraceTol')?.value) === null) return '走线数值容差必须是有限非负数，单位 mil';
   const layerOn = $('cfgCheckLayerDiff')?.checked !== false;
   const totalOn = $('cfgCheckTotalDiff')?.checked !== false;
   if (layerOn && unifiedFanoutTolerance($('cfgDiffLayerTol')?.value) === null) return '逐层差分容差必须是有限非负数，单位 mil';
@@ -50,7 +51,7 @@ function unifiedTraceToleranceError(hasData) {
 
 // 禁止 parseFloat 截断脏规则后误判为合法线宽。
 function unifiedValidWidthCombos(value) {
-  const text = String(value || '').trim();
+  const text = String(value || '').trim().replace(/\s+或\s+/g, ';').replace(/[，|\n]/g, ';').replace(/->/g, '→');
   if (!text) return false;
   const number = '(?:\\d+(?:\\.\\d*)?|\\.\\d+)';
   const sequence = new RegExp('^' + number + '(?:(?:\\s*[-→]\\s*|\\s+)' + number + ')*$');

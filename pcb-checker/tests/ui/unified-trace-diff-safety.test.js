@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('assert');const {openPage,tick}=require('../helpers/open-page');
-(async()=>{const ctx=openPage('unified.html',{syncCheck:true});await tick(100);try{
+(async()=>{const ctx=openPage('unified.html',{syncCheck:true,unifiedFixtureUnit:'mil'});await tick(100);try{
  const {w,d}=ctx;
  d.getElementById('cfgCheckLayerDiff').checked=true;d.getElementById('cfgCheckTotalDiff').checked=true;
  d.getElementById('cfgDiffTol').value='100';d.getElementById('cfgDiffLayerTol').value='100';
@@ -9,10 +9,10 @@ const assert=require('assert');const {openPage,tick}=require('../helpers/open-pa
  const run=text=>w.runTraceEngine({tTrace:text,parsedTrace:w.PourChecker.parsePcbElements(text)});
  let text=item(1,'BUS_P','Top','Length: 10')+item(2,'BUS_N','L2','Length: 10');
  let rows=run(text), layer=rows.filter(r=>r.item==='差分逐层线长差');
- assert.strictEqual(layer.length,2);assert(layer.every(r=>!r.pass));assert(layer.some(r=>r.reason.includes('P 缺该层')));assert(layer.some(r=>r.reason.includes('N 缺该层')));assert(rows.find(r=>r.item==='差分总线长差').pass);
+ assert.strictEqual(layer.length,2);assert(layer.every(r=>r.pass));const mismatch=rows.filter(r=>r.item==='差分层分布一致性');assert.strictEqual(mismatch.length,2);assert(mismatch.every(r=>!r.pass));assert(mismatch.some(r=>r.reason.includes('P 缺该层')));assert(mismatch.some(r=>r.reason.includes('N 缺该层')));assert(rows.find(r=>r.item==='差分总线长差').pass);
  text=item(1,'BUS_p','02IS01','Length: 10')+item(2,'BUS_n','L2','Length: 10'); rows=run(text);
- layer=rows.filter(r=>r.item==='差分逐层线长差');assert.strictEqual(layer.length,1);assert(layer[0].pass);assert(layer[0].target.includes('BUS_p / BUS_n'));
- w.State.rules.traceLayers.push({layer:'02IS01',combos:'5',diffLayerTol:3});rows=run(text);assert(!rows.some(r=>r.item==='差分逐层线长差'));assert(w.State.results.trace.uncheckedCount);assert(rows.some(r=>r.item==='差分总线长差'));w.State.rules.traceLayers.pop();
+ layer=rows.filter(r=>r.item==='差分逐层线长差');assert.strictEqual(layer.length,2);assert(layer.every(r=>r.pass));assert(layer[0].target.includes('BUS_p / BUS_n'));assert.strictEqual(rows.filter(r=>r.item==='差分层分布一致性').length,2);
+ w.State.rules.traceLayers.push({layer:'02IS01',combos:'5',diffLayerTol:3});rows=run(text);assert(rows.some(r=>r.item==='差分逐层线长差' && !r.pass));assert(rows.some(r=>r.item==='差分总线长差'));w.State.rules.traceLayers.pop();
  text=item(1,'BUS_P','Top','Seg Length: 8')+item(2,'BUS_N','Top','Seg Length: 8');rows=run(text);assert(rows.find(r=>r.item==='差分总线长差').actual.includes('总P=8 / 总N=8'));
  text=item(1,'BUS_P','Top','Seg Length: 8oops')+item(2,'BUS_N','Top','Seg Length: 8');rows=run(text);assert(!rows.some(r=>r.item.includes('差分')));assert(w.State.results.trace.uncheckedCount);
  text=item(1,'BUS_P','Top','Length: 10garbage')+item(2,'BUS_N','Top','Length: 10');rows=run(text);

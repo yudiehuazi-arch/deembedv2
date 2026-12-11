@@ -111,6 +111,13 @@ function openPage(page, options = {}) {
     }
   });
 
+  // 测试用例必须显式声明夹具单位，不改变页面的未选择默认状态。
+  if (options.unifiedFixtureUnit) {
+    ['trace','constraint','dfmFanout','pour'].forEach(key => {
+      const el = dom.window.document.getElementById('dataUnit_' + key);
+      if (el) el.value = options.unifiedFixtureUnit;
+    });
+  }
   return {
     dom,
     w: dom.window,

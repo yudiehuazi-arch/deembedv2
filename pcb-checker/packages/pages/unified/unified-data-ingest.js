@@ -5,6 +5,20 @@
 // 4-Category TXT Data Ingestion (仅支持 .txt 文件选择或拖拽，不含粘贴输入)
 const DATA_CAT_PENDING = Object.create(null);
 
+// 各数据框的所有追加文件共用一个源单位；规则及结果仍以 mil 为准。
+function unifiedDataUnit(category) {
+  const unit = $(`dataUnit_${category}`)?.value;
+  const allowed = category === 'trace' ? ['mil'] : category === 'constraint' ? ['mil','micron','mm'] : ['mil','micron','mm','inch','cm'];
+  return allowed.includes(unit) ? unit : '';
+}
+function onUnifiedDataUnitChange(category) {
+  cancelCategoryReads(category);
+  UnifiedRunSafety.invalidate('数据源单位已更改，请核对同框文件并重新检查');
+  State.elements = {vias:[],traces:[],shapes:[],layers:[]};
+  renderDataIngestionBoxes(); renderCanvas();
+}
+
+
 function cancelCategoryReads(catKey) {
   DATA_CAT_PENDING[catKey] = [];
 }

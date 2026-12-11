@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('assert');const {openPage,tick}=require('../helpers/open-page');
-(async()=>{const ctx=openPage('unified.html',{syncCheck:true});await tick(100);try{
+(async()=>{const ctx=openPage('unified.html',{syncCheck:true,unifiedFixtureUnit:'mil'});await tick(100);try{
  const {w,d}=ctx,el=id=>d.getElementById(id),alerts=[];w.alert=msg=>alerts.push(msg);
  const upload=async obj=>{const file=new w.File([JSON.stringify(obj)],'rules.json');w.handleConstraintJsonFile({target:{files:[file],value:'x'}});await tick(50)};
  el('cfgAntiPadTol').value='0';w.exportConstraintJsonPrompt();let data=JSON.parse(el('txtModalExportContent').value);assert.strictEqual(data.antiPadTol,0);

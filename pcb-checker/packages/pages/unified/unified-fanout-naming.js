@@ -10,6 +10,7 @@ const UnifiedNameBuilder = {
   customKeywords: [],
   seq: { quick: [], modal: [] },
   quickIdx: -1,
+  quickOriginal: null, quickSnapshot: '',
   loaded: false
 };
 
@@ -146,6 +147,7 @@ function openUnifiedQuickRenameModal(idx) {
   if (!list[idx]) return;
   UnifiedNameBuilder.quickIdx = idx;
   const sc = list[idx];
+  UnifiedNameBuilder.quickOriginal = sc; UnifiedNameBuilder.quickSnapshot = JSON.stringify(sc);
   UnifiedNameBuilder.seq.quick = (sc.name && sc.name.includes('_')) ? sc.name.split('_').filter(Boolean) : [];
   if ($('lblUQuickRenameOld')) $('lblUQuickRenameOld').textContent = sc.name || '';
   if ($('lblUQuickRenameIdx')) $('lblUQuickRenameIdx').textContent = `方案 ${idx + 1} / ${list.length}`;
@@ -158,18 +160,22 @@ function openUnifiedQuickRenameModal(idx) {
 function closeUnifiedQuickRenameModal() {
   const modal = $('modalUnifiedQuickRename');
   if (modal) modal.style.display = 'none';
-  UnifiedNameBuilder.quickIdx = -1;
+  UnifiedNameBuilder.quickIdx = -1; UnifiedNameBuilder.quickOriginal = null; UnifiedNameBuilder.quickSnapshot = '';
 }
 
 function saveUnifiedQuickRename(goNext = false) {
   const idx = UnifiedNameBuilder.quickIdx;
   const list = State.rules.fanoutSchemes || [];
-  if (idx < 0 || !list[idx]) return;
+  if (idx < 0) return;
+  if (list[idx] !== UnifiedNameBuilder.quickOriginal || JSON.stringify(UnifiedNameBuilder.quickOriginal) !== UnifiedNameBuilder.quickSnapshot) {
+    alert('该方案已被更改或移除，请重新打开后命名'); return;
+  }
   const newName = ($('inpUQuickRenameName') ? $('inpUQuickRenameName').value : '').trim();
   if (!newName) {
     alert('新方案名称不能为空');
     return;
   }
+  UnifiedRuleReadSafety.cancel('fanout');
   list[idx].name = newName;
   renderRulesUI();
   if (UnifiedViewFanoutState.idx === idx && $('uViewFanoutTitle')) {
