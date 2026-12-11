@@ -8,6 +8,8 @@ function parseMultiSchemeTxt(text, existingCount = 0) {
   return [];
 }
 
+let g_batchReadGeneration = 0, g_batchParseError = '', g_batchParsedText = '', g_batchParsedUnit = '';
+
 function openBatchFanoutModal() {
   const modal = $('modalBatchFanout');
   if (modal) {
@@ -17,6 +19,7 @@ function openBatchFanoutModal() {
 }
 
 function closeBatchFanoutModal() {
+  g_batchReadGeneration++;
   const modal = $('modalBatchFanout');
   if (modal) modal.style.display = 'none';
 }
@@ -104,32 +107,42 @@ Circle Drill: 5.9
 ~~~end~~~`;
 
   if ($('txtBatchFanoutInput')) $('txtBatchFanoutInput').value = sampleTxt;
+  $('batchFanoutUnit').value = 'mil';
   parseBatchFanoutInput();
 }
 
 function handleBatchFanoutTxtFile(e) {
   const file = e.target.files && e.target.files[0];
   if (!file) return;
+  const generation = ++g_batchReadGeneration;
+  g_parsedBatchSchemes = []; g_batchParseError = '正在读取文件，暂不可导入';
+  renderBatchFanoutPreview();
   const reader = new FileReader();
   reader.onload = ev => {
-    const decoded = decodeTxt(ev.target.result);
-    if ($('txtBatchFanoutInput')) $('txtBatchFanoutInput').value = decoded.text;
-    parseBatchFanoutInput();
+    if (generation !== g_batchReadGeneration) return;
+    try {
+      $('txtBatchFanoutInput').value = decodeTxt(ev.target.result).text;
+      parseBatchFanoutInput();
+    } catch (error) {
+      g_batchParseError = '读取文件失败: ' + error.message; renderBatchFanoutPreview();
+    }
+  };
+  reader.onerror = reader.onabort = () => {
+    if (generation !== g_batchReadGeneration) return;
+    g_batchParseError = '读取文件失败或已取消'; renderBatchFanoutPreview();
   };
   reader.readAsArrayBuffer(file);
   e.target.value = '';
 }
 
 function parseBatchFanoutInput() {
+  g_batchReadGeneration++;
   const txt = $('txtBatchFanoutInput') ? $('txtBatchFanoutInput').value : '';
+  const unit = $('batchFanoutUnit').value;
   const existingCount = State.rules.fanoutSchemes ? State.rules.fanoutSchemes.length : 0;
-  
-  if (typeof FanoutChecker !== 'undefined' && FanoutChecker.parseMultiSchemeTxt) {
-    g_parsedBatchSchemes = FanoutChecker.parseMultiSchemeTxt(txt, existingCount);
-  } else {
-    g_parsedBatchSchemes = parseMultiSchemeTxt(txt, existingCount);
-  }
-
+  g_batchParsedText = txt; g_batchParsedUnit = unit; g_batchParseError = '';
+  try { g_parsedBatchSchemes = UnifiedFanoutSafety.parseBatch(txt, existingCount, unit); }
+  catch (error) { g_parsedBatchSchemes = []; g_batchParseError = error.message; }
   renderBatchFanoutPreview();
 }
 
@@ -142,7 +155,7 @@ function renderBatchFanoutPreview() {
   const totalVias = g_parsedBatchSchemes.reduce((sum, s) => sum + (s.vias ? s.vias.length : 0), 0);
 
   if (countEl) {
-    countEl.textContent = `解析结果预览：${g_parsedBatchSchemes.length} 套方案，${totalVias} 个过孔`;
+    countEl.textContent = g_batchParseError || `解析结果预览：${g_parsedBatchSchemes.length} 套方案，${totalVias} 个过孔`;
   }
 
   if (btnConfirm) {
@@ -151,7 +164,7 @@ function renderBatchFanoutPreview() {
   }
 
   if (g_parsedBatchSchemes.length === 0) {
-    container.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:24px;color:#94a3b8">暂无解析方案，请在上方粘贴数据或上传 TXT 文件，方案间用 ~~~end~~~ 分隔</div>';
+    container.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:24px;color:#94a3b8">请选择数据单位并粘贴数据或上传 TXT，方案间用 ~~~end~~~ 分隔</div>';
     return;
   }
 
@@ -178,6 +191,7 @@ function renderBatchFanoutPreview() {
 }
 
 function confirmBatchFanoutImport() {
+  if (g_batchParseError || $('txtBatchFanoutInput').value !== g_batchParsedText || $('batchFanoutUnit').value !== g_batchParsedUnit) { parseBatchFanoutInput(); return; }
   if (g_parsedBatchSchemes.length === 0) return;
   State.fanoutExplicitlyCleared = false;
 

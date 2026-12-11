@@ -121,6 +121,9 @@ function httpGet(port, urlPath) {
       const raw = fs.readFileSync(path.join(DIR, page), 'utf8');
       const refs = [...raw.matchAll(/<script[^>]+src=["']([^"']+)["']/g), ...raw.matchAll(/<link[^>]+href=["']([^"']+\.css[^"']*)["']/g)];
       assert(refs.length > 0, `${page} 未引用任何外部资源`);
+      const mark = raw.match(/<span class="bc-mod">[^<]+<\/span>\s*<span class="tag" id="(?:unified|workbench)BuildVersion"[^>]*>版本 (\d+)<\/span>/);
+      assert(mark, `${page} 缺少标题后的版本标识`);
+      assert(refs.every(ref => ref[1].endsWith('?v=' + mark[1])), `${page} 版本标识与资源版本不一致`);
       for (const m of refs) {
         const [file, q] = m[1].split('?');
         assert(q && /^v=\d+$/.test(q), `${page} 引用 ${m[1]} 缺少 ?v=N 版本号`);

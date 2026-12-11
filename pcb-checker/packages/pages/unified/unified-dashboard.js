@@ -115,7 +115,7 @@ function renderDashboard() {
 
   // 1. Trace Card
   fillCard('dashTraceScore', 'barTrace', 'dashTraceBadge', 'dashTraceDetail', res.trace,
-    (r, bad) => `总 ${r.checks.length} 项检查 | 不符合 ${bad}`, '处不符合');
+    (r, bad) => `总 ${r.checks.length} 项检查 | 不符合 ${bad} | 未检查 ${r.uncheckedCount || 0} 处`, '处不符合');
 
   // 2. Copper Card
   fillCard('dashCopperScore', 'barCopper', 'dashCopperBadge', 'dashCopperDetail', res.copper,

@@ -13,7 +13,7 @@ try {
  const csv=d.getElementById('txtModalExportContent').value;assert(csv.includes('"5""mil"'));assert(csv.includes('X 204'));
  const top='Item 1 < Trace >\n Set: Trace\n Subset: Top\n Net: X\n Seg: xy [0,0] xy [10,0] Width (1)\n~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n';
  w.State.rules.pourRule1=[];w.State.rules.pourRule3=[];w.State.rules.specialShapeTemplates=[];
- d.getElementById('cfgPourSmallArea').value='0';d.getElementById('cfgPourMinArc').value='0';w.runPourEngine({tPour:top});
+ d.getElementById('cfgPourSmallArea').value='0';d.getElementById('cfgPourMinArc').value='0';w.State.dataInputs.pour.text=top;w.runMasterInspection();
  assert(w.State.results.pour.unchecked);assert.strictEqual(w.State.results.pour.uncheckedReferences,1);assert.strictEqual(w.State.results.pour.pass,null);
  w.State.allChecks=[];w.exportUnifiedCSV();assert(d.getElementById('txtModalExportContent').value.includes('1 条走线无参考层规则'));w.exportUnifiedExcel();assert(d.getElementById('txtModalExportContent').value.includes('1 条走线无参考层规则'));
  w.State.allChecks=[{category:'pour',id:'pour_1',pass:false}];w.State.reviewedSet.add('pour_1');w.State.dataInputs.pour.text=top;d.getElementById('cfgPourMinArc').value='';w.runMasterInspection();

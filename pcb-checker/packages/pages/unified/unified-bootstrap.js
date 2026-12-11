@@ -8,6 +8,7 @@ window.addEventListener('DOMContentLoaded', () => {
     btn.addEventListener('click', () => switchTab(btn.dataset.tab));
   });
   initDragAndDrop();
+  UnifiedRunSafety.init();
   renderRulesUI();
   initCanvas();
   UnifiedDfmLayerRules.init();

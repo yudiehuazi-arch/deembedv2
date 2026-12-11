@@ -21,6 +21,7 @@ function renderPourShapeThumbnails(templates) {
 
 function renderRulesUI() {
   renderFanoutSchemesGrid();
+  UnifiedDfmPadstack.render();
   // 1. Trace Layer Rules Table
   const tbodyTrace = $('tblTraceLayerRulesBody');
   if (tbodyTrace) {
@@ -29,9 +30,9 @@ function renderRulesUI() {
         <td><b>${escHtml(r.layer)}</b></td>
         <td><input type="text" value="${escHtml(r.combos || '')}" onchange="State.rules.traceLayers[${i}].combos=this.value" style="width:100%"></td>
         <td><input type="text" value="${escHtml(r.lenRange || '')}" onchange="State.rules.traceLayers[${i}].lenRange=this.value" style="width:95px"></td>
-        <td><input type="number" value="${r.diffLayerTol != null ? r.diffLayerTol : 0.5}" step="0.1" onchange="State.rules.traceLayers[${i}].diffLayerTol=parseFloat(this.value)" style="width:75px"> mil</td>
+        <td><input type="number" value="${escHtml(r.diffLayerTol != null ? r.diffLayerTol : 0.5)}" step="0.1" onchange="State.rules.traceLayers[${i}].diffLayerTol=parseFloat(this.value)" style="width:75px"> mil</td>
         <td><input type="text" value="${escHtml(r.specificRule || '')}" onchange="State.rules.traceLayers[${i}].specificRule=this.value" style="width:100px"></td>
-        <td><input type="number" value="${r.minArc ?? 18}" step="0.1" onchange="State.rules.traceLayers[${i}].minArc=parseFloat(this.value)" style="width:65px"></td>
+        <td><input type="number" value="${escHtml(r.minArc ?? '')}" step="0.1" onchange="State.rules.traceLayers[${i}].minArc=this.value.trim()===''?null:Number(this.value)" style="width:65px"></td>
         <td style="text-align:center"><button class="btn danger small" style="padding:2px 8px;font-size:12px" onclick="deleteTraceLayerRule(${i})">删除</button></td>
       </tr>
     `).join('');

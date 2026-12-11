@@ -122,10 +122,10 @@ function normalizeTraceRule(item, layerName) {
     return {
       layer: layerName || 'L_UNKNOWN',
       combos: typeof item === 'string' ? item : '',
-      lenRange: '1000-3000',
+      lenRange: '',
       diffLayerTol: 0.5,
       specificRule: '',
-      minArc: 52.38
+      minArc: null
     };
   }
 
@@ -141,32 +141,48 @@ function normalizeTraceRule(item, layerName) {
   let lenRange = item.lenRange || item.lenText || '';
   if (!lenRange && item.lenMin != null && item.lenMax != null) lenRange = `${item.lenMin}-${item.lenMax}`;
   else if (!lenRange && Array.isArray(item.lengths)) lenRange = item.lengths.join('-');
-  if (!lenRange) lenRange = '1000-3000';
-  if (lenRange.includes(',')) lenRange = lenRange.replace(',', '-');
+  // 保留原语法；不能将列表误当成范围，也不能替缺省规则补默认值。
 
   // diffLayerTol
-  const diffLayerTol = (item.diffLayerTol != null) ? parseFloat(item.diffLayerTol) :
-                       ((item.layerTol != null) ? parseFloat(item.layerTol) : 0.5);
+  const diffLayerTol = (item.diffLayerTol != null) ? item.diffLayerTol :
+                       ((item.layerTol != null) ? item.layerTol : 0.5);
 
   // specificRule / widthLensText / specRule
   const specificRule = item.specificRule || item.widthLensText || item.specRule || '';
 
   // minArc / radText / minRadius
-  const minArc = (item.minArc != null) ? parseFloat(item.minArc) :
-                 ((item.radText != null && item.radText !== '') ? parseFloat(item.radText) :
-                 ((item.minRadius != null) ? parseFloat(item.minRadius) : 52.38));
+  const minArc = (item.minArc != null) ? item.minArc :
+                 ((item.radText != null && item.radText !== '') ? item.radText :
+                 ((item.minRadius != null) ? item.minRadius : null));
 
   return {
     layer: layer,
     combos: combos,
     lenRange: lenRange,
-    diffLayerTol: isNaN(diffLayerTol) ? 0.5 : diffLayerTol,
+    diffLayerTol: diffLayerTol,
     specificRule: specificRule,
-    minArc: isNaN(minArc) ? 52.38 : minArc
+    minArc: minArc == null ? null : minArc
   };
 }
 
+function validateUnifiedTraceImport(data) {
+  if (!data || typeof data !== 'object') throw new Error('走线规则必须是对象或数组');
+  const unsupported = ['enabled','checkWidth','checkLen','checkWidthLen','checkRad','lenMode','radMode','lengths','lenRanges','radii','defaultRule','def'];
+  if (!Array.isArray(data) && (['checkWidth','checkLen','checkWidthLen','checkRad','unit','tol','def','defaultRule'].some(k => Object.prototype.hasOwnProperty.call(data,k)))) {
+    throw new Error('单项走线快照包含独立开关、默认规则或单位，尚不能无损导入综合页；请手动配置综合规则');
+  }
+  if (!Array.isArray(data)) {
+    ['rules','traceLayers'].forEach(k => { if (Object.prototype.hasOwnProperty.call(data,k) && !Array.isArray(data[k])) throw new Error(k + '必须是数组'); });
+    ['layers','layerRules'].forEach(k => { if (Object.prototype.hasOwnProperty.call(data,k) && (!data[k] || typeof data[k] !== 'object')) throw new Error(k + '必须是对象或数组'); });
+  }
+  const sources = Array.isArray(data) ? [data] : ['traceLayers','rules','layers','layerRules'].filter(k => data[k] != null).map(k => data[k]);
+  const values = sources.flatMap(rows => Array.isArray(rows) ? rows : (rows && typeof rows === 'object' ? Object.values(rows) : []));
+  if (values.some(r => r && typeof r === 'object' && unsupported.some(k => Object.prototype.hasOwnProperty.call(r,k)))) {
+    throw new Error('走线规则包含综合页不支持的单项模式或开关，请手动配置');
+  }
+}
 function parseTraceRulesJson(jsonObj) {
+  validateUnifiedTraceImport(jsonObj);
   let newRules = [];
   const r = jsonObj;
 
@@ -189,7 +205,7 @@ function parseTraceRulesJson(jsonObj) {
       newRules = Object.entries(r.layerRules).map(([k, v]) => normalizeTraceRule(v, k));
     }
   } else if (typeof r === 'object' && r !== null) {
-    const entries = Object.entries(r).filter(([k, v]) => !['kind', 'version', 'def', 'tol', 'checkWidth', 'checkLen', 'unit', 'checkWidthLen', 'checkRad', 'exportTime'].includes(k));
+    const entries = Object.entries(r).filter(([k, v]) => !['kind', 'version', 'def', 'tol', 'checkWidth', 'checkLen', 'unit', 'checkWidthLen', 'checkRad', 'exportTime', 'diffLayerTol', 'diffTotalTol', 'diffTol', 'checkLayerDiff', 'checkTotalDiff'].includes(k));
     if (entries.length > 0) {
       newRules = entries.map(([k, v]) => normalizeTraceRule(v, k));
     }

@@ -93,11 +93,14 @@ function handleRulesFile(e) {
 // Sub Rules Import Helpers
 function importTraceRulesPrompt() { const input = $('fileTraceRules'); if (input) input.click(); }
 function exportTraceRulesPrompt() {
+  const layerTol = unifiedFanoutTolerance($('cfgDiffLayerTol')?.value);
+  const totalTol = unifiedFanoutTolerance($('cfgDiffTol')?.value);
+  if (layerTol === null || totalTol === null || State.rules.traceLayers.some(r => r.diffLayerTol != null && unifiedFanoutTolerance(r.diffLayerTol) === null)) { alert('差分容差必须是有限非负数，单位 mil'); return; }
   const data = {
     kind: 'pcb-trace-rules',
     version: 3,
-    diffLayerTol: unifiedNonnegativeOrDefault('cfgDiffLayerTol', 0.5),
-    diffTotalTol: unifiedNonnegativeOrDefault('cfgDiffTol', 1.0),
+    diffLayerTol: layerTol,
+    diffTotalTol: totalTol,
     checkLayerDiff: $('cfgCheckLayerDiff')?.checked !== false,
     checkTotalDiff: $('cfgCheckTotalDiff')?.checked !== false,
     rules: State.rules.traceLayers.map(r => ({
@@ -109,8 +112,8 @@ function exportTraceRulesPrompt() {
       diffLayerTol: r.diffLayerTol,
       widthLensText: r.specificRule,
       specificRule: r.specificRule,
-      radText: String(r.minArc ?? 52.38),
-      minArc: r.minArc ?? 52.38
+      radText: r.minArc == null ? '' : String(r.minArc),
+      minArc: r.minArc == null ? null : r.minArc
     })),
     traceLayers: State.rules.traceLayers
   };
@@ -125,22 +128,24 @@ function handleTraceRulesFile(e) {
     try {
       const decoded = decodeTxt(ev.target.result);
       const r = JSON.parse(decoded.text);
+      ['diffLayerTol','diffTotalTol','diffTol'].forEach(key => { if (Object.prototype.hasOwnProperty.call(r,key) && unifiedFanoutTolerance(r[key]) === null) throw new Error(key + '必须是有限非负数'); });
+      ['checkLayerDiff','checkTotalDiff'].forEach(key => { if (Object.prototype.hasOwnProperty.call(r,key) && typeof r[key] !== 'boolean') throw new Error(key + '必须是布尔值'); });
       const newRules = parseTraceRulesJson(r);
-      if (newRules.length > 0) {
-        State.rules.traceLayers = newRules;
-      }
+      if (newRules.some(rule => rule.diffLayerTol != null && unifiedFanoutTolerance(rule.diffLayerTol) === null)) throw new Error('分层差分容差必须是有限非负数');
+      const explicitRules = Array.isArray(r) || ['rules','traceLayers','layers','layerRules'].some(key => Object.prototype.hasOwnProperty.call(r,key));
+      if (!explicitRules && !newRules.length) throw new Error('未找到走线分层规则');
+      State.rules.traceLayers = newRules;
 
       // Check global parameters
       if (r.diffLayerTol != null && $('cfgDiffLayerTol')) $('cfgDiffLayerTol').value = r.diffLayerTol;
       if (r.diffTotalTol != null && $('cfgDiffTol')) $('cfgDiffTol').value = r.diffTotalTol;
       if (r.diffTol != null && $('cfgDiffTol')) $('cfgDiffTol').value = r.diffTol;
-      if (r.tol != null && $('cfgDiffTol')) $('cfgDiffTol').value = r.tol;
       if (r.checkLayerDiff != null && $('cfgCheckLayerDiff')) $('cfgCheckLayerDiff').checked = !!r.checkLayerDiff;
       if (r.checkTotalDiff != null && $('cfgCheckTotalDiff')) $('cfgCheckTotalDiff').checked = !!r.checkTotalDiff;
 
       renderRulesUI();
       if (State.rawText) runMasterInspection();
-      showToast(`已导入走线规则 JSON：已更新 ${newRules.length || State.rules.traceLayers.length} 条层规则`);
+      showToast(`已导入走线规则 JSON：已更新 ${newRules.length} 条层规则`);
     } catch (err) {
       alert('走线规则解析失败: ' + err.message);
     }
@@ -184,13 +189,23 @@ function handleConstraintJsonFile(e) {
     try {
       const decoded = decodeTxt(ev.target.result);
       const r = JSON.parse(decoded.text);
+      if (!r || typeof r !== 'object') throw new Error('约束文件必须是对象或数组');
+      const present = key => r != null && Object.prototype.hasOwnProperty.call(r,key);
+      ['antiPadTol','valTol'].forEach(key => { if (present(key) && unifiedFanoutTolerance(r[key]) === null) throw new Error(key + '必须是有限非负数'); });
+      ['layerCount','stack'].forEach(key => {
+        if (present(key) && (String(r[key] ?? '').trim() === '' || !Number.isInteger(Number(r[key])) || Number(r[key]) < 1 || Number(r[key]) > 64)) throw new Error(key + '必须是 1 到 64 的整数');
+      });
+      const hasSets = Array.isArray(r) || ['sets','constraintSets','rules'].some(present);
+      if (!hasSets && !['antiPadTol','valTol','layerCount','stack'].some(present)) throw new Error('未找到约束规则或参数');
+      ['sets','constraintSets','rules'].forEach(key => { if (present(key) && !Array.isArray(r[key])) throw new Error(key + '必须是数组'); });
       let sets = [];
       if (Array.isArray(r)) sets = r;
       else if (r.sets && Array.isArray(r.sets)) sets = r.sets;
       else if (r.constraintSets && Array.isArray(r.constraintSets)) sets = r.constraintSets;
       else if (r.rules && Array.isArray(r.rules)) sets = r.rules;
 
-      if (sets.length > 0) {
+      if (hasSets) {
+        if (sets.some(s => !s || typeof s !== 'object' || Array.isArray(s))) throw new Error('约束规则必须是对象数组');
         sets.forEach(s => {
           if (!s.constraints || !s.constraints.length) {
             s.constraints = buildConstraints(s.rules || []);
@@ -200,10 +215,10 @@ function handleConstraintJsonFile(e) {
         State.rules.constraintSets = sets;
       }
 
-      if (r.layerCount && $('cfgLayerCount')) $('cfgLayerCount').value = r.layerCount;
-      if (r.stack && $('cfgLayerCount')) $('cfgLayerCount').value = r.stack;
-      if (r.antiPadTol && $('cfgAntiPadTol')) $('cfgAntiPadTol').value = r.antiPadTol;
-      if (r.valTol && $('cfgAntiPadTol')) $('cfgAntiPadTol').value = r.valTol;
+      if (present('layerCount') && $('cfgLayerCount')) $('cfgLayerCount').value = r.layerCount;
+      if (present('stack') && $('cfgLayerCount')) $('cfgLayerCount').value = r.stack;
+      if (present('antiPadTol') && $('cfgAntiPadTol')) $('cfgAntiPadTol').value = r.antiPadTol;
+      if (present('valTol') && $('cfgAntiPadTol')) $('cfgAntiPadTol').value = r.valTol;
 
       reexpandAll();
       renderRulesUI();
@@ -216,11 +231,13 @@ function handleConstraintJsonFile(e) {
 }
 
 function exportConstraintJsonPrompt() {
+  const tolerance = unifiedFanoutTolerance($('cfgAntiPadTol')?.value);
+  if (tolerance === null) { alert('约束数值容差必须是有限非负数，单位 mil'); return; }
   const data = {
     kind: 'pcb-copper-rules',
     version: 3,
     layerCount: unifiedLayerCount(),
-    antiPadTol: parseFloat($('cfgAntiPadTol')?.value) || 0.5,
+    antiPadTol: tolerance,
     sets: State.rules.constraintSets
   };
   openModal('导出约束规则 JSON', JSON.stringify(data, null, 2), 'PCB_叠层约束规则.json');
@@ -228,21 +245,10 @@ function exportConstraintJsonPrompt() {
 
 function importDfmRulesPrompt() { const input = $('fileDfmRules'); if (input) input.click(); }
 function exportDfmRulesPrompt() {
-  const data = {
-    kind: 'pcb-dfm-rules',
-    version: 2,
-    gndAirgap: parseFloat($('inpThresholdGnd')?.value) || 4.01575,
-    signalAirgap: parseFloat($('inpThresholdSignal')?.value) || 5.04725,
-    padPairAirgap: Number($('inpThresholdPadPair')?.value ?? 6),
-    gndPadDiameter: parseFloat($('inpGndPadDiam')?.value) || 7.906,
-    signalPadDiameter: parseFloat($('inpSignalPadDiam')?.value) || 12.0,
-    gndFirstDrill: parseFloat($('inpGndDrillDiam')?.value) || 6.0,
-    signalFirstDrill: parseFloat($('inpSignalDrillDiam')?.value) || 6.0,
-    mode: $('selDfmMode')?.value || 'pad_to_trace',
-    netScope: $('selDfmNetScope')?.value || 'diff_net',
-    layerRules: UnifiedDfmLayerRules.rows
-  };
-  openModal('导出 DFM 规则 JSON', JSON.stringify(data, null, 2), 'PCB_DFM制造能力规则.json');
+  try {
+    const dfm = UnifiedDfmSafety.capture();
+    openModal('导出 DFM 规则 JSON', JSON.stringify(Object.assign({kind:'pcb-dfm-rules', version:4, internalUnit:'mil'}, dfm), null, 2), 'PCB_DFM制造能力规则.json');
+  } catch (error) { alert('DFM 规则导出失败: ' + error.message); }
 }
 
 function handleDfmRulesFile(e) {
@@ -251,31 +257,12 @@ function handleDfmRulesFile(e) {
   const reader = new FileReader();
   reader.onload = ev => {
     try {
-      const decoded = decodeTxt(ev.target.result);
-      const r = JSON.parse(decoded.text);
-      const gAir = r.gndAirgap || r.minClearanceGnd || r.dfm?.gndAirgap;
-      const sAir = r.signalAirgap || r.minClearanceSignal || r.dfm?.signalAirgap;
-      const gPad = r.gndPadDiameter || r.gndPadDiam || r.dfm?.gndPadDiam;
-      const sPad = r.signalPadDiameter || r.signalPadDiam || r.dfm?.signalPadDiam;
-      const pAir = r.padPairAirgap ?? r.minClearancePadPair ?? r.dfm?.padPairAirgap;
-      const gDrill = r.gndFirstDrill ?? r.dfm?.gndFirstDrill ?? r.firstDrill;
-      const sDrill = r.signalFirstDrill ?? r.dfm?.signalFirstDrill ?? r.firstDrill;
-
-      if (gAir != null) $('inpThresholdGnd').value = gAir;
-      if (sAir != null) $('inpThresholdSignal').value = sAir;
-      if (pAir != null) $('inpThresholdPadPair').value = pAir;
-      if (gPad != null) $('inpGndPadDiam').value = gPad;
-      if (sPad != null) $('inpSignalPadDiam').value = sPad;
-      if (gDrill != null) $('inpGndDrillDiam').value = gDrill;
-      if (sDrill != null) $('inpSignalDrillDiam').value = sDrill;
-      if (r.mode) $('selDfmMode').value = r.mode;
-      if (r.netScope) $('selDfmNetScope').value = r.netScope;
-      if (Array.isArray(r.layerRules)) { UnifiedDfmLayerRules.rows = r.layerRules.map(x => ({ layers: x.layers || x.raw || '', gnd: x.gnd ?? x.minClearanceGnd ?? null, sig: x.sig ?? x.minClearanceSignal ?? null, pad: x.pad ?? x.minClearancePadPair ?? null })); UnifiedDfmLayerRules.save(); UnifiedDfmLayerRules.render(); }
-      UnifiedDfmLayerRules.saveDefaults();
-
-      if (State.rawText) runMasterInspection();
-      showToast('已导入 DFM 制造能力规则 JSON 并更新参数');
-    } catch (err) { alert('DFM 规则解析失败: ' + err.message); }
+      const dfm = UnifiedDfmSafety.prepareImport(JSON.parse(decodeTxt(ev.target.result).text));
+      UnifiedMasterRules.apply({dfm});
+    } catch (err) { alert('DFM 规则未导入，原配置保持不变: ' + err.message); return; }
+    try { if (State.rawText) runMasterInspection(); }
+    catch (err) { alert('DFM 规则已导入，但重新检查失败: ' + err.message); return; }
+    showToast('已导入 DFM 制造能力规则 JSON 并更新参数');
   };
   reader.readAsArrayBuffer(file);
   e.target.value = '';
@@ -295,11 +282,13 @@ function handleFanoutRulesFile(e) {
     try {
       const decoded = decodeTxt(ev.target.result);
       const res = parseAndRepairFanoutJson(decoded.text);
-      if (res.success && res.schemes && res.schemes.length > 0) {
+      if (res.success && Array.isArray(res.schemes)) {
         const meta = res.meta || {};
+        if (meta.geomTolMil != null && unifiedFanoutTolerance(meta.geomTolMil) === null) throw new Error('扇出刚体容差必须是有限非负数，单位 mil');
         if (meta.centerDistTolMil != null && unifiedFanoutTolerance(meta.centerDistTolMil) === null) throw new Error('扇出中心距容差必须是有限非负数，单位 mil');
-        State.rules.fanoutSchemes = res.schemes;
-        if (meta.geomTolMil && $('cfgGeomTol')) $('cfgGeomTol').value = meta.geomTolMil;
+        State.rules.fanoutSchemes = res.schemes.map(UnifiedFanoutSafety.normalize);
+        State.fanoutExplicitlyCleared = res.schemes.length === 0;
+        if (meta.geomTolMil != null && $('cfgGeomTol')) $('cfgGeomTol').value = meta.geomTolMil;
         if (meta.centerDistTolMil != null && $('cfgCenterDistTol')) $('cfgCenterDistTol').value = meta.centerDistTolMil;
         renderFanoutSchemesGrid();
         if (State.rawText) runMasterInspection();

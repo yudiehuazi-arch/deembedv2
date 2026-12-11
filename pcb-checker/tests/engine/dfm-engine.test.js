@@ -647,6 +647,13 @@ test('Top/Bot 单层铜皮不参与同网络或不同网络孔中心距检查', 
   if (r.padPairStats.total !== 1) throw new Error('单层铜皮仍应按重叠层参与孔盘 Airgap 检查');
 });
 
+test('孔中心距：显式零钻即使标多层也不作为钻孔 Via', () => {
+  const valid = { hasDefinedSpan:true, viaSpanType:'thru', minLayerNum:1, maxLayerNum:5, finishDrill:4 };
+  const zero = Object.assign({}, valid, {finishDrill:0});
+  if (!DfmCheck.sameConnectionLayers(valid, valid)) throw new Error('正孔径应保留');
+  if (DfmCheck.sameConnectionLayers(zero, valid) || DfmCheck.sameConnectionLayers(valid, zero)) throw new Error('零钻不得参与孔中心距');
+});
+
 test('孔中心距：只核对连接层相同的孔，并按同网络与不同网络使用独立阈值', () => {
   const a = mkVia(1, false, 0, 0, 1, 6); a.net = 'BUS';
   const b = mkVia(2, false, 8, 0, 1, 6); b.net = 'BUS';

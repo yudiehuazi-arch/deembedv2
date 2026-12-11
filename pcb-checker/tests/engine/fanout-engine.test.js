@@ -1256,3 +1256,12 @@ Item 3 < Via >
   console.log('  PASS  导入 Trace / Trace Seg (直线+圆弧) 解析、纯走线模式与扇出孔群关联');
 }
 
+
+{
+  const vias = [{padstack:'__proto__',type:'gnd'},{padstack:'__proto__',type:'gnd'},{padstack:'constructor',type:'signal'}];
+  const colors = FanoutChecker.buildPadstackColorMap(vias);
+  assert.strictEqual(Object.getPrototypeOf(colors.map),null);
+  assert.strictEqual(colors.map.__proto__.count,2);
+  assert.strictEqual(colors.map.constructor.count,1);
+  console.log('  PASS  Padstack 特殊键名保持独立计数与颜色映射');
+}

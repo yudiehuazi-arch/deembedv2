@@ -1,0 +1,77 @@
+/* 综合差分：精确网络配对、物理层汇总以及缺失长度和歧义保护。 */
+const UnifiedTraceDiff = (() => {
+  function pairGroups(traces, metrics, text) {
+    const pairs = new Map(), lengths = new Map([...metrics.lengths].map(([key, values]) => [key,values.slice()]));
+    const strict = metrics.recognized > 0 || /^\s*Item\s+\d+/im.test(text || '');
+    traces.forEach(t => {
+      const name = String(t.net || ''), match = name.match(/^(.*?)[._]?([PN])$/i);
+      const key = JSON.stringify([String(t.id),t.net,t.layer]);
+      const values = lengths.get(key), length = strict ? (values && values.length ? values.shift() : NaN) : t.length;
+      if (!match || !match[1]) return;
+      const base = match[1], polarity = match[2].toUpperCase();
+      if (!pairs.has(base)) pairs.set(base,{base, P:new Map(), N:new Map()});
+      const side = pairs.get(base)[polarity];
+      if (!side.has(name)) side.set(name,[]);
+      side.get(name).push({layer:t.layer, length});
+    });
+    return pairs;
+  }
+  function layerGroups(p, n) {
+    const layers = new Map();
+    [['P',p],['N',n]].forEach(([side,traces]) => traces.forEach(t => {
+      const alias = unifiedTraceLayerAlias(t.layer);
+      if (!layers.has(alias)) layers.set(alias,{alias,names:new Set(), P:[], N:[]});
+      const group = layers.get(alias); group.names.add(t.layer); group[side].push(t.length);
+    }));
+    return layers;
+  }
+  function layerCheck(base, label, group, globalTolerance) {
+    const names = [...group.names], layer = names[0] || '未知层';
+    if (!group.alias || names.some(n => !n || n === 'UNKNOWN_LAYER')) return null;
+    const rules = new Set(names.map(n => findUnifiedTraceLayerRule(n,State.rules.traceLayers)).filter(Boolean));
+    if (rules.size > 1) return null;
+    // 多个同物理层规则但无法唯一命中时，不能回退全局阈值。
+    if (names.some(n => !findUnifiedTraceLayerRule(n,State.rules.traceLayers)) && State.rules.traceLayers.filter(r => unifiedTraceLayerAlias(r.layer) === group.alias).length > 1) return null;
+    if ([...group.P,...group.N].some(v => !Number.isFinite(v) || v < 0)) return null;
+    const p = group.P.reduce((a,b)=>a+b,0), n = group.N.reduce((a,b)=>a+b,0);
+    if (!Number.isFinite(p) || !Number.isFinite(n)) return null;
+    const rule = [...rules][0], tol = rule && rule.diffLayerTol != null ? Number(rule.diffLayerTol) : globalTolerance;
+    const diff = Math.abs(p-n), missing = !group.P.length ? 'P 缺该层' : !group.N.length ? 'N 缺该层' : '';
+    const pass = !missing && unifiedTraceWithinTolerance(p,n,tol);
+    return {id:JSON.stringify(['diff-layer',base,group.alias]),category:'trace',categoryName:'走线检查',
+      target:label,targetType:'差分对',layer,item:'差分逐层线长差',
+      actual:`P=${fmt(p)} / N=${fmt(n)} ，差 ${fmt(diff)} mil`,rule:`≤ ${fmt(tol)} mil`,pass,
+      deviation:missing || (pass ? '0 mil' : `超差 +${fmt(diff-tol)} mil`),
+      reason:missing ? `层分布不一致：${missing}` : pass ? '该层差分线长平衡' : `该层 P/N 线长差 ${fmt(diff)} mil 超过逐层允许值 ${fmt(tol)} mil`,objId:base};
+  }
+  function totalCheck(base,label,p,n,tolerance) {
+    if ([...p,...n].some(t => !Number.isFinite(t.length) || t.length < 0)) return null;
+    const totalP = p.reduce((s,t)=>s+t.length,0), totalN = n.reduce((s,t)=>s+t.length,0);
+    if (!Number.isFinite(totalP) || !Number.isFinite(totalN)) return null;
+    const diff = Math.abs(totalP-totalN), pass = unifiedTraceWithinTolerance(totalP,totalN,tolerance);
+    return {id:JSON.stringify(['diff-total',base]),category:'trace',categoryName:'走线检查',target:label,
+      targetType:'差分对',layer:'所有层合计',item:'差分总线长差',
+      actual:`总P=${fmt(totalP)} / 总N=${fmt(totalN)} ，差 ${fmt(diff)} mil`,rule:`≤ ${fmt(tolerance)} mil`,pass,
+      deviation:pass ? '0 mil' : `总超差 +${fmt(diff-tolerance)} mil`,reason:pass ? '差分网络总长匹配合格' : `所有层总 P/N 线长差 ${fmt(diff)} mil 超过总长允许值 ${fmt(tolerance)} mil`,objId:base};
+  }
+  function run(traces,metrics,text,options) {
+    const result = {checks:[],pending:0};
+    if (!options.layer && !options.total) return result;
+    pairGroups(traces,metrics,text).forEach(pair => {
+      if (!pair.P.size || !pair.N.size) return; // 仅凭末尾 P/N 不能认定未配对网络是差分。
+      if (pair.P.size !== 1 || pair.N.size !== 1) { result.pending++; return; }
+      const p = [...pair.P.values()][0], n = [...pair.N.values()][0];
+      const label = `差分对 ${[...pair.P.keys()][0]} / ${[...pair.N.keys()][0]}`;
+      if (options.layer) layerGroups(p,n).forEach(group => {
+        const row = layerCheck(pair.base,label,group,options.layerTol);
+        if (row) result.checks.push(row); else result.pending++;
+      });
+      if (options.total) {
+        const row = totalCheck(pair.base,label,p,n,options.totalTol);
+        if (row) result.checks.push(row); else result.pending++;
+      }
+    });
+    return result;
+  }
+  return {run};
+})();

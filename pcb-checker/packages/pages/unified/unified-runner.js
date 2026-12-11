@@ -67,6 +67,12 @@ function runTraceEngine(ctx) {
   // ENGINE 1: 走线检查 (仅使用 ① 走线检查数据框 tTrace)
   // ==========================================
   const traceChecks = [];
+  const toleranceError = unifiedTraceToleranceError(tTrace);
+  if (toleranceError) {
+    State.results.trace = {hasData:true, unchecked:true, uncheckedReason:toleranceError, pass:null, checks:[], score:null};
+    return traceChecks;
+  }
+  let uncheckedGroups = 0, unsupportedGroups = 0;
   const checkLayerDiff = $('cfgCheckLayerDiff') ? $('cfgCheckLayerDiff').checked : true;
   const checkTotalDiff = $('cfgCheckTotalDiff') ? $('cfgCheckTotalDiff').checked : true;
   const globalDiffTol = unifiedNonnegativeOrDefault('cfgDiffTol', 1.0);
@@ -75,7 +81,7 @@ function runTraceEngine(ctx) {
   // 1.1 Line width combinations & length ranges (Grouped by Net & Layer for complete trace line evaluation)
   const netLayerTraces = new Map();
   if (tTrace) parsedTrace.traces.forEach(t => {
-    const k = `${t.net || 'UNKNOWN'}__${t.layer || 'UNKNOWN'}`;
+    const k = JSON.stringify([t.net || 'UNKNOWN',t.layer || 'UNKNOWN']);
     if (!netLayerTraces.has(k)) {
       netLayerTraces.set(k, {
         net: t.net || 'UNKNOWN',
@@ -97,15 +103,16 @@ function runTraceEngine(ctx) {
   });
 
   netLayerTraces.forEach(group => {
-    const layerRule = findUnifiedTraceLayerRule(group.layer, State.rules.traceLayers) ||
-                      State.rules.traceLayers[0] || { combos: '6.9-6-3.94, 6.9-5.7-6.9, 5.6-6', diffLayerTol: 0.5 };
+    const layerRule = findUnifiedTraceLayerRule(group.layer, State.rules.traceLayers);
     const compWidths = compressWidthSequence(group.allWidths);
+    if (layerRule && (String(layerRule.lenRange || '').trim() || String(layerRule.specificRule || '').trim() || layerRule.minArc != null)) unsupportedGroups++;
+    if (!layerRule || !unifiedValidWidthCombos(layerRule.combos) || !compWidths.length || ['enabled','checkWidth','lenMode','radMode','checkLen','checkWidthLen','checkRad'].some(k => Object.prototype.hasOwnProperty.call(layerRule,k))) { uncheckedGroups++; return; }
     const seqStr = compWidths.length > 0 ? compWidths.map(fmt).join('-') : '无走线';
     
     const evalResult = analyzeTraceWidthDiscrepancy(compWidths, layerRule.combos);
 
     traceChecks.push({
-      id: `trace_${group.net}_${group.layer}_width`,
+      id: JSON.stringify(['trace-width',group.net,group.layer]),
       category: 'trace',
       categoryName: '走线检查',
       target: `${group.net}`,
@@ -121,85 +128,23 @@ function runTraceEngine(ctx) {
     });
   });
 
-  // 1.2 Differential Length Checks (逐层线长差 + 总线长差)
-  const diffPairsMap = new Map();
-  if (tTrace) parsedTrace.traces.forEach(t => {
-    const net = t.net || '';
-    let base = '', isP = false, isN = false;
-    if (net.endsWith('_P') || net.endsWith('.P') || net.endsWith('P')) {
-      base = net.replace(/[._]?P$/i, '');
-      isP = true;
-    } else if (net.endsWith('_N') || net.endsWith('.N') || net.endsWith('N')) {
-      base = net.replace(/[._]?N$/i, '');
-      isN = true;
-    }
-    if (base && (isP || isN)) {
-      if (!diffPairsMap.has(base)) diffPairsMap.set(base, { base, pTraces: [], nTraces: [] });
-      const pair = diffPairsMap.get(base);
-      if (isP) pair.pTraces.push(t);
-      else pair.nTraces.push(t);
-    }
+  const metrics = UnifiedTraceMetrics.run(tTrace, parsedTrace.traces);
+  if (metrics.recognized) { traceChecks.push(...metrics.checks); unsupportedGroups = metrics.pending; }
+
+  // 1.2 差分配对和逐层检查；缺失或含糊的输入不得按零参与比较。
+  const diff = UnifiedTraceDiff.run(tTrace ? parsedTrace.traces : [], metrics, tTrace, {
+    layer:checkLayerDiff,total:checkTotalDiff,layerTol:globalDiffLayerTol,totalTol:globalDiffTol
   });
-
-  diffPairsMap.forEach(pair => {
-    if (pair.pTraces.length > 0 && pair.nTraces.length > 0) {
-      // Group by layer
-      const layers = new Set([...pair.pTraces.map(t => t.layer), ...pair.nTraces.map(t => t.layer)]);
-      let totalP = 0, totalN = 0;
-
-      layers.forEach(l => {
-        const pLen = pair.pTraces.filter(t => t.layer === l).reduce((sum, t) => sum + (t.length || 0), 0);
-        const nLen = pair.nTraces.filter(t => t.layer === l).reduce((sum, t) => sum + (t.length || 0), 0);
-        totalP += pLen;
-        totalN += nLen;
-
-        const lRule = findUnifiedTraceLayerRule(l, State.rules.traceLayers);
-        const layerTol = (lRule && lRule.diffLayerTol != null) ? lRule.diffLayerTol : globalDiffLayerTol;
-        const diff = Math.abs(pLen - nLen);
-        const isLayerPass = !checkLayerDiff || unifiedTraceWithinTolerance(pLen, nLen, Number(layerTol));
-
-        if (checkLayerDiff) traceChecks.push({
-          id: `diff_${pair.base}_${l}`,
-          category: 'trace',
-          categoryName: '走线检查',
-          target: `差分对 ${pair.base}_P / ${pair.base}_N`,
-          targetType: '差分对',
-          layer: l,
-          item: '差分逐层线长差',
-          actual: `P=${fmt(pLen)} / N=${fmt(nLen)} ，差 ${fmt(diff)} mil`,
-          rule: `≤ ${fmt(layerTol)} mil`,
-          pass: isLayerPass,
-          deviation: isLayerPass ? '0 mil' : `超差 +${fmt(diff - layerTol)} mil`,
-          reason: isLayerPass ? '该层差分线长平衡' : `该层 P/N 线长差 ${fmt(diff)} mil 超过逐层允许值 ${fmt(layerTol)} mil`,
-          objId: pair.base
-        });
-      });
-
-      // Total differential length check
-      const totalDiff = Math.abs(totalP - totalN);
-      const isTotalPass = !checkTotalDiff || unifiedTraceWithinTolerance(totalP, totalN, globalDiffTol);
-      if (checkTotalDiff) traceChecks.push({
-        id: `diff_${pair.base}_total`,
-        category: 'trace',
-        categoryName: '走线检查',
-        target: `差分对 ${pair.base}_P / ${pair.base}_N`,
-        targetType: '差分对',
-        layer: '所有层合计',
-        item: '差分总线长差',
-        actual: `总P=${fmt(totalP)} / 总N=${fmt(totalN)} ，差 ${fmt(totalDiff)} mil`,
-        rule: `≤ ${fmt(globalDiffTol)} mil`,
-        pass: isTotalPass,
-        deviation: isTotalPass ? '0 mil' : `总超差 +${fmt(totalDiff - globalDiffTol)} mil`,
-        reason: isTotalPass ? '差分网络总长匹配合格' : `所有层总 P/N 线长差 ${fmt(totalDiff)} mil 超过总长允许值 ${fmt(globalDiffTol)} mil`,
-        objId: pair.base
-      });
-    }
-  });
+  traceChecks.push(...diff.checks);
 
   const unchecked = Boolean(tTrace) && traceChecks.length === 0;
   State.results.trace = {
-    hasData: Boolean(tTrace), unchecked, uncheckedReason: unchecked ? '未解析到可检查的走线' : '',
-    pass: unchecked ? null : traceChecks.every(c => c.pass), checks: traceChecks,
+    hasData: Boolean(tTrace), unchecked, uncheckedCount: uncheckedGroups + unsupportedGroups + diff.pending,
+    uncheckedReason: [uncheckedGroups ? `${uncheckedGroups} 组走线缺少唯一层规则、线宽规则或线宽数据` : '',
+      unsupportedGroups ? `${unsupportedGroups} 项走线规则或数据不完整，尚未检查` : '',
+      diff.pending ? `${diff.pending} 项差分配对、层规则或线长不完整，尚未检查` : '',
+      unchecked && !uncheckedGroups && !unsupportedGroups && !diff.pending ? '未解析到可检查的走线' : ''].filter(Boolean).join('；'),
+    pass: unchecked ? null : (traceChecks.some(c => !c.pass) ? false : (uncheckedGroups || unsupportedGroups || diff.pending) ? null : true), checks: traceChecks,
     score: unchecked ? null : (traceChecks.length ? Math.round((traceChecks.filter(c => c.pass).length / traceChecks.length) * 100) : 100)
   };
   return traceChecks;
@@ -212,6 +157,10 @@ function runCopperEngine(ctx) {
   // ENGINE 2: 约束检查 (仅使用 ② 约束检查数据框 tConstraint)
   // ==========================================
   const copperChecks = [];
+  if (tConstraint && unifiedFanoutTolerance($('cfgAntiPadTol')?.value) === null) {
+    State.results.copper = {hasData:true, unchecked:true, uncheckedReason:'约束数值容差必须是有限非负数，单位 mil', pass:null, checks:[], score:null};
+    return copperChecks;
+  }
   let noConnectionCount = 0;
   const chkAnti = $('cfgCheckAntiPad') ? $('cfgCheckAntiPad').checked : true;
   const chkNfp = $('cfgCheckNfp') ? $('cfgCheckNfp').checked : true;
@@ -280,7 +229,7 @@ function runCopperEngine(ctx) {
 }
 
 /** 加工能力检查：孔-孔、线-孔间距。结果写入 State.results 并返回缺陷条目。 */
-function runDfmEngine(ctx) {
+function runDfmEngineValidated(ctx) {
   const { tDfmFanout } = ctx;
   // ==========================================
   // ENGINE 3: DFM 制造能力检查 (使用 ③ DFM 与扇出方案数据框 tDfmFanout)
@@ -290,10 +239,11 @@ function runDfmEngine(ctx) {
   State.dfmSkippedPairs = 0;
   if (tDfmFanout && typeof DfmCheck !== 'undefined' && DfmCheck.parseDfmItems) {
     const dfmData = DfmCheck.parseDfmItems(tDfmFanout, {
-      gndPadDiameter: parseFloat($('inpGndPadDiam')?.value) || 7.906,
-      signalPadDiameter: parseFloat($('inpSignalPadDiam')?.value) || 12.0,
-      gndFirstDrill: parseFloat($('inpGndDrillDiam')?.value) || 6.0,
-      signalFirstDrill: parseFloat($('inpSignalDrillDiam')?.value) || 6.0,
+      gndPadDiameter: Number($('inpGndPadDiam').value),
+      signalPadDiameter: Number($('inpSignalPadDiam').value),
+      gndFirstDrill: Number($('inpGndDrillDiam').value),
+      signalFirstDrill: Number($('inpSignalDrillDiam').value),
+      padstackRules: UnifiedDfmPadstack.capture(),
       ...readUnifiedPadShapes()
     });
     parsedDfmObjects = Boolean(dfmData.vias.length || dfmData.traces.length);
@@ -302,44 +252,17 @@ function runDfmEngine(ctx) {
       minClearanceGnd: unifiedNonnegativeOrDefault('inpThresholdGnd', 4.01575),
       minClearanceSignal: unifiedNonnegativeOrDefault('inpThresholdSignal', 5.04725),
       minClearancePadPair: Number.isFinite(padPairThreshold) ? padPairThreshold : 6,
+      minCenterDistanceSameNet: Number($('inpUnifiedSameNetCenter').value),
+      minCenterDistanceDiffNet: Number($('inpUnifiedDiffNetCenter').value),
       mode: $('selDfmMode')?.value || 'pad_to_trace',
       diffNetOnly: $('selDfmNetScope')?.value !== 'all_net',
       layerRules: UnifiedDfmLayerRules.read()
     });
 
-    const defectList = dfmRun.defectPairs || [];
-    defectList.forEach(d => {
-      const spanTag = d.via.spanLabel || '通孔 (Top~Bottom)';
-      dfmChecks.push({
-        id: `dfm_pair_${d.via.id}_${d.trace.id}`,
-        category: 'dfm',
-        categoryName: '加工能力检查',
-        target: `Trace #${d.trace.id} (${d.trace.net}) × Via #${d.via.id} [${d.via.spanShort || '通孔'}]`,
-        targetType: '过孔/走线对',
-        layer: d.trace.subset || '未知层',
-        item: d.isGndVia ? '线到 GND 孔盘间距 (Airgap)' : '线到信号孔盘间距 (Airgap)',
-        actual: `${d.evalDist.toFixed(2)} mil`,
-        rule: `≥ ${d.threshold.toFixed(1)} mil`,
-        pass: false,
-        deviation: `${(d.evalDist - d.threshold).toFixed(2)} mil`,
-        reason: `过孔 [${spanTag}] 穿过走线层 ${d.trace.subset}，实测焊盘间隙 ${d.evalDist.toFixed(2)} mil 低于安全阈值 ${d.threshold.toFixed(1)} mil，存在蚀刻短路隐患`,
-        objId: d.trace.id,
-        viaId: d.via.id,
-        viaCoord: d.via.origin
-      });
-    });
-    (dfmRun.padPairDefects || []).forEach(d => {
-      dfmChecks.push({
-        id: `dfm_pad_pair_${d.gndVia.id}_${d.sigVia.id}`,
-        category: 'dfm', categoryName: '加工能力检查',
-        target: `GND Via #${d.gndVia.id} × 信号 Via #${d.sigVia.id}`,
-        targetType: '孔盘/孔盘对', layer: d.ruleLayers || '重叠层', item: 'GND 孔盘到信号孔盘间距',
-        actual: `${d.padAirgap.toFixed(2)} mil`, rule: `≥ ${d.threshold.toFixed(1)} mil`, pass: false,
-        deviation: `${(d.padAirgap - d.threshold).toFixed(2)} mil`,
-        reason: `GND 孔盘到信号孔盘实测间隙 ${d.padAirgap.toFixed(2)} mil，低于 ${d.ruleName || '默认'}规则阈值 ${d.threshold.toFixed(1)} mil`,
-        objId: d.gndVia.id, viaId: d.gndVia.id, viaCoord: d.gndVia.origin
-      });
-    });
+    const mode = $('selDfmMode').value;
+    (dfmRun.defectPairs || []).forEach(d => dfmChecks.push(unifiedDfmTraceResult(d, mode)));
+    (dfmRun.padPairDefects || []).forEach(d => dfmChecks.push(unifiedDfmPadPairResult(d)));
+    (dfmRun.viaCenterDefects || []).forEach(d => dfmChecks.push(unifiedDfmCenterResult(d)));
     State.dfmSkippedPairs = dfmRun.skippedNonSpanningPairs || 0;
   }
   const unchecked = Boolean(tDfmFanout) && !parsedDfmObjects;
@@ -349,6 +272,18 @@ function runDfmEngine(ctx) {
     score: unchecked ? null : (dfmChecks.length === 0 ? 100 : Math.max(40, 100 - dfmChecks.length * 2))
   };
   return dfmChecks;
+}
+
+function runDfmEngine(ctx) {
+  if (ctx.tDfmFanout) {
+    try { UnifiedDfmSafety.capture(); }
+    catch (error) {
+      State.dfmSkippedPairs = 0;
+      State.results.dfm = { hasData:true, unchecked:true, uncheckedReason:error.message, pass:null, checks:[], score:null };
+      return [];
+    }
+  }
+  return runDfmEngineValidated(ctx);
 }
 
 function unifiedFanoutTolerance(raw) {
@@ -377,16 +312,11 @@ function runFanoutEngine(ctx) {
       fanoutLib.loadStandardPresets();
     }
 
-    const allowSubset = $('cfgAllowSubsetMatch') ? $('cfgAllowSubsetMatch').checked : true;
-    const redundantPolicy = $('cfgRedundantPolicy') ? $('cfgRedundantPolicy').value : 'ANY_GND_REDUNDANT';
-
     // 保留原始 Item 的 Connections 信息，确保仅有实际出线连接的信号孔参与扇出检查。
     const fRes = fanoutEngine.runFanoutInspection(tDfmFanout, fanoutLib, {
       distanceTolerance: centerDistTolMil,
       allowRotation: true,
-      allowMirror: true,
-      allowSubsetMatch: allowSubset,
-      redundantViaPolicy: redundantPolicy
+      allowMirror: true
     });
 
     const clusters = fRes.clusters || [];
@@ -469,6 +399,7 @@ function validateUnifiedPourRules() {
 }
 
 function runMasterInspection() {
+  UnifiedRunSafety.invalidate('正在重新检查');
   const ctx = buildInspectionContext();
   if (!ctx) {
     alert('请先在数据导入区选择或拖入至少一个 .txt 数据文件');
@@ -500,6 +431,7 @@ function runMasterInspection() {
     ...(pourError ? [] : runPourEngine(ctx))
   ];
 
+  UnifiedRunSafety.mark();
   // Update UI Panels
   updateMasterKPIs();
   renderDashboard();

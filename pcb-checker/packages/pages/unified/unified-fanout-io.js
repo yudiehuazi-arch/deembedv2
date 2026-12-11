@@ -34,6 +34,12 @@ function exportFanoutLibraryJSON() {
 }
 
 function parseAndRepairFanoutJson(input) {
+  // 空方案库是显式配置，不能导入失败后悄悄沿用旧方案或恢复预设。
+  try {
+    const data = JSON.parse(String(input || '').replace(/^\uFEFF/, ''));
+    const list = Array.isArray(data) ? data : data && (data.schemes ?? data.fanoutSchemes ?? data.data);
+    if (Array.isArray(list) && list.length === 0) return {success:true, schemes:[], meta:Array.isArray(data) ? {} : data, recovered:false};
+  } catch (_) { /* 保留原有截断 JSON 修复路径 */ }
   return FanoutChecker.parseAndRepairFanoutJson(input);
 }
 
@@ -44,9 +50,13 @@ function importFanoutLibraryJSON(event) {
   reader.onload = function (e) {
     const res = parseAndRepairFanoutJson(e.target.result);
     const list = Array.isArray(res) ? res : (res && Array.isArray(res.schemes) ? res.schemes : []);
-    if (list.length > 0) {
-      State.fanoutExplicitlyCleared = false;
-      State.rules.fanoutSchemes = list.map((s, idx) => ({
+    if (res && res.success && Array.isArray(res.schemes)) {
+      let normalized;
+      try { normalized = list.map(UnifiedFanoutSafety.normalize); }
+      catch (error) { alert("扇出方案未导入，原配置保持不变: " + error.message); return; }
+      State.fanoutExplicitlyCleared = normalized.length === 0;
+      State.rules.fanoutSchemes = normalized.map((s, idx) => ({
+        unit: "mil",
         id: s.id || ("sc_" + idx),
         name: s.name || ("方案_" + (idx + 1)),
         tag: s.tag || s.category || "导入方案",
