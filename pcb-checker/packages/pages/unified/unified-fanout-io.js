@@ -2,6 +2,7 @@
  * unified-fanout-io.js —— 扇出方案库预设加载、清空、JSON 导入导出与容错修复
  * ========================================================================== */
 function loadFanoutPresets() {
+  UnifiedRuleReadSafety.cancel('fanout');
   State.fanoutExplicitlyCleared = false;
   State.rules.fanoutSchemes = getDefaultFanoutPresets();
   renderFanoutSchemesGrid();
@@ -10,6 +11,7 @@ function loadFanoutPresets() {
 
 function clearFanoutLibrary() {
   if (!State.rules.fanoutSchemes || State.rules.fanoutSchemes.length === 0) {
+    UnifiedRuleReadSafety.cancel('fanout');
     showToast("当前方案库已为空");
     return;
   }
@@ -17,6 +19,7 @@ function clearFanoutLibrary() {
     ? confirm("确定要清空当前所有 " + State.rules.fanoutSchemes.length + " 套扇出方案吗？")
     : true;
   if (ok) {
+    UnifiedRuleReadSafety.cancel('fanout');
     State.fanoutExplicitlyCleared = true;
     State.rules.fanoutSchemes = [];
     renderFanoutSchemesGrid();
@@ -46,8 +49,11 @@ function parseAndRepairFanoutJson(input) {
 function importFanoutLibraryJSON(event) {
   const file = event.target.files && event.target.files[0];
   if (!file) return;
+  const job = UnifiedRuleReadSafety.begin('fanout');
   const reader = new FileReader();
+  reader.onerror = reader.onabort = () => UnifiedRuleReadSafety.fail(job);
   reader.onload = function (e) {
+    if (!UnifiedRuleReadSafety.accept(job)) return;
     const res = parseAndRepairFanoutJson(e.target.result);
     const list = Array.isArray(res) ? res : (res && Array.isArray(res.schemes) ? res.schemes : []);
     if (res && res.success && Array.isArray(res.schemes)) {
@@ -65,11 +71,12 @@ function importFanoutLibraryJSON(event) {
         vias: s.vias || []
       }));
       renderFanoutSchemesGrid();
+      UnifiedRunSafety.verify();
       showToast("已导入 " + State.rules.fanoutSchemes.length + " 套扇出方案");
     } else {
       alert("未能从该 JSON 文件中识别出扇出方案数据");
     }
-    event.target.value = "";
   };
   reader.readAsText(file);
+  event.target.value = "";
 }

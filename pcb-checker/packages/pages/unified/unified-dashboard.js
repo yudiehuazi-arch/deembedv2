@@ -119,7 +119,7 @@ function renderDashboard() {
 
   // 2. Copper Card
   fillCard('dashCopperScore', 'barCopper', 'dashCopperBadge', 'dashCopperDetail', res.copper,
-    (r, bad) => `总 ${r.checks.length} 项检查 | 不符合 ${bad} | 无连接记录 ${r.uncheckedCount || 0} 孔`, '处不符合');
+    (r, bad) => `总 ${r.checks.length} 项检查 | 不符合 ${bad} | 未检查 ${r.uncheckedCount || 0} 项`, '处不符合');
 
   // 3. DFM Card
   fillCard('dashDfmScore', 'barDfm', 'dashDfmBadge', 'dashDfmDetail', res.dfm,

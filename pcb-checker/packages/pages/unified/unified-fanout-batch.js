@@ -193,6 +193,7 @@ function renderBatchFanoutPreview() {
 function confirmBatchFanoutImport() {
   if (g_batchParseError || $('txtBatchFanoutInput').value !== g_batchParsedText || $('batchFanoutUnit').value !== g_batchParsedUnit) { parseBatchFanoutInput(); return; }
   if (g_parsedBatchSchemes.length === 0) return;
+  UnifiedRuleReadSafety.cancel('fanout');
   State.fanoutExplicitlyCleared = false;
 
   const isOverwrite = $('radBatchOverwrite') && $('radBatchOverwrite').checked;

@@ -28,7 +28,7 @@ try{
  const run=(p,n,width=5)=>w.runTraceEngine({tTrace:'test',parsedTrace:{traces:[{id:1,net:'A_P',layer:'Top',length:p,segments:[{width}]},{id:2,net:'A_N',layer:'Top',length:n,segments:[{width:5}]}]}});
  const at=run(1.1,1);assert(at.find(x=>x.item==='差分逐层线长差').pass);assert(at.find(x=>x.item==='差分总线长差').pass);
  const above=run(1.1000001,1);assert(!above.find(x=>x.item==='差分逐层线长差').pass);assert(above.find(x=>x.item==='差分总线长差').rule.includes('0.1 mil'));
- const zero=run(1,1,0).find(x=>x.target==='A_P');assert(!zero.pass);assert.strictEqual(zero.actual,'0');
+ const zero=run(1,1,0).find(x=>x.target==='A_P');assert.strictEqual(zero,undefined);assert(w.State.results.trace.uncheckedCount);
  d.getElementById('cfgDiffTol').value='0.25';w.State.rules.traceLayers[0].diffLayerTol=0.25;
  const precise=run(1.25001,1);const layer=precise.find(x=>x.item==='差分逐层线长差');assert.strictEqual(layer.rule,'≤ 0.25 mil');assert(layer.reason.includes('0.25001'));
  assert.deepStrictEqual(ctx.errors,[]);console.log('PASS 综合走线线宽无预截断、零线宽、差分容差边界与 mil/mm/µm 等价');

@@ -80,6 +80,18 @@ const UnifiedTraceMetrics = (() => {
     const checkRule = Object.assign({layer:rec.layer,enabled:true}, rule);
     return TraceEngine.runChecks([rec],[checkRule],null,Object.assign({tol:tolerance,checkWidth:false,checkLen:false,checkWidthLen:false,checkRad:false}, switches)).recViol.get(rec.idx);
   }
+  // 与单项页逐 Item 使用同一线宽引擎；不让解析器丢掉的损坏线段制造通过。
+  function checkWidth(block, rec, rule, index, out) {
+    const criterion = String(rule.combos || '').trim();
+    if (!unifiedValidWidthCombos(criterion)) { out.pending++; return; }
+    const declared = (block.match(/^\s*(?:Arc\s+seg|Line\s+seg|Seg|Segment)\s*:/gim) || []).length;
+    if (!declared || declared !== rec.segs.length || rec.segs.some(s => !Number.isFinite(s.width) || s.width <= 0)) { out.pending++; return; }
+    const seq = TraceEngine.extractWidthSeq(rec);
+    if (!seq.length) { out.pending++; return; }
+    const checked = TraceEngine.checkWidthCombos(seq,TraceEngine.parseWidthCombos(criterion),tolerance);
+    out.checks.push(result(rec,index,'出线层线宽组合顺序',seq.map(fmt).join('-'),criterion,
+      checked.pass ? null : {reasons:[`线宽组合不符合：${checked.mutationReason || criterion}`]},'width'));
+  }
   function checkLength(block, rec, rule, index, out) {
     const criterion = String(rule.lenRange ?? '').trim(); if (!criterion) return;
     const parsed = lengthRule(criterion), length = safeLength(block,rec);
@@ -127,11 +139,10 @@ const UnifiedTraceMetrics = (() => {
       out.lengths.get(key).push(safeLength(block,rec));
       if (!count) out.pending++; else keys.set(key,count-1);
       const rule = findUnifiedTraceLayerRule(rec.layer,State.rules.traceLayers);
-      if (!rule) return;
-      const declared = (block.match(/^\s*(?:Arc\s+seg|Line\s+seg|Seg|Segment)\s*:/gim) || []).length;
-      if (String(rule.combos || '').trim() && (!declared || declared !== rec.segs.length || rec.segs.some(s => !Number.isFinite(s.width) || s.width <= 0))) out.pending++;
+      if (!rule) { out.pending++; return; }
       // 单项快照的开关、列表和半径模式不能静默改写为综合页范围或最小值。
       if (['lenMode','radMode','checkWidth','checkLen','checkWidthLen','checkRad','enabled'].some(k => Object.prototype.hasOwnProperty.call(rule,k))) { out.pending++; return; }
+      checkWidth(block,rec,rule,index,out);
       checkLength(block,rec,rule,index,out); checkWidthLength(block,rec,rule,index,out); checkRadius(block,rec,rule,index,out);
     });
     return out;

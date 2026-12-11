@@ -31,3 +31,38 @@ const UnifiedRunSafety = (() => {
   }
   return {invalidate, verify, mark, init};
 })();
+
+/* 按规则类别保护异步导入；全套快照与任何分项导入互斥。 */
+const UnifiedRuleReadSafety = (() => {
+  const revisions = Object.create(null);
+  const sections = {trace:'fileTraceRules', constraint:'fileConstraintJson', dfm:'fileDfmRules', fanout:'fileFanoutRules', pour:'filePourRules'};
+  function fingerprint(group) {
+    if (group === 'master') return JSON.stringify([State.rules, State.fanoutExplicitlyCleared, UnifiedDfmLayerRules.rows, controls(document.getElementById('tabRules'))]);
+    const rules = {
+      trace: () => State.rules.traceLayers,
+      constraint: () => State.rules.constraintSets,
+      dfm: () => [State.rules.dfm, State.rules.dfmPadstackRules, UnifiedDfmLayerRules.rows],
+      fanout: () => [State.rules.fanoutSchemes, State.fanoutExplicitlyCleared],
+      pour: () => [State.rules.pourRule1, State.rules.specialShapeTemplates, State.rules.pourRule3]
+    };
+    const node = $(sections[group]);
+    return JSON.stringify([rules[group](), controls(node && node.closest('.rule-acc'))]);
+  }
+  function controls(root) {
+    return root ? [...root.querySelectorAll('input:not([type=file]),select,textarea')]
+      .map(el => [el.id, el.type === 'checkbox' || el.type === 'radio' ? el.checked : el.value]) : [];
+  }
+  function begin(group) {
+    if (group === 'master') Object.keys(sections).forEach(key => { revisions[key] = (revisions[key] || 0) + 1; });
+    else revisions.master = (revisions.master || 0) + 1;
+    revisions[group] = (revisions[group] || 0) + 1;
+    return { group, revision: revisions[group], snapshot: fingerprint(group) };
+  }
+  function accept(job) {
+    if (revisions[job.group] === job.revision && fingerprint(job.group) === job.snapshot) return true;
+    showToast('规则已变更或有更新的导入，已忽略旧文件', false); return false;
+  }
+  function cancel(group) { revisions[group] = (revisions[group] || 0) + 1; revisions.master = (revisions.master || 0) + 1; }
+  function fail(job) { if (revisions[job.group] === job.revision) alert('规则文件读取失败或已取消，原配置保持不变'); }
+  return {begin, accept, cancel, fail};
+})();

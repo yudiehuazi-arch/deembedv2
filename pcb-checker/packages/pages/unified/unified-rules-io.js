@@ -74,8 +74,11 @@ function importMasterRulesPrompt() {
 function handleRulesFile(e) {
   const file = e.target.files[0];
   if (!file) return;
+  const job = UnifiedRuleReadSafety.begin('master');
   const reader = new FileReader();
+  reader.onerror = reader.onabort = () => UnifiedRuleReadSafety.fail(job);
   reader.onload = ev => {
+    if (!UnifiedRuleReadSafety.accept(job)) return;
     try {
       const decoded = decodeTxt(ev.target.result);
       UnifiedMasterRules.apply(JSON.parse(decoded.text));
@@ -123,8 +126,11 @@ function exportTraceRulesPrompt() {
 function handleTraceRulesFile(e) {
   const file = e.target.files[0];
   if (!file) return;
+  const job = UnifiedRuleReadSafety.begin('trace');
   const reader = new FileReader();
+  reader.onerror = reader.onabort = () => UnifiedRuleReadSafety.fail(job);
   reader.onload = ev => {
+    if (!UnifiedRuleReadSafety.accept(job)) return;
     try {
       const decoded = decodeTxt(ev.target.result);
       const r = JSON.parse(decoded.text);
@@ -158,8 +164,11 @@ function importConstraintTxtPrompt() { const input = $('fileConstraintTxt'); if 
 function handleConstraintTxtFile(e) {
   const file = e.target.files[0];
   if (!file) return;
+  const job = UnifiedRuleReadSafety.begin('constraint');
   const reader = new FileReader();
+  reader.onerror = reader.onabort = () => UnifiedRuleReadSafety.fail(job);
   reader.onload = ev => {
+    if (!UnifiedRuleReadSafety.accept(job)) return;
     try {
       const decoded = decodeTxt(ev.target.result);
       const text = decoded.text;
@@ -184,8 +193,11 @@ function importConstraintJsonPrompt() { const input = $('fileConstraintJson'); i
 function handleConstraintJsonFile(e) {
   const file = e.target.files[0];
   if (!file) return;
+  const job = UnifiedRuleReadSafety.begin('constraint');
   const reader = new FileReader();
+  reader.onerror = reader.onabort = () => UnifiedRuleReadSafety.fail(job);
   reader.onload = ev => {
+    if (!UnifiedRuleReadSafety.accept(job)) return;
     try {
       const decoded = decodeTxt(ev.target.result);
       const r = JSON.parse(decoded.text);
@@ -254,8 +266,11 @@ function exportDfmRulesPrompt() {
 function handleDfmRulesFile(e) {
   const file = e.target.files[0];
   if (!file) return;
+  const job = UnifiedRuleReadSafety.begin('dfm');
   const reader = new FileReader();
+  reader.onerror = reader.onabort = () => UnifiedRuleReadSafety.fail(job);
   reader.onload = ev => {
+    if (!UnifiedRuleReadSafety.accept(job)) return;
     try {
       const dfm = UnifiedDfmSafety.prepareImport(JSON.parse(decodeTxt(ev.target.result).text));
       UnifiedMasterRules.apply({dfm});
@@ -277,8 +292,11 @@ function exportFanoutRulesPrompt() {
 function handleFanoutRulesFile(e) {
   const file = e.target.files && e.target.files[0];
   if (!file) return;
+  const job = UnifiedRuleReadSafety.begin('fanout');
   const reader = new FileReader();
+  reader.onerror = reader.onabort = () => UnifiedRuleReadSafety.fail(job);
   reader.onload = ev => {
+    if (!UnifiedRuleReadSafety.accept(job)) return;
     try {
       const decoded = decodeTxt(ev.target.result);
       const res = parseAndRepairFanoutJson(decoded.text);
@@ -335,8 +353,11 @@ function exportPourRulesPrompt() {
 function handlePourRulesFile(e) {
   const file = e.target.files[0];
   if (!file) return;
+  const job = UnifiedRuleReadSafety.begin('pour');
   const reader = new FileReader();
+  reader.onerror = reader.onabort = () => UnifiedRuleReadSafety.fail(job);
   reader.onload = ev => {
+    if (!UnifiedRuleReadSafety.accept(job)) return;
     try {
       const decoded = decodeTxt(ev.target.result);
       UnifiedPourImport.apply(JSON.parse(decoded.text));
@@ -352,8 +373,11 @@ function handlePourRulesFile(e) {
 function handlePourShapeTxtFile(e) {
   const file = e.target.files[0];
   if (!file) return;
+  const job = UnifiedRuleReadSafety.begin('pour');
   const reader = new FileReader();
+  reader.onerror = reader.onabort = () => UnifiedRuleReadSafety.fail(job);
   reader.onload = ev => {
+    if (!UnifiedRuleReadSafety.accept(job)) return;
     try {
       const decoded = decodeTxt(ev.target.result);
       const text = decoded.text;

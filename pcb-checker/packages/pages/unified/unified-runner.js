@@ -78,58 +78,27 @@ function runTraceEngine(ctx) {
   const globalDiffTol = unifiedNonnegativeOrDefault('cfgDiffTol', 1.0);
   const globalDiffLayerTol = unifiedNonnegativeOrDefault('cfgDiffLayerTol', 0.5);
 
-  // 1.1 Line width combinations & length ranges (Grouped by Net & Layer for complete trace line evaluation)
-  const netLayerTraces = new Map();
-  if (tTrace) parsedTrace.traces.forEach(t => {
-    const k = JSON.stringify([t.net || 'UNKNOWN',t.layer || 'UNKNOWN']);
-    if (!netLayerTraces.has(k)) {
-      netLayerTraces.set(k, {
-        net: t.net || 'UNKNOWN',
-        layer: t.layer || '未知层',
-        traces: [],
-        allWidths: [],
-        firstId: t.id
-      });
-    }
-    const entry = netLayerTraces.get(k);
-    entry.traces.push(t);
-    if (t.segments && t.segments.length > 0) {
-      t.segments.forEach(s => {
-        if (Number.isFinite(s.width)) entry.allWidths.push(s.width);
-      });
-    } else if (Number.isFinite(t.width)) {
-      entry.allWidths.push(t.width);
-    }
-  });
-
-  netLayerTraces.forEach(group => {
-    const layerRule = findUnifiedTraceLayerRule(group.layer, State.rules.traceLayers);
-    const compWidths = compressWidthSequence(group.allWidths);
-    if (layerRule && (String(layerRule.lenRange || '').trim() || String(layerRule.specificRule || '').trim() || layerRule.minArc != null)) unsupportedGroups++;
-    if (!layerRule || !unifiedValidWidthCombos(layerRule.combos) || !compWidths.length || ['enabled','checkWidth','lenMode','radMode','checkLen','checkWidthLen','checkRad'].some(k => Object.prototype.hasOwnProperty.call(layerRule,k))) { uncheckedGroups++; return; }
-    const seqStr = compWidths.length > 0 ? compWidths.map(fmt).join('-') : '无走线';
-    
-    const evalResult = analyzeTraceWidthDiscrepancy(compWidths, layerRule.combos);
-
-    traceChecks.push({
-      id: JSON.stringify(['trace-width',group.net,group.layer]),
-      category: 'trace',
-      categoryName: '走线检查',
-      target: `${group.net}`,
-      targetType: '走线网络',
-      layer: group.layer,
-      item: '出线层线宽组合顺序',
-      actual: seqStr,
-      rule: layerRule.combos || '符合阻抗规范',
-      pass: evalResult.pass,
-      deviation: evalResult.pass ? '0 mil' : '组合不符',
-      reason: evalResult.reason,
-      objId: group.firstId
-    });
-  });
-
+  // 单项页以 Item 为单位检查，不能把同网同层的不同 Item 拼接。
   const metrics = UnifiedTraceMetrics.run(tTrace, parsedTrace.traces);
-  if (metrics.recognized) { traceChecks.push(...metrics.checks); unsupportedGroups = metrics.pending; }
+  traceChecks.push(...metrics.checks);
+  unsupportedGroups = metrics.pending;
+  if (!metrics.recognized && tTrace) {
+    unsupportedGroups = 0;
+    // 非 Item 格式仅在记录与线宽完整时逐条检查。
+    parsedTrace.traces.forEach((t,index) => {
+      const rule = findUnifiedTraceLayerRule(t.layer, State.rules.traceLayers);
+      if (rule && (String(rule.lenRange || '').trim() || String(rule.specificRule || '').trim() || rule.minArc != null)) unsupportedGroups++;
+      const widths = t.segments && t.segments.length ? t.segments.map(s => s.width) : [t.width];
+      if (!rule || !unifiedValidWidthCombos(rule.combos) ||
+          ['enabled','checkWidth','lenMode','radMode','checkLen','checkWidthLen','checkRad'].some(k => Object.prototype.hasOwnProperty.call(rule,k)) ||
+          !widths.length || widths.some(w => !Number.isFinite(w) || w <= 0)) { uncheckedGroups++; return; }
+      const checked = TraceEngine.checkWidthCombos(widths, TraceEngine.parseWidthCombos(rule.combos), 0.001);
+      traceChecks.push({id:JSON.stringify(['trace-width',index,t.id,t.net,t.layer]),category:'trace',categoryName:'走线检查',
+        target:t.net,targetType:'走线 Item',layer:t.layer,item:'出线层线宽组合顺序',actual:widths.map(fmt).join('-'),
+        rule:rule.combos,pass:checked.pass,deviation:checked.pass ? '0 mil' : '组合不符',
+        reason:checked.pass ? '符合当前规则' : checked.mutationReason,objId:t.id});
+    });
+  }
 
   // 1.2 差分配对和逐层检查；缺失或含糊的输入不得按零参与比较。
   const diff = UnifiedTraceDiff.run(tTrace ? parsedTrace.traces : [], metrics, tTrace, {
@@ -161,7 +130,7 @@ function runCopperEngine(ctx) {
     State.results.copper = {hasData:true, unchecked:true, uncheckedReason:'约束数值容差必须是有限非负数，单位 mil', pass:null, checks:[], score:null};
     return copperChecks;
   }
-  let noConnectionCount = 0;
+  let noConnectionCount = 0, pendingCopperCount = 0;
   const chkAnti = $('cfgCheckAntiPad') ? $('cfgCheckAntiPad').checked : true;
   const chkNfp = $('cfgCheckNfp') ? $('cfgCheckNfp').checked : true;
   const chkPadstack = $('cfgCheckPadstackLayers') ? $('cfgCheckPadstackLayers').checked : true;
@@ -188,8 +157,8 @@ function runCopperEngine(ctx) {
       const via = g.via;
       const ruleTitle = g.rule ? g.rule.title : '未推算到约束';
       (g.rows || []).forEach((r, rIdx) => {
-        if (r.status === '未检查') return;
-        if (r.checkType === 'Padstack层名' && r.reason === '无连接记录') { noConnectionCount++; return; }
+        if (r.checkType === 'Padstack层名' && r.reason === '无连接记录' && r.enabled !== false) { noConnectionCount++; return; }
+        if (r.status !== '符合' && r.status !== '不符合') { if (r.enabled) pendingCopperCount++; return; }
         const isPass = r.status === '符合';
         const layerStr = (typeof r.layer === 'number' && r.layer > 0) ? `L${r.layer}` : (String(r.layer).startsWith('L') ? r.layer : `L${r.layer}`);
         
@@ -220,9 +189,9 @@ function runCopperEngine(ctx) {
 
   const unchecked = Boolean(tConstraint) && copperChecks.length === 0;
   State.results.copper = {
-    hasData: Boolean(tConstraint), unchecked, uncheckedCount: noConnectionCount,
-    uncheckedReason: unchecked ? (noConnectionCount ? `${noConnectionCount} 个信号孔无连接记录` : '没有可判定的约束检查项') : '',
-    pass: unchecked ? null : (copperChecks.some(c => !c.pass) ? false : (noConnectionCount ? null : true)), checks: copperChecks,
+    hasData: Boolean(tConstraint), unchecked, uncheckedCount: noConnectionCount + pendingCopperCount, noConnectionCount, pendingCopperCount,
+    uncheckedReason: [noConnectionCount ? `${noConnectionCount} 个信号孔无连接记录` : '', pendingCopperCount ? `${pendingCopperCount} 项约束或层信息不完整` : '', unchecked && !noConnectionCount && !pendingCopperCount ? '没有可判定的约束检查项' : ''].filter(Boolean).join('；'),
+    pass: unchecked ? null : (copperChecks.some(c => !c.pass) ? false : (noConnectionCount || pendingCopperCount ? null : true)), checks: copperChecks,
     score: unchecked ? null : (copperChecks.length ? Math.round((copperChecks.filter(c => c.pass).length / copperChecks.length) * 100) : 100)
   };
   return copperChecks;

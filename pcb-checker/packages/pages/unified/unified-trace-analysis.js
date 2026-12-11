@@ -50,7 +50,7 @@ function unifiedTraceToleranceError(hasData) {
 
 // 禁止 parseFloat 截断脏规则后误判为合法线宽。
 function unifiedValidWidthCombos(value) {
-  const text = String(value || '').trim();
+  const text = String(value || '').trim().replace(/\s+或\s+/g, ';').replace(/[，|\n]/g, ';').replace(/->/g, '→');
   if (!text) return false;
   const number = '(?:\\d+(?:\\.\\d*)?|\\.\\d+)';
   const sequence = new RegExp('^' + number + '(?:(?:\\s*[-→]\\s*|\\s+)' + number + ')*$');

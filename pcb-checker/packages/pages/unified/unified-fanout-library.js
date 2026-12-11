@@ -186,6 +186,7 @@ function renderFanoutSchemesGrid() {
 
 let g_editingFanoutSchemeIdx = -1;
 let g_modalFanoutVias = [];
+let g_editFanoutOriginal = null, g_editFanoutSnapshot = '';
 let g_fanoutInputMode = 'txt', g_fanoutTxtApplied = '', g_fanoutTxtError = '';
 
 function setFanoutViaInputMode(mode) {
@@ -329,11 +330,13 @@ function openFanoutSchemeModal(idx = -1) {
 
   if (idx >= 0 && State.rules.fanoutSchemes[idx]) {
     const sc = State.rules.fanoutSchemes[idx];
+    g_editFanoutOriginal = sc; g_editFanoutSnapshot = JSON.stringify(sc);
     $('modalFanoutTitle').textContent = `编辑扇出方案 - ${sc.name}`;
     $('modalFanoutInpName').value = sc.name || '';
     $('modalFanoutInpTag').value = sc.tag || '通用扇出';
     g_modalFanoutVias = JSON.parse(JSON.stringify(sc.vias || []));
   } else {
+    g_editFanoutOriginal = null; g_editFanoutSnapshot = ''; g_editingFanoutSchemeIdx = -1;
     $('modalFanoutTitle').textContent = '新建扇出方案';
     $('modalFanoutInpName').value = `自定义扇出方案_${State.rules.fanoutSchemes.length + 1}`;
     $('modalFanoutInpTag').value = '自定义扇出';
@@ -366,6 +369,9 @@ function closeFanoutSchemeModal() {
 }
 
 function saveFanoutSchemeFromModal() {
+  if (g_editingFanoutSchemeIdx >= 0 && (State.rules.fanoutSchemes[g_editingFanoutSchemeIdx] !== g_editFanoutOriginal || JSON.stringify(g_editFanoutOriginal) !== g_editFanoutSnapshot)) {
+    alert('该方案已被更改或移除，请重新打开后编辑'); return;
+  }
   const name = $('modalFanoutInpName').value.trim();
   if (!name) {
     alert('请输入方案名称');
@@ -390,6 +396,7 @@ function saveFanoutSchemeFromModal() {
     vias: g_modalFanoutVias.map(v => ({...v, x:Number(v.x), y:Number(v.y), rawX:Number(v.x), rawY:Number(v.y)}))
   };
 
+  UnifiedRuleReadSafety.cancel('fanout');
   if (g_editingFanoutSchemeIdx >= 0) {
     State.rules.fanoutSchemes[g_editingFanoutSchemeIdx] = newScheme;
     showToast(`已更新扇出方案【${name}】`);
@@ -413,6 +420,7 @@ function deleteFanoutScheme(idx) {
     ? confirm(`确定要删除扇出方案【${State.rules.fanoutSchemes[idx].name}】吗？`)
     : true;
   if (ok) {
+    UnifiedRuleReadSafety.cancel('fanout');
     State.rules.fanoutSchemes.splice(idx, 1);
     if (State.rules.fanoutSchemes.length === 0) State.fanoutExplicitlyCleared = true;
     renderRulesUI();

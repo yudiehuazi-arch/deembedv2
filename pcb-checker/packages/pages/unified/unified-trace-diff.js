@@ -1,4 +1,4 @@
-/* 综合差分：精确网络配对、物理层汇总以及缺失长度和歧义保护。 */
+/* 综合差分：按单项页原始层名比较，并对缺失长度和歧义保留保护。 */
 const UnifiedTraceDiff = (() => {
   function pairGroups(traces, metrics, text) {
     const pairs = new Map(), lengths = new Map([...metrics.lengths].map(([key, values]) => [key,values.slice()]));
@@ -19,7 +19,7 @@ const UnifiedTraceDiff = (() => {
   function layerGroups(p, n) {
     const layers = new Map();
     [['P',p],['N',n]].forEach(([side,traces]) => traces.forEach(t => {
-      const alias = unifiedTraceLayerAlias(t.layer);
+      const alias = String(t.layer || '');
       if (!layers.has(alias)) layers.set(alias,{alias,names:new Set(), P:[], N:[]});
       const group = layers.get(alias); group.names.add(t.layer); group[side].push(t.length);
     }));
@@ -36,19 +36,23 @@ const UnifiedTraceDiff = (() => {
     const p = group.P.reduce((a,b)=>a+b,0), n = group.N.reduce((a,b)=>a+b,0);
     if (!Number.isFinite(p) || !Number.isFinite(n)) return null;
     const rule = [...rules][0], tol = rule && rule.diffLayerTol != null ? Number(rule.diffLayerTol) : globalTolerance;
-    const diff = Math.abs(p-n), missing = !group.P.length ? 'P 缺该层' : !group.N.length ? 'N 缺该层' : '';
-    const pass = !missing && unifiedTraceWithinTolerance(p,n,tol);
+    const missing = !group.P.length ? 'P 缺该层' : !group.N.length ? 'N 缺该层' : '';
+    const netLens = new Map([['P',group.P.length ? new Map([[layer,p]]) : new Map()],['N',group.N.length ? new Map([[layer,n]]) : new Map()]]);
+    const single = TraceEngine.computePairDiff({pos:'P',neg:'N'},netLens,{layerTol:tol,checkTotal:false}).rows[0];
+    const diff = single.diff, pass = !single.exceed;
     return {id:JSON.stringify(['diff-layer',base,group.alias]),category:'trace',categoryName:'走线检查',
       target:label,targetType:'差分对',layer,item:'差分逐层线长差',
       actual:`P=${fmt(p)} / N=${fmt(n)} ，差 ${fmt(diff)} mil`,rule:`≤ ${fmt(tol)} mil`,pass,
-      deviation:missing || (pass ? '0 mil' : `超差 +${fmt(diff-tol)} mil`),
-      reason:missing ? `层分布不一致：${missing}` : pass ? '该层差分线长平衡' : `该层 P/N 线长差 ${fmt(diff)} mil 超过逐层允许值 ${fmt(tol)} mil`,objId:base};
+      deviation:pass ? '0 mil' : `超差 +${fmt(diff-tol)} mil`,
+      reason:pass ? (missing ? `数值符合；层分布不一致：${missing}` : '该层差分线长平衡') : `该层 P/N 线长差 ${fmt(diff)} mil 超过逐层允许值 ${fmt(tol)} mil${missing ? '；层分布不一致：' + missing : ''}`,objId:base, missing};
   }
   function totalCheck(base,label,p,n,tolerance) {
     if ([...p,...n].some(t => !Number.isFinite(t.length) || t.length < 0)) return null;
     const totalP = p.reduce((s,t)=>s+t.length,0), totalN = n.reduce((s,t)=>s+t.length,0);
     if (!Number.isFinite(totalP) || !Number.isFinite(totalN)) return null;
-    const diff = Math.abs(totalP-totalN), pass = unifiedTraceWithinTolerance(totalP,totalN,tolerance);
+    const netLens = new Map([['P',new Map([['total',totalP]])],['N',new Map([['total',totalN]])]]);
+    const single = TraceEngine.computePairDiff({pos:'P',neg:'N'},netLens,{totalTol:tolerance,checkLayer:false});
+    const diff = single.total.diff, pass = !single.total.exceed;
     return {id:JSON.stringify(['diff-total',base]),category:'trace',categoryName:'走线检查',target:label,
       targetType:'差分对',layer:'所有层合计',item:'差分总线长差',
       actual:`总P=${fmt(totalP)} / 总N=${fmt(totalN)} ，差 ${fmt(diff)} mil`,rule:`≤ ${fmt(tolerance)} mil`,pass,
@@ -64,11 +68,17 @@ const UnifiedTraceDiff = (() => {
       const label = `差分对 ${[...pair.P.keys()][0]} / ${[...pair.N.keys()][0]}`;
       if (options.layer) layerGroups(p,n).forEach(group => {
         const row = layerCheck(pair.base,label,group,options.layerTol);
-        if (row) result.checks.push(row); else result.pending++;
+        if (row) {
+          result.checks.push(row);
+          if (row.missing) result.checks.push(Object.assign({},row,{id:JSON.stringify(['diff-layer-mismatch',pair.base,group.alias]),item:'差分层分布一致性',pass:false,deviation:row.missing,reason:`层分布不一致：${row.missing}`}));
+        } else result.pending++;
       });
       if (options.total) {
         const row = totalCheck(pair.base,label,p,n,options.totalTol);
-        if (row) result.checks.push(row); else result.pending++;
+        if (row) {
+          result.checks.push(row);
+          if (row.missing) result.checks.push(Object.assign({},row,{id:JSON.stringify(['diff-layer-mismatch',pair.base,group.alias]),item:'差分层分布一致性',pass:false,deviation:row.missing,reason:`层分布不一致：${row.missing}`}));
+        } else result.pending++;
       }
     });
     return result;

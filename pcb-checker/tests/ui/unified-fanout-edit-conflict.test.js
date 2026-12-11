@@ -1,0 +1,13 @@
+'use strict';
+const assert=require('assert');const {openPage,tick}=require('../helpers/open-page');
+(async()=>{const c=openPage('unified.html',{syncCheck:true});await tick(100);
+try{const {w,d}=c,alerts=[];w.alert=x=>alerts.push(String(x));w.confirm=()=>true;
+ const via={x:0,y:0,padstack:'SIG',net:'SIG',role:'Signal',type:'signal'};
+ const scheme=name=>({id:'duplicate',name,unit:'mil',vias:[{...via}]});
+ w.State.rules.fanoutSchemes=[scheme('A'),scheme('B')];w.openFanoutSchemeModal(0);w.deleteFanoutScheme(0);w.saveFanoutSchemeFromModal();
+ assert.strictEqual(w.State.rules.fanoutSchemes.length,1);assert.strictEqual(w.State.rules.fanoutSchemes[0].name,'B');assert(alerts.at(-1).includes('已被更改或移除'));
+ w.State.rules.fanoutSchemes=[scheme('A'),scheme('B')];w.openFanoutSchemeModal(0);w.State.rules.fanoutSchemes[0].vias[0].x=42;w.saveFanoutSchemeFromModal();assert.strictEqual(w.State.rules.fanoutSchemes[0].vias[0].x,42);
+ w.State.rules.fanoutSchemes=[scheme('A'),scheme('B')];w.openUnifiedQuickRenameModal(0);d.getElementById('inpUQuickRenameName').value='should not save';w.State.rules.fanoutSchemes=[scheme('replacement')];w.saveUnifiedQuickRename();assert.strictEqual(w.State.rules.fanoutSchemes[0].name,'replacement');
+ w.State.rules.fanoutSchemes=[scheme('A'),scheme('B')];w.openUnifiedQuickRenameModal(0);d.getElementById('inpUQuickRenameName').value='renamed';w.saveUnifiedQuickRename(true);assert.strictEqual(w.State.rules.fanoutSchemes[0].name,'renamed');d.getElementById('inpUQuickRenameName').value='renamed B';w.saveUnifiedQuickRename(false);assert.strictEqual(w.State.rules.fanoutSchemes[1].name,'renamed B');
+ assert.deepStrictEqual(c.errors,[]);console.log('PASS 扇出编辑与快捷命名防止覆盖已更改或移除的方案');
+}finally{c.close()}})().catch(e=>{console.error(e);process.exitCode=1});
