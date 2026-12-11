@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('assert');
 const {openPage,tick}=require('../helpers/open-page');
-(async()=>{const ctx=openPage('unified.html',{syncCheck:true});await tick(100);try {
+(async()=>{const ctx=openPage('unified.html',{syncCheck:true,unifiedFixtureUnit:'mil'});await tick(100);try {
  const {w,d}=ctx, te=w.TraceEngine;
  d.getElementById('cfgCheckLayerDiff').checked=false;d.getElementById('cfgCheckTotalDiff').checked=false;
  const item=(i,widths)=>`Item ${i} < Trace >\nSubset: Top\nNet: BUS\nLength: 10\n`+widths.map((x,j)=>`Seg: xy [${j},0] xy [${j+1},0] Width (${x})\n`).join('');

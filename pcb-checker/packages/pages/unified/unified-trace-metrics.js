@@ -1,21 +1,46 @@
 /* 综合页附加走线判据：按原始 Trace Item 复用单项页引擎，数据或规则不完整时保留未检查。 */
 const UnifiedTraceMetrics = (() => {
-  const tolerance = 0.001;
+  const tolerance = () => unifiedFanoutTolerance($('cfgTraceTol')?.value);
   const num = '(?:\\d+(?:\\.\\d*)?|\\.\\d+)';
   const lengthPattern = new RegExp(`^\\s*(${num})\\s*(?:[-~～,，]\\s*(${num}))?\\s*$`);
   const widthHead = new RegExp(`^\\s*(${num})\\s*(<=|>=|<|>|:=|=|:|@)\\s*(.*?)\\s*$`);
   const singleValue = new RegExp(`^${num}$`);
   const bounds = new RegExp(`^${num}\\s*[-~～]\\s*${num}$`);
   const list = new RegExp(`^${num}(?:\\s*[,/|、]\\s*${num})*$`);
+  function criteriaParts(text, allowRanges) {
+    const parts = String(text).split(/[,，;；/、|]+/).map(s => s.trim());
+    const token = new RegExp(`^${num}(?:\\s*[-~～]\\s*${num})?$`);
+    if (!parts.length || parts.some(p => !p || !token.test(p) || (!allowRanges && !singleValue.test(p)))) return null;
+    const criteria = TraceEngine.parseMixedLengthCriteria(parts.join(','));
+    if (![...criteria.list,...criteria.ranges.flatMap(r=>[r.min,r.max])].every(Number.isFinite)) return null;
+    return criteria.list.length || criteria.ranges.length ? criteria : null;
+  }
   function lengthRule(text) {
-    const m = String(text).match(lengthPattern);
+    const raw = String(text).trim(), prefix = /^(list|mixed)\s*[:：]/i.exec(raw);
+    if (prefix) {
+      const mode = prefix[1].toLowerCase(), criteria = criteriaParts(raw.slice(prefix[0].length),mode === 'mixed');
+      return criteria ? {enabled:true,checkLen:true,lenMode:mode,lengths:criteria.list,lenRanges:criteria.ranges} : null;
+    }
+    const m = raw.match(lengthPattern);
     if (!m) return null;
     const a = Number(m[1]), b = m[2] == null ? a : Number(m[2]);
     if (!Number.isFinite(a) || !Number.isFinite(b)) return null;
     return {enabled:true, lenMode:'range', lenMin:Math.min(a,b), lenMax:Math.max(a,b), checkLen:true};
   }
+  function radiusRule(text) {
+    const raw = String(text).trim(), prefix = /^(list|range)\s*[:：]/i.exec(raw);
+    if (!prefix) {
+      if (!/^(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?$/.test(raw) || !Number.isFinite(Number(raw))) return null;
+      return {checkRad:true,radMode:'min',radMin:Number(raw)};
+    }
+    const mode = prefix[1].toLowerCase(), criteria = criteriaParts(raw.slice(prefix[0].length),mode === 'range');
+    if (!criteria) return null;
+    if (mode === 'list' && criteria.list.length) return {checkRad:true,radMode:'list',radii:criteria.list};
+    if (mode === 'range' && criteria.ranges.length === 1 && !criteria.list.length) return {checkRad:true,radMode:'range',radMin:criteria.ranges[0].min,radMax:criteria.ranges[0].max};
+    return null;
+  }
   function widthRules(text) {
-    const parts = String(text).split(/[;\n]+|,(?=\s*\d+(?:\.\d+)?\s*[:=<>~])/).map(x => x.trim()).filter(Boolean);
+    const parts = String(text).replace(/\s*mil\b/gi,'').split(/[;\n]+|,(?=\s*\d+(?:\.\d+)?\s*[:=<>~])/).map(x => x.trim()).filter(Boolean);
     if (!parts.length) return null;
     for (const part of parts) {
       const m = part.match(widthHead); if (!m || !(Number(m[1]) > 0)) return null;
@@ -78,7 +103,7 @@ const UnifiedTraceMetrics = (() => {
   }
   function evaluate(rec, rule, switches) {
     const checkRule = Object.assign({layer:rec.layer,enabled:true}, rule);
-    return TraceEngine.runChecks([rec],[checkRule],null,Object.assign({tol:tolerance,checkWidth:false,checkLen:false,checkWidthLen:false,checkRad:false}, switches)).recViol.get(rec.idx);
+    return TraceEngine.runChecks([rec],[checkRule],null,Object.assign({tol:tolerance(),checkWidth:false,checkLen:false,checkWidthLen:false,checkRad:false}, switches)).recViol.get(rec.idx);
   }
   // 与单项页逐 Item 使用同一线宽引擎；不让解析器丢掉的损坏线段制造通过。
   function checkWidth(block, rec, rule, index, out) {
@@ -88,7 +113,7 @@ const UnifiedTraceMetrics = (() => {
     if (!declared || declared !== rec.segs.length || rec.segs.some(s => !Number.isFinite(s.width) || s.width <= 0)) { out.pending++; return; }
     const seq = TraceEngine.extractWidthSeq(rec);
     if (!seq.length) { out.pending++; return; }
-    const checked = TraceEngine.checkWidthCombos(seq,TraceEngine.parseWidthCombos(criterion),tolerance);
+    const checked = TraceEngine.checkWidthCombos(seq,TraceEngine.parseWidthCombos(criterion),tolerance());
     out.checks.push(result(rec,index,'出线层线宽组合顺序',seq.map(fmt).join('-'),criterion,
       checked.pass ? null : {reasons:[`线宽组合不符合：${checked.mutationReason || criterion}`]},'width'));
   }
@@ -105,7 +130,7 @@ const UnifiedTraceMetrics = (() => {
     const rules = widthRules(criterion);
     if (!rules || !geometryComplete(block,rec)) { out.pending++; return; }
     rules.forEach((r,i) => {
-      const matches = [...rec.widthLens.entries()].filter(([w]) => Math.abs(w-r.width) <= tolerance);
+      const matches = [...rec.widthLens.entries()].filter(([w]) => Math.abs(w-r.width) <= tolerance());
       if (!matches.length) return;
       const value = matches.reduce((sum,entry) => sum+entry[1],0);
       const violation = evaluate(rec,{widthLenRules:[r],checkWidthLen:true},{checkWidthLen:true});
@@ -115,15 +140,14 @@ const UnifiedTraceMetrics = (() => {
   function checkRadius(block, rec, rule, index, out) {
     if (rule.minArc == null || String(rule.minArc).trim() === '') return;
     const raw = String(rule.minArc).trim();
-    if (!/^(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?$/.test(raw)) { out.pending++; return; }
-    const min = Number(raw); if (!Number.isFinite(min) || min < 0) { out.pending++; return; }
+    const parsed = radiusRule(raw); if (!parsed) { out.pending++; return; }
     const declaredArcs = (block.match(/^\s*Arc\s+seg\s*:/gim) || []).length;
     if (!declaredArcs) return;
     if (declaredArcs !== rec.arcCount || rec.segs.filter(s=>s.type==='arc').some(s=>!Number.isFinite(s.radius)||s.radius<=0)) { out.pending++; return; }
     rec.segs.filter(s=>s.type==='arc').forEach((s,i) => {
       const isolated = Object.assign({},rec,{radiiArr:[s.radius]});
-      const violation = evaluate(isolated,{radMode:'min',radMin:min,checkRad:true},{checkRad:true});
-      out.checks.push(result(rec,index,'最小圆弧半径',`${fmt(s.radius)} mil`,`≥ ${fmt(min)} mil`,violation,`arc_${i}`));
+      const violation = evaluate(isolated,parsed,{checkRad:true});
+      out.checks.push(result(rec,index,parsed.radMode === 'min' ? '最小圆弧半径' : '圆弧半径',`${fmt(s.radius)} mil`,parsed.radMode === 'min' ? `≥ ${fmt(parsed.radMin)} mil` : raw,violation,`arc_${i}`));
     });
   }
   function run(text, parsedTraces) {
@@ -147,5 +171,5 @@ const UnifiedTraceMetrics = (() => {
     });
     return out;
   }
-  return {run,lengthRule,widthRules,geometryComplete};
+  return {run,lengthRule,radiusRule,widthRules,geometryComplete};
 })();

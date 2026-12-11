@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('assert'),fs=require('fs');
 const {openPage,tick}=require('../helpers/open-page');
-(async()=>{const ctx=openPage('unified.html',{syncCheck:true});await tick(100);try{const {w,d}=ctx, safe=w.eval('UnifiedFanoutSafety');
+(async()=>{const ctx=openPage('unified.html',{syncCheck:true,unifiedFixtureUnit:'mil'});await tick(100);try{const {w,d}=ctx, safe=w.eval('UnifiedFanoutSafety');
  const txt='Item 1 < Via >\nOrigin-xy: [1000,1000]\nPadstack Name: SIG\nNet: A_P\nCircle Drill: 25.4\nItem 2 < Via >\nOrigin-xy: [1127,1000]\nPadstack Name: GND\nNet: GND\nCircle Drill: 50.8';
  d.getElementById('txtBatchFanoutInput').value=txt;w.parseBatchFanoutInput();assert(d.getElementById('btnConfirmBatchFanout').disabled);
  d.getElementById('batchFanoutUnit').value='micron';w.parseBatchFanoutInput();

@@ -40,6 +40,7 @@ function findUnifiedTraceLayerRule(layer, rules) {
 
 function unifiedTraceToleranceError(hasData) {
   if (!hasData) return '';
+  if (unifiedFanoutTolerance($('cfgTraceTol')?.value) === null) return '走线数值容差必须是有限非负数，单位 mil';
   const layerOn = $('cfgCheckLayerDiff')?.checked !== false;
   const totalOn = $('cfgCheckTotalDiff')?.checked !== false;
   if (layerOn && unifiedFanoutTolerance($('cfgDiffLayerTol')?.value) === null) return '逐层差分容差必须是有限非负数，单位 mil';

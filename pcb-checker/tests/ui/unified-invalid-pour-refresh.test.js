@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('assert');const {openPage,tick}=require('../helpers/open-page');
-(async()=>{const c=openPage('unified.html',{syncCheck:true});await tick(150);const {w,d}=c;let alerts=[];w.alert=x=>alerts.push(String(x));
+(async()=>{const c=openPage('unified.html',{syncCheck:true,unifiedFixtureUnit:'mil'});await tick(150);const {w,d}=c;let alerts=[];w.alert=x=>alerts.push(String(x));
 try{
  const trace=net=>`Item 1 < Trace >\nSubset: Top\nNet: ${net}\nLength: 10\nSeg: xy [0, 0] xy [10, 0] Width (5)\n~~~~~~~`;
  w.State.rules.traceLayers=[{layer:'Top',combos:'5',diffLayerTol:0.5}];

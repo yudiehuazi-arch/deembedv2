@@ -2,7 +2,7 @@
 const assert=require('assert');
 const {openPage,tick}=require('../helpers/open-page');
 (async()=>{
- const c=openPage('unified.html',{syncCheck:true}); await tick(150);
+ const c=openPage('unified.html',{syncCheck:true,unifiedFixtureUnit:'mil'}); await tick(150);
  const {w,d}=c; w.TextDecoder=TextDecoder;let alerts=[];w.alert=x=>alerts.push(String(x));const $=id=>d.getElementById(id);
  const upload=async obj=>{w.handleRulesFile({target:{files:[new w.File([JSON.stringify(obj)],'snapshot.json')],value:''}});await tick(100)};
  try {

@@ -105,7 +105,7 @@
         const mConn = sec.match(RE_VIA_CONN_TRACE);
 
         if (mXy) {
-          const finishDrill = mDrill ? parseFloat(mDrill[1]) : 3.94; // Circle Drill = 完成孔径 (仅展示记录，不作运算)
+          const finishDrill = mDrill ? parseFloat(mDrill[1]) : 3.94 / sourceScale; // 默认值为 mil，先换成源单位再统一换算；Circle Drill = 完成孔径 (仅展示记录，不作运算)
           const netName = mNet ? mNet[1].trim() : '无网络';
           const isGnd = (netName.toUpperCase() === 'GND');
           const padName = mPad ? mPad[1].trim() : '';

@@ -2,7 +2,7 @@
 const UnifiedRunSafety = (() => {
   let snapshot = null;
   function fingerprint() {
-    const controls = [...document.querySelectorAll('#tabRules input:not([type=file]), #tabRules select, #tabRules textarea')]
+    const controls = [...document.querySelectorAll('#tabRules input:not([type=file]), #tabRules select, #tabRules textarea, #gridCategorizedDataBoxes select')]
       .map(el => [el.id, el.type === 'checkbox' || el.type === 'radio' ? el.checked : el.value]);
     return JSON.stringify([State.rules, UnifiedDfmLayerRules.rows, controls]);
   }

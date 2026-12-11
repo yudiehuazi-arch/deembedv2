@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('assert');
 const {openPage,tick}=require('../helpers/open-page');
-(async()=>{const ctx=openPage('unified.html',{syncCheck:true});await tick(100);const {w,d}=ctx;
+(async()=>{const ctx=openPage('unified.html',{syncCheck:true,unifiedFixtureUnit:'mil'});await tick(100);const {w,d}=ctx;
 try{
  // 手算：5 mil = 127 µm = 0.127 mm；0.01 mil = 0.254 µm = 0.000254 mm。
  for(const [unit,fromMil,toMil] of [['mil',1,1],['micron',25.4,1/25.4],['mm',0.0254,1/0.0254]]){

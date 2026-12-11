@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('assert');const {openPage,tick}=require('../helpers/open-page');
 function via(id,x,net,pad){return `Item ${id} < Via >\nOrigin-xy: [${x},0]\nNet: ${net}\nPadstack Name: ${pad}\nCircle Drill: 4\nPadstack Defined from Top to 05G02P\n~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n`;}
-(async()=>{const ctx=openPage('unified.html',{syncCheck:true});await tick(100);try {const {w,d}=ctx, ps=w.eval('UnifiedDfmPadstack'),master=w.eval('UnifiedMasterRules'),safe=w.eval('UnifiedDfmSafety');
+(async()=>{const ctx=openPage('unified.html',{syncCheck:true,unifiedFixtureUnit:'mil'});await tick(100);try {const {w,d}=ctx, ps=w.eval('UnifiedDfmPadstack'),master=w.eval('UnifiedMasterRules'),safe=w.eval('UnifiedDfmSafety');
  const el=id=>d.getElementById(id);el('inpThresholdPadPair').value='6';const text=via(1,0,'GND','G')+via(2,16,'A','S');
  let before=w.runDfmEngine({tDfmFanout:text});assert.strictEqual(before.filter(x=>x.item.includes('孔盘到')).length,0);
  ps.add();ps.update(0,'name','G');ps.update(0,'padDiameter','20');ps.render();let after=w.runDfmEngine({tDfmFanout:text});assert.strictEqual(after.filter(x=>x.item.includes('孔盘到')).length,1);

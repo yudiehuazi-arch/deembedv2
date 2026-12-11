@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('assert');const {openPage,tick}=require('../helpers/open-page');
-(async()=>{const ctx=openPage('unified.html',{syncCheck:true});await tick(100);try{
+(async()=>{const ctx=openPage('unified.html',{syncCheck:true,unifiedFixtureUnit:'mil'});await tick(100);try{
  const {w,d}=ctx;
  d.getElementById('cfgCheckLayerDiff').checked=true;d.getElementById('cfgCheckTotalDiff').checked=true;
  d.getElementById('cfgDiffTol').value='100';d.getElementById('cfgDiffLayerTol').value='100';

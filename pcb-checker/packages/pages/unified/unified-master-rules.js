@@ -1,7 +1,7 @@
 /* 全套规则快照：先验证并准备，完整应用失败时恢复旧配置。 */
 const UnifiedMasterRules = (() => {
   const numbers = {
-    diffLayerTol: 'cfgDiffLayerTol', diffTotalTol: 'cfgDiffTol', antiPadTol: 'cfgAntiPadTol',
+    traceTol: 'cfgTraceTol', diffLayerTol: 'cfgDiffLayerTol', diffTotalTol: 'cfgDiffTol', antiPadTol: 'cfgAntiPadTol',
     pourSmallArea: 'cfgPourSmallArea', pourMinArc: 'cfgPourMinArc'
   };
   const switches = {
@@ -16,6 +16,7 @@ const UnifiedMasterRules = (() => {
     signalPadW: 'inpUnifiedSigPadW', signalPadH: 'inpUnifiedSigPadH', padCorner: 'inpUnifiedPadCorner'
   };
   const fanoutNumbers = { geomTol: 'cfgGeomTol', centerDistTol: 'cfgCenterDistTol' };
+  const fanoutSwitches = {allowRotation:'cfgFanoutRotation', allowMirror:'cfgFanoutMirror', allowArbitraryRotation:'cfgFanoutArbitrary'};
   const selections = { mode: 'selDfmMode', netScope: 'selDfmNetScope', padShape: 'selUnifiedPadShape' };
   const present = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
   const clone = obj => JSON.parse(JSON.stringify(obj));
@@ -76,6 +77,11 @@ const UnifiedMasterRules = (() => {
     const pour = UnifiedPourImport.prepare(pourInput);
     ['pourRule1', 'specialShapeTemplates', 'pourRule3'].forEach(key => { if (present(pour, key)) rules[key] = pour[key]; });
     stageFields(data, numbers, values); stageSwitches(data, switches, values);
+    if (data.kind === 'pcb-trace-rules' && Object.prototype.hasOwnProperty.call(data,'tol')) {
+      if (unifiedFanoutTolerance(data.tol) === null) throw new Error('走线数值容差必须是有限非负数');
+      values.cfgTraceTol = String(data.tol);
+    }
+    if (present(data,'traceLayers') && data.version && /^(?:2\.1|2\.2)-unified$/.test(data.version) && !present(data,'traceTol')) values.cfgTraceTol = '0.001';
     if (present(data, 'layerCountAuto') && typeof data.layerCountAuto !== 'boolean') throw new Error('layerCountAuto必须是布尔值');
     if (data.layerCountAuto === true) values.cfgLayerCount = '';
     else if (present(data, 'layerCount')) {
@@ -105,7 +111,7 @@ const UnifiedMasterRules = (() => {
     if (present(data, 'fanout')) {
       const fanout = object(data.fanout, '扇出规则');
       stageFields(fanout, fanoutNumbers, values);
-      stageSwitches(fanout, {allowSubsetMatch: 'cfgAllowSubsetMatch'}, values);
+      stageSwitches(fanout, Object.assign({allowSubsetMatch: 'cfgAllowSubsetMatch'},fanoutSwitches), values);
       stageSelect(fanout, {redundantPolicy: 'cfgRedundantPolicy'}, values);
     }
     // 展开可能修改约束，必须使用新副本，避免失败时污染原配置。
@@ -144,7 +150,7 @@ const UnifiedMasterRules = (() => {
         pourRule1: State.rules.pourRule1, specialShapeTemplates: State.rules.specialShapeTemplates, pourRule3: State.rules.pourRule3,
         dfm: Object.assign(captureMap(dfmNumbers), { padRotation: finite($('inpUnifiedPadRot').value, '焊盘旋转角', true),
           mode: $('selDfmMode').value, netScope: $('selDfmNetScope').value, padShape: $('selUnifiedPadShape').value, layerRules: UnifiedDfmLayerRules.rows, padstackRules: UnifiedDfmPadstack.capture() }),
-        fanout: Object.assign(captureMap(fanoutNumbers), { allowSubsetMatch: $('cfgAllowSubsetMatch').checked, redundantPolicy: $('cfgRedundantPolicy').value })
+        fanout: Object.assign(captureMap(fanoutNumbers), captureMap(fanoutSwitches,true), { allowSubsetMatch: $('cfgAllowSubsetMatch').checked, redundantPolicy: $('cfgRedundantPolicy').value })
       });
     prepare(data); return data;
   }

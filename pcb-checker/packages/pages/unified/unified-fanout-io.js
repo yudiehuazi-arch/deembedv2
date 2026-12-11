@@ -46,6 +46,10 @@ function parseAndRepairFanoutJson(input) {
   return FanoutChecker.parseAndRepairFanoutJson(input);
 }
 
+function confirmRecoveredFanout(res) {
+  return !res.recovered || (typeof confirm === 'function' && confirm('文件不完整，可能遗漏方案或孔。请核对原文件；是否仍导入恢复出的部分数据？'));
+}
+
 function importFanoutLibraryJSON(event) {
   const file = event.target.files && event.target.files[0];
   if (!file) return;
@@ -57,6 +61,7 @@ function importFanoutLibraryJSON(event) {
     const res = parseAndRepairFanoutJson(e.target.result);
     const list = Array.isArray(res) ? res : (res && Array.isArray(res.schemes) ? res.schemes : []);
     if (res && res.success && Array.isArray(res.schemes)) {
+      if (!confirmRecoveredFanout(res)) return;
       let normalized;
       try { normalized = list.map(UnifiedFanoutSafety.normalize); }
       catch (error) { alert("扇出方案未导入，原配置保持不变: " + error.message); return; }

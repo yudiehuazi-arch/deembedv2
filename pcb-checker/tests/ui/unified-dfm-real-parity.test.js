@@ -2,7 +2,7 @@
 const assert=require('assert'),fs=require('fs');const {openPage,tick}=require('../helpers/open-page');
 const file=(process.env.PCB_CHECKER_FIXTURES_DIR ? require('path').join(process.env.PCB_CHECKER_FIXTURES_DIR, 'Data_03_via_segment-2.txt') : '');
 (async()=>{if(!fs.existsSync(file)){console.log('SKIP 真实 DFM 数据附件不在当前环境');return;}
- const raw=fs.readFileSync(file,'utf8'),ctx=openPage('unified.html',{syncCheck:true});await tick(100);try{const {w,d}=ctx;
+ const raw=fs.readFileSync(file,'utf8'),ctx=openPage('unified.html',{syncCheck:true,unifiedFixtureUnit:'mil'});await tick(100);try{const {w,d}=ctx;
  for(const id of ['inpThresholdGnd','inpThresholdSignal','inpThresholdPadPair']) d.getElementById(id).value='0';
  for(const id of ['inpUnifiedSameNetCenter','inpUnifiedDiffNetCenter']) d.getElementById(id).value='50';
  const parsed=w.DfmCheck.parseDfmItems(raw,{gndPadDiameter:7.906,signalPadDiameter:12,gndFirstDrill:6,signalFirstDrill:6});

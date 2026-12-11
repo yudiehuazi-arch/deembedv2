@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('assert');const {openPage,tick}=require('../helpers/open-page');
-(async()=>{const ctx=openPage('unified.html',{syncCheck:true});await tick(100);try{const {w,d}=ctx;
+(async()=>{const ctx=openPage('unified.html',{syncCheck:true,unifiedFixtureUnit:'mil'});await tick(100);try{const {w,d}=ctx;
  const el=id=>d.getElementById(id);const t={tTrace:'data',parsedTrace:{traces:[{id:1,net:'A',layer:'Top',length:5,segments:[{width:5}]}]}};
  w.State.rules.traceLayers=[{layer:'Top',combos:'5',diffLayerTol:0}];
  el('cfgDiffTol').value='-1';assert.strictEqual(w.runTraceEngine(t).length,0);assert(w.State.results.trace.unchecked);

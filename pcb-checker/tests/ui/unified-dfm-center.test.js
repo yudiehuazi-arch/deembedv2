@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('assert');const {openPage,tick}=require('../helpers/open-page');
 function via(id,x,net,span='from Top to 05G02P'){return `Item ${id} < Via >\nOrigin-xy: [${x},0]\nNet: ${net}\nPadstack Name: TEST\nCircle Drill: 4\nPadstack Defined ${span}\n~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n`;}
-(async()=>{const ctx=openPage('unified.html',{syncCheck:true});await tick(100);try{const {w,d}=ctx;const el=id=>d.getElementById(id);
+(async()=>{const ctx=openPage('unified.html',{syncCheck:true,unifiedFixtureUnit:'mil'});await tick(100);try{const {w,d}=ctx;const el=id=>d.getElementById(id);
  el('inpThresholdPadPair').value='0';el('inpUnifiedSameNetCenter').value='5';el('inpUnifiedDiffNetCenter').value='5';
  const text=via(1,0,'A')+via(2,4,'A')+via(3,8,'B')+via(4,3,'B','from 06IS03 to 10IS05')+via(5,2,'B','only on Top')+via(6,1,'B').replace('Circle Drill: 4','Circle Drill: 0');
  let checks=w.runDfmEngine({tDfmFanout:text});const center=checks.filter(x=>x.item.includes('孔中心距'));

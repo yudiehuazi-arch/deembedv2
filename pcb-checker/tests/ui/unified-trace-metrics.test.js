@@ -3,7 +3,7 @@ const assert = require('assert');
 const fs = require('fs');
 const {openPage,tick}=require('../helpers/open-page');
 (async()=>{
- const ctx=openPage('unified.html',{syncCheck:true}); await tick(100);
+ const ctx=openPage('unified.html',{syncCheck:true,unifiedFixtureUnit:'mil'}); await tick(100);
  try {
   const {w,d}=ctx, metrics=w.eval('UnifiedTraceMetrics');
   d.getElementById('cfgCheckLayerDiff').checked=false; d.getElementById('cfgCheckTotalDiff').checked=false;

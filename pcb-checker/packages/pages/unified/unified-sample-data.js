@@ -189,6 +189,7 @@ Exterior Boundary:
     { key: 'dfmFanout',  name: '03_DFM与扇出方案示例数据.txt', text: sampleTxt },
     { key: 'pour',       name: '04_铜皮检查示例数据.txt',      text: sampleTxt }
   ];
+  ['trace','constraint','dfmFanout','pour'].forEach(key => { $('dataUnit_' + key).value = 'mil'; });
   samplePresets.forEach(item => {
     State.dataInputs[item.key] = {
       text: item.text,

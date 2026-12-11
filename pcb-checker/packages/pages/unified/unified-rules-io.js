@@ -98,10 +98,12 @@ function importTraceRulesPrompt() { const input = $('fileTraceRules'); if (input
 function exportTraceRulesPrompt() {
   const layerTol = unifiedFanoutTolerance($('cfgDiffLayerTol')?.value);
   const totalTol = unifiedFanoutTolerance($('cfgDiffTol')?.value);
-  if (layerTol === null || totalTol === null || State.rules.traceLayers.some(r => r.diffLayerTol != null && unifiedFanoutTolerance(r.diffLayerTol) === null)) { alert('差分容差必须是有限非负数，单位 mil'); return; }
+  const traceTol = unifiedFanoutTolerance($('cfgTraceTol')?.value);
+  if (traceTol === null || layerTol === null || totalTol === null || State.rules.traceLayers.some(r => r.diffLayerTol != null && unifiedFanoutTolerance(r.diffLayerTol) === null)) { alert('走线数值和差分容差必须是有限非负数，单位 mil'); return; }
   const data = {
     kind: 'pcb-trace-rules',
-    version: 3,
+    version: 5,
+    tol: traceTol,
     diffLayerTol: layerTol,
     diffTotalTol: totalTol,
     checkLayerDiff: $('cfgCheckLayerDiff')?.checked !== false,
@@ -131,17 +133,21 @@ function handleTraceRulesFile(e) {
   reader.onerror = reader.onabort = () => UnifiedRuleReadSafety.fail(job);
   reader.onload = ev => {
     if (!UnifiedRuleReadSafety.accept(job)) return;
+    let applied = false;
     try {
       const decoded = decodeTxt(ev.target.result);
       const r = JSON.parse(decoded.text);
-      ['diffLayerTol','diffTotalTol','diffTol'].forEach(key => { if (Object.prototype.hasOwnProperty.call(r,key) && unifiedFanoutTolerance(r[key]) === null) throw new Error(key + '必须是有限非负数'); });
+      ['tol','diffLayerTol','diffTotalTol','diffTol'].forEach(key => { if (Object.prototype.hasOwnProperty.call(r,key) && unifiedFanoutTolerance(r[key]) === null) throw new Error(key + '必须是有限非负数'); });
       ['checkLayerDiff','checkTotalDiff'].forEach(key => { if (Object.prototype.hasOwnProperty.call(r,key) && typeof r[key] !== 'boolean') throw new Error(key + '必须是布尔值'); });
       const newRules = parseTraceRulesJson(r);
       if (newRules.some(rule => rule.diffLayerTol != null && unifiedFanoutTolerance(rule.diffLayerTol) === null)) throw new Error('分层差分容差必须是有限非负数');
       const explicitRules = Array.isArray(r) || ['rules','traceLayers','layers','layerRules'].some(key => Object.prototype.hasOwnProperty.call(r,key));
       if (!explicitRules && !newRules.length) throw new Error('未找到走线分层规则');
       State.rules.traceLayers = newRules;
+      applied = true; UnifiedRunSafety.invalidate('走线规则已导入，请重新检查');
 
+      // 单项快照的数值容差必须与分项判定一起恢复。
+      if (r.tol != null && $('cfgTraceTol')) $('cfgTraceTol').value = r.tol;
       // Check global parameters
       if (r.diffLayerTol != null && $('cfgDiffLayerTol')) $('cfgDiffLayerTol').value = r.diffLayerTol;
       if (r.diffTotalTol != null && $('cfgDiffTol')) $('cfgDiffTol').value = r.diffTotalTol;
@@ -153,7 +159,7 @@ function handleTraceRulesFile(e) {
       if (State.rawText) runMasterInspection();
       showToast(`已导入走线规则 JSON：已更新 ${newRules.length} 条层规则`);
     } catch (err) {
-      alert('走线规则解析失败: ' + err.message);
+      alert((applied ? '走线规则已导入，但刷新或重新检查失败: ' : '走线规则未导入: ') + err.message);
     }
   };
   reader.readAsArrayBuffer(file);
@@ -169,12 +175,14 @@ function handleConstraintTxtFile(e) {
   reader.onerror = reader.onabort = () => UnifiedRuleReadSafety.fail(job);
   reader.onload = ev => {
     if (!UnifiedRuleReadSafety.accept(job)) return;
+    let applied = false;
     try {
       const decoded = decodeTxt(ev.target.result);
       const text = decoded.text;
       const parsedSets = parseConstraintText(text, file.name);
       if (parsedSets && parsedSets.length) {
         State.rules.constraintSets = parsedSets;
+        applied = true; UnifiedRunSafety.invalidate('约束规则已导入，请重新检查');
         updateUnifiedLayerCountHint();
         reexpandAll();
         renderRulesUI();
@@ -183,7 +191,7 @@ function handleConstraintTxtFile(e) {
         return;
       }
       showToast(`约束文件 ${file.name} 已读取`);
-    } catch (err) { alert('约束 TXT 解析失败: ' + err.message); }
+    } catch (err) { alert((applied ? '约束 TXT 已导入，但刷新或重新检查失败: ' : '约束 TXT 未导入: ') + err.message); }
   };
   reader.readAsArrayBuffer(file);
   e.target.value = '';
@@ -198,6 +206,7 @@ function handleConstraintJsonFile(e) {
   reader.onerror = reader.onabort = () => UnifiedRuleReadSafety.fail(job);
   reader.onload = ev => {
     if (!UnifiedRuleReadSafety.accept(job)) return;
+    let applied = false;
     try {
       const decoded = decodeTxt(ev.target.result);
       const r = JSON.parse(decoded.text);
@@ -225,8 +234,11 @@ function handleConstraintJsonFile(e) {
           if (!s.fanLayer) s.fanLayer = fanLayerOf(s);
         });
         State.rules.constraintSets = sets;
+        applied = true;
       }
 
+      if (!applied) applied = true;
+      UnifiedRunSafety.invalidate('约束规则已导入，请重新检查');
       if (present('layerCount') && $('cfgLayerCount')) $('cfgLayerCount').value = r.layerCount;
       if (present('stack') && $('cfgLayerCount')) $('cfgLayerCount').value = r.stack;
       if (present('antiPadTol') && $('cfgAntiPadTol')) $('cfgAntiPadTol').value = r.antiPadTol;
@@ -236,7 +248,7 @@ function handleConstraintJsonFile(e) {
       renderRulesUI();
       if (State.rawText) runMasterInspection();
       showToast(`已导入约束规则 JSON：已更新 ${State.rules.constraintSets.length} 套约束`);
-    } catch (err) { alert('约束 JSON 解析失败: ' + err.message); }
+    } catch (err) { alert((applied ? '约束 JSON 已导入，但刷新或重新检查失败: ' : '约束 JSON 未导入: ') + err.message); }
   };
   reader.readAsArrayBuffer(file);
   e.target.value = '';
@@ -285,8 +297,12 @@ function handleDfmRulesFile(e) {
 
 function importFanoutRulesPrompt() { const input = $('fileFanoutRules'); if (input) input.click(); }
 function exportFanoutRulesPrompt() {
-  const data = State.rules.fanoutSchemes || [];
-  openModal('导出扇出方案库 JSON', JSON.stringify(data, null, 2), 'PCB_扇出方案库规则.json');
+  const tol = unifiedFanoutTolerance($('cfgCenterDistTol')?.value);
+  if (tol === null) { alert('扇出中心距容差必须是有限非负数，单位 mil'); return; }
+  const data = {kind:'pcb-unified-fanout-rules',version:1,centerDistTolMil:tol,
+    allowRotation:$('cfgFanoutRotation').checked,allowMirror:$('cfgFanoutMirror').checked,
+    allowArbitraryRotation:$('cfgFanoutArbitrary').checked,schemes:State.rules.fanoutSchemes || []};
+  openModal('导出扇出规则 JSON', JSON.stringify(data, null, 2), 'PCB_扇出方案库规则.json');
 }
 
 function handleFanoutRulesFile(e) {
@@ -297,17 +313,23 @@ function handleFanoutRulesFile(e) {
   reader.onerror = reader.onabort = () => UnifiedRuleReadSafety.fail(job);
   reader.onload = ev => {
     if (!UnifiedRuleReadSafety.accept(job)) return;
+    let applied = false;
     try {
       const decoded = decodeTxt(ev.target.result);
       const res = parseAndRepairFanoutJson(decoded.text);
       if (res.success && Array.isArray(res.schemes)) {
+        if (!confirmRecoveredFanout(res)) return;
         const meta = res.meta || {};
         if (meta.geomTolMil != null && unifiedFanoutTolerance(meta.geomTolMil) === null) throw new Error('扇出刚体容差必须是有限非负数，单位 mil');
         if (meta.centerDistTolMil != null && unifiedFanoutTolerance(meta.centerDistTolMil) === null) throw new Error('扇出中心距容差必须是有限非负数，单位 mil');
+        const options = {allowRotation:'cfgFanoutRotation',allowMirror:'cfgFanoutMirror',allowArbitraryRotation:'cfgFanoutArbitrary'};
+        Object.keys(options).forEach(k => { if (Object.prototype.hasOwnProperty.call(meta,k) && typeof meta[k] !== 'boolean') throw new Error(k + '必须是布尔值'); });
         State.rules.fanoutSchemes = res.schemes.map(UnifiedFanoutSafety.normalize);
+        applied = true; UnifiedRunSafety.invalidate('扇出规则已导入，请重新检查');
         State.fanoutExplicitlyCleared = res.schemes.length === 0;
         if (meta.geomTolMil != null && $('cfgGeomTol')) $('cfgGeomTol').value = meta.geomTolMil;
         if (meta.centerDistTolMil != null && $('cfgCenterDistTol')) $('cfgCenterDistTol').value = meta.centerDistTolMil;
+        Object.entries(options).forEach(([k,id]) => { if (Object.prototype.hasOwnProperty.call(meta,k)) $(id).checked = meta[k]; });
         renderFanoutSchemesGrid();
         if (State.rawText) runMasterInspection();
         if (res.recovered) {
@@ -318,7 +340,7 @@ function handleFanoutRulesFile(e) {
       } else {
         alert('未在文件中找到有效的扇出方案数据');
       }
-    } catch (err) { alert('扇出方案解析失败: ' + err.message); }
+    } catch (err) { alert((applied ? '扇出规则已导入，但刷新或重新检查失败: ' : '扇出规则未导入: ') + err.message); }
   };
   reader.readAsArrayBuffer(file);
   e.target.value = '';
@@ -378,6 +400,7 @@ function handlePourShapeTxtFile(e) {
   reader.onerror = reader.onabort = () => UnifiedRuleReadSafety.fail(job);
   reader.onload = ev => {
     if (!UnifiedRuleReadSafety.accept(job)) return;
+    let applied = false;
     try {
       const decoded = decodeTxt(ev.target.result);
       const text = decoded.text;
@@ -395,11 +418,12 @@ function handlePourShapeTxtFile(e) {
         expectedArea: sh.area, areaTolerance: 30.0, rawTxt: sh.rawText, rawShapeUnit: 'mil', shape: sh
       }));
       State.rules.specialShapeTemplates = (State.rules.specialShapeTemplates || []).concat(templates);
+      applied = true; UnifiedRunSafety.invalidate('异型铜皮模板已导入，请重新检查');
       renderRulesUI();
       if (State.rawText) runMasterInspection();
       showToast(`已从 TXT 解析出 ${parsed.shapes.length} 个异型铜皮模板并已填入规则二表格`);
     } catch (err) {
-      alert('异型铜皮 TXT 解析失败: ' + err.message);
+      alert((applied ? '异型铜皮模板已导入，但刷新或重新检查失败: ' : '异型铜皮 TXT 未导入: ') + err.message);
     }
   };
   reader.readAsArrayBuffer(file);
