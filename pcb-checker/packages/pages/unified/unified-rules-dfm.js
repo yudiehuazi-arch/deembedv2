@@ -44,9 +44,9 @@ const UnifiedDfmLayerRules = {
   add(row = {}) { this.rows.push({ layers: row.layers || '', gnd: row.gnd ?? null, sig: row.sig ?? null, pad: row.pad ?? null }); this.save(); this.render(); },
   remove(i) { this.rows.splice(i, 1); this.save(); this.render(); },
   template() {
-    const g = parseFloat($('inpThresholdGnd')?.value) || 4.01575;
-    const s = parseFloat($('inpThresholdSignal')?.value) || 5.04725;
-    const p = parseFloat($('inpThresholdPadPair')?.value) || 6;
+    const g = unifiedNonnegativeOrDefault('inpThresholdGnd', 4.01575);
+    const s = unifiedNonnegativeOrDefault('inpThresholdSignal', 5.04725);
+    const p = unifiedNonnegativeOrDefault('inpThresholdPadPair', 6);
     this.rows = [{ layers: 'Top、Bot', gnd: g, sig: s, pad: p }, { layers: '内层', gnd: g, sig: s, pad: p }];
     this.save(); this.render();
   },

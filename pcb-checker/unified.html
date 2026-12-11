@@ -4,12 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PCB 综合一体化检查</title>
-<link rel="stylesheet" href="assets/styles/tokens.css?v=113">
-<link rel="stylesheet" href="assets/styles/eda-shell.css?v=113">
-<link rel="stylesheet" href="assets/styles/eda-dock.css?v=113">
-<link rel="stylesheet" href="assets/styles/components.css?v=113">
-<link rel="stylesheet" href="assets/styles/pages/unified.css?v=113">
-<link rel="stylesheet" href="assets/styles/pages/unified-config.css?v=113">
+<link rel="stylesheet" href="assets/styles/tokens.css?v=119">
+<link rel="stylesheet" href="assets/styles/eda-shell.css?v=119">
+<link rel="stylesheet" href="assets/styles/eda-dock.css?v=119">
+<link rel="stylesheet" href="assets/styles/components.css?v=119">
+<link rel="stylesheet" href="assets/styles/pages/unified.css?v=119">
+<link rel="stylesheet" href="assets/styles/pages/unified-config.css?v=119">
 </head>
 <body class="eda-workbench">
 <aside class="eda-left-rail">
@@ -54,7 +54,7 @@
 <div class="eda-center-col">
   <div class="eda-stage-bar">
     <div class="eda-breadcrumb">
-      <span class="bc-mod">综合一体化检查</span>
+      <span class="bc-mod">综合一体化检查</span> <span class="tag" id="unifiedBuildVersion" data-tip="工作台构建版本，与资源缓存版本一致，不是规则快照版本">版本 119</span>
       <span class="bc-sep">/</span>
       <span class="bc-stage" id="edaActiveStageLabel">① 数据导入</span>
     </div>
@@ -343,7 +343,7 @@
                 <div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn sec small" onclick="UnifiedDfmLayerRules.template()">套用 Top/Bot + 内层</button><button type="button" class="btn sec small" onclick="UnifiedDfmLayerRules.add()">新增规则</button></div>
               </div>
               <div class="table-wrap" style="overflow-x:auto"><table id="unifiedLayerRuleTable" style="width:100%;border-collapse:collapse;margin:0"><thead><tr><th style="width:150px">适用层</th><th>线到 GND 孔 mil</th><th>线到信号孔 mil</th><th>GND 孔盘到信号孔盘 mil</th><th style="width:58px"></th></tr></thead><tbody id="unifiedLayerRuleBody"></tbody><tbody><tr style="background:#f8fafc"><td><b>默认</b><div style="font-size:11px;color:#6b7280">未命中上方规则的层</div></td><td><input id="inpThresholdGnd" aria-label="默认线到 GND 孔阈值" type="number" value="4.01575" step="0.00001" min="0.1"><div class="hist-bar"><button type="button" onclick="fillInput('inpThresholdGnd','4.01575')">4.01575</button><button type="button" onclick="fillInput('inpThresholdGnd','5')">5</button><button type="button" onclick="fillInput('inpThresholdGnd','6')">6</button><button type="button" onclick="fillInput('inpThresholdGnd','8')">8</button></div></td><td><input id="inpThresholdSignal" aria-label="默认线到信号孔阈值" type="number" value="5.04725" step="0.00001" min="0.1"><div class="hist-bar"><button type="button" onclick="fillInput('inpThresholdSignal','5.04725')">5.04725</button><button type="button" onclick="fillInput('inpThresholdSignal','5')">5</button><button type="button" onclick="fillInput('inpThresholdSignal','6')">6</button><button type="button" onclick="fillInput('inpThresholdSignal','8')">8</button><button type="button" onclick="fillInput('inpThresholdSignal','10')">10</button></div></td><td><input id="inpThresholdPadPair" aria-label="默认孔盘到孔盘阈值" type="number" value="6" step="0.00001" min="0"><div class="hist-bar"><button type="button" onclick="fillInput('inpThresholdPadPair','6')">6</button><button type="button" onclick="fillInput('inpThresholdPadPair','5')">5</button><button type="button" onclick="fillInput('inpThresholdPadPair','8')">8</button><button type="button" onclick="fillInput('inpThresholdPadPair','10')">10</button></div></td><td></td></tr></tbody></table></div>
-              <div id="unifiedLayerRuleHint" style="font-size:11px;color:#6b7280;margin-top:6px">未设置分层规则时，所有层使用默认阈值。</div>
+              <div class="unified-dfm-grid"><div class="udfm-item"><label for="inpUnifiedSameNetCenter">同网络孔中心距 mil</label><input id="inpUnifiedSameNetCenter" type="number" value="0" min="0" step="any"></div><div class="udfm-item"><label for="inpUnifiedDiffNetCenter">不同网络孔中心距 mil</label><input id="inpUnifiedDiffNetCenter" type="number" value="0" min="0" step="any"></div><div class="hint">阈值为 0 关闭，仅检查起止连接层相同的实际钻孔 Via</div></div><div><b>Padstack 单独尺寸</b> <button type="button" class="btn sec small" onclick="UnifiedDfmPadstack.add()">新增 Padstack</button><div class="hint">名称精确匹配，未填写的尺寸沿用默认值</div><div class="table-wrap"><table><thead><tr><th>Padstack 名称</th><th>焊盘直径 mil</th><th>一钻直径 mil</th><th></th></tr></thead><tbody id="unifiedPadstackBody"></tbody></table></div></div><div id="unifiedLayerRuleHint" style="font-size:11px;color:#6b7280;margin-top:6px">未设置分层规则时，所有层使用默认阈值。</div>
             </div>
           </div>
         </div>
@@ -385,8 +385,8 @@
             <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:12px;padding:8px 12px;background:#f8fafc;border:1px solid #e3e8ef;border-radius:6px;font-size:12px;color:#6b7280">
               <span style="font-weight:600;color:#111827">拓扑检查判据:</span>
               <div style="display:flex;align-items:center;gap:4px">
-                <span>刚体比对容差:</span>
-                <input type="number" id="cfgGeomTol" value="0.5" step="0.1" style="width:55px"> mil
+                <span data-tip="旧版字段，当前引擎不使用该值；实际判定采用几何中心距匹配容差">刚体比对容差 未启用:</span>
+                <input type="number" id="cfgGeomTol" disabled value="0.5" step="0.1" style="width:55px"> mil
               </div>
               <div style="display:flex;align-items:center;gap:4px">
                 <span>几何中心距匹配容差:</span>
@@ -394,13 +394,13 @@
               </div>
               <div style="display:flex;align-items:center;gap:4px">
                 <label style="display:flex;align-items:center;gap:4px;cursor:pointer;margin:0">
-                  <input type="checkbox" id="cfgAllowSubsetMatch" checked>
-                  <span>子集/局部拓扑容差匹配 <span class="eda-tip" tabindex="0" data-tip="识别冗余孔">?</span></span>
+                  <input type="checkbox" id="cfgAllowSubsetMatch" disabled checked>
+                  <span>子集/局部拓扑匹配 未启用 <span class="eda-tip" tabindex="0" data-tip="当前综合检查不执行子集豁免，额外地孔仍判数量不符">?</span></span>
                 </label>
               </div>
               <div style="display:flex;align-items:center;gap:4px">
-                <span>冗余策略:</span>
-                <select id="cfgRedundantPolicy" style="font-size:11px;padding:2px 4px;border:1px solid #cbd5e1;border-radius:4px;background:#fff">
+                <span data-tip="旧版字段，当前综合检查不使用该策略">冗余策略 未启用:</span>
+                <select id="cfgRedundantPolicy" disabled style="font-size:11px;padding:2px 4px;border:1px solid #cbd5e1;border-radius:4px;background:#fff">
                   <option value="ANY_GND_REDUNDANT" selected>仅允许GND冗余地孔</option>
                   <option value="ALLOW_ANY">允许任意冗余孔</option>
                 </select>
@@ -893,7 +893,7 @@
       </div>
 
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-        <label style="font-weight:600;color:#374151">粘贴多方案 TXT 数据：</label>
+        <label style="font-weight:600;color:#374151">粘贴多方案 TXT 数据：<select id="batchFanoutUnit" data-no-persist onchange="parseBatchFanoutInput()"><option value="">选择数据单位</option><option value="mil">mil</option><option value="micron">µm</option><option value="mm">mm</option><option value="inch">inch</option><option value="cm">cm</option></select></label>
         <div style="display:flex;gap:6px">
           <button class="btn ghost small" style="padding:2px 8px;font-size:11px" onclick="loadBatchFanoutSample()">加载多方案示例 TXT</button>
           <label class="btn sec small" style="padding:2px 8px;font-size:11px;cursor:pointer">
@@ -1017,7 +1017,7 @@
         <div id="pnlFanoutViaModeTxt" style="display:block">
           <textarea id="modalFanoutViaTxt" rows="7" style="width:100%;font-family:var(--mono);font-size:13px;line-height:1.45;padding:10px 12px;border:2px solid #0f172a;border-radius:6px;background:#ffffff;color:#111827" placeholder="粘贴 2~10 个过孔的 EDA Item 文本片段，系统将自动提取相对坐标、孔心距与 Padstack:&#10;Item 1  < Via >&#10;  Origin-xy: [0.0, 0.0]&#10;  Padstack Name: SMA_Bot-L19_d2m6mil_via-0902&#10;  Net: SIG&#10;Item 2  < Via >&#10;  Origin-xy: [0.0, 20.0]&#10;  Padstack Name: BGA_GND_pad1mil_0902&#10;  Net: GND" oninput="parseModalFanoutViaTxt()"></textarea>
           <div style="font-size:12px;color:#6b7280;margin-top:4px">
-            粘贴 EDA 报告文本，以第一个信号孔为原点 0,0 计算相对拓扑
+            粘贴单位为 mil 的 EDA Via 文本，以第一个信号孔为原点计算相对拓扑；数据不完整时不能保存
           </div>
         </div>
 
@@ -1285,55 +1285,55 @@
   </div>
 </div>
 
-<script src="packages/shared/xlsx-export.js?v=113"></script>
-<script src="packages/shared/pour-thresholds.js?v=113"></script>
-<script src="packages/shared/pour-shape-text.js?v=113"></script><script src="packages/shared/shape-preview-canvas.js?v=113"></script>
-<script src="packages/geometry/pad-primitives.js?v=113"></script>
-<script src="packages/geometry/pad-region.js?v=113"></script>
-<script src="packages/engines/copper/via-constraint-inference.js?v=113"></script><script src="packages/engines/copper/route-keepout-shape.js?v=113"></script><script src="packages/engines/copper/copper-engine.js?v=113"></script>
-<script src="packages/engines/copper/layer-table-reader.js?v=113"></script>
-<script src="packages/engines/copper/constraint-parser.js?v=113"></script>
-<script src="packages/engines/dfm/dfm-layers.js?v=113"></script>
-<script src="packages/engines/dfm/dfm-parser.js?v=113"></script><script src="packages/engines/dfm/dfm-via-pairs.js?v=113"></script>
-<script src="packages/engines/dfm/dfm-engine.js?v=113"></script>
-<script src="packages/engines/dfm/dfm-pattern.js?v=113"></script>
-<script src="packages/engines/fanout/fanout-parser.js?v=113"></script>
-<script src="packages/engines/fanout/fanout-palette.js?v=113"></script>
-<script src="packages/engines/fanout/fanout-scheme.js?v=113"></script>
-<script src="packages/engines/fanout/fanout-clustering.js?v=113"></script>
-<script src="packages/engines/fanout/fanout-topology.js?v=113"></script>
-<script src="packages/engines/fanout/fanout-inspector.js?v=113"></script>
-<script src="packages/engines/fanout/fanout-layout.js?v=113"></script>
-<script src="packages/engines/fanout/fanout-canvas.js?v=113"></script>
-<script src="packages/engines/pour/pour-geom.js?v=113"></script>
-<script src="packages/engines/pour/pour-parser.js?v=113"></script>
-<script src="packages/engines/pour/pour-trace-margin.js?v=113"></script>
-<script src="packages/engines/pour/pour-hdi-association.js?v=113"></script>
-<script src="packages/engines/pour/pour-engine.js?v=113"></script>
-<script src="packages/pages/unified/unified-constraint-parse.js?v=113"></script>
-<script src="packages/pages/unified/unified-defaults.js?v=113"></script>
-<script src="packages/pages/unified/unified-state.js?v=113"></script>
-<script src="packages/pages/unified/unified-data-ingest.js?v=113"></script>
-<script src="packages/pages/unified/unified-sample-data.js?v=113"></script>
-<script src="packages/pages/unified/unified-rules-constraint.js?v=113"></script>
-<script src="packages/pages/unified/unified-rules-dfm.js?v=113"></script>
-<script src="packages/pages/unified/unified-fanout-library.js?v=113"></script>
-<script src="packages/pages/unified/unified-fanout-batch.js?v=113"></script>
-<script src="packages/pages/unified/unified-fanout-naming.js?v=113"></script>
-<script src="packages/pages/unified/unified-fanout-viewer.js?v=113"></script>
-<script src="packages/pages/unified/unified-fanout-io.js?v=113"></script>
-<script src="packages/pages/unified/unified-rules-pour.js?v=113"></script>
-<script src="packages/pages/unified/unified-rules-render.js?v=113"></script>
-<script src="packages/pages/unified/unified-trace-analysis.js?v=113"></script>
-<script src="packages/pages/unified/unified-pour-results.js?v=113"></script>
-<script src="packages/pages/unified/unified-runner.js?v=113"></script>
-<script src="packages/pages/unified/unified-dashboard.js?v=113"></script>
-<script src="packages/pages/unified/unified-canvas-viewer.js?v=113"></script>
-<script src="packages/pages/unified/unified-master-rules.js?v=113"></script><script src="packages/pages/unified/unified-pour-import.js?v=113"></script><script src="packages/pages/unified/unified-rules-io.js?v=113"></script>
-<script src="packages/pages/unified/unified-report-export.js?v=113"></script>
-<script src="packages/pages/unified/unified-bootstrap.js?v=113"></script>
-<script src="packages/shared/eda-tooltip.js?v=113"></script>
-<script src="packages/shared/eda-shell.js?v=113"></script>
-<script src="packages/shared/ui-prefs.js?v=113"></script>
+<script src="packages/shared/xlsx-export.js?v=119"></script>
+<script src="packages/shared/pour-thresholds.js?v=119"></script>
+<script src="packages/shared/pour-shape-text.js?v=119"></script><script src="packages/shared/shape-preview-canvas.js?v=119"></script>
+<script src="packages/geometry/pad-primitives.js?v=119"></script>
+<script src="packages/geometry/pad-region.js?v=119"></script>
+<script src="packages/engines/trace/trace-parser.js?v=119"></script><script src="packages/engines/trace/trace-rules.js?v=119"></script><script src="packages/engines/copper/via-constraint-inference.js?v=119"></script><script src="packages/engines/copper/route-keepout-shape.js?v=119"></script><script src="packages/engines/copper/copper-engine.js?v=119"></script>
+<script src="packages/engines/copper/layer-table-reader.js?v=119"></script>
+<script src="packages/engines/copper/constraint-parser.js?v=119"></script>
+<script src="packages/engines/dfm/dfm-layers.js?v=119"></script>
+<script src="packages/engines/dfm/dfm-parser.js?v=119"></script><script src="packages/engines/dfm/dfm-via-pairs.js?v=119"></script>
+<script src="packages/engines/dfm/dfm-engine.js?v=119"></script>
+<script src="packages/engines/dfm/dfm-pattern.js?v=119"></script>
+<script src="packages/engines/fanout/fanout-parser.js?v=119"></script>
+<script src="packages/engines/fanout/fanout-palette.js?v=119"></script>
+<script src="packages/engines/fanout/fanout-scheme.js?v=119"></script>
+<script src="packages/engines/fanout/fanout-clustering.js?v=119"></script>
+<script src="packages/engines/fanout/fanout-topology.js?v=119"></script>
+<script src="packages/engines/fanout/fanout-inspector.js?v=119"></script>
+<script src="packages/engines/fanout/fanout-layout.js?v=119"></script>
+<script src="packages/engines/fanout/fanout-canvas.js?v=119"></script>
+<script src="packages/engines/pour/pour-geom.js?v=119"></script>
+<script src="packages/engines/pour/pour-parser.js?v=119"></script>
+<script src="packages/engines/pour/pour-trace-margin.js?v=119"></script>
+<script src="packages/engines/pour/pour-hdi-association.js?v=119"></script>
+<script src="packages/engines/pour/pour-engine.js?v=119"></script>
+<script src="packages/pages/unified/unified-constraint-parse.js?v=119"></script>
+<script src="packages/pages/unified/unified-defaults.js?v=119"></script>
+<script src="packages/pages/unified/unified-state.js?v=119"></script>
+<script src="packages/pages/unified/unified-data-ingest.js?v=119"></script>
+<script src="packages/pages/unified/unified-sample-data.js?v=119"></script>
+<script src="packages/pages/unified/unified-rules-constraint.js?v=119"></script>
+<script src="packages/pages/unified/unified-rules-dfm.js?v=119"></script>
+<script src="packages/pages/unified/unified-fanout-manual.js?v=119"></script><script src="packages/pages/unified/unified-fanout-library.js?v=119"></script>
+<script src="packages/pages/unified/unified-fanout-safety.js?v=119"></script><script src="packages/pages/unified/unified-fanout-batch.js?v=119"></script>
+<script src="packages/pages/unified/unified-fanout-naming.js?v=119"></script>
+<script src="packages/pages/unified/unified-fanout-viewer.js?v=119"></script>
+<script src="packages/pages/unified/unified-fanout-io.js?v=119"></script>
+<script src="packages/pages/unified/unified-rules-pour.js?v=119"></script>
+<script src="packages/pages/unified/unified-rules-render.js?v=119"></script>
+<script src="packages/pages/unified/unified-trace-analysis.js?v=119"></script><script src="packages/pages/unified/unified-trace-metrics.js?v=119"></script><script src="packages/pages/unified/unified-trace-diff.js?v=119"></script>
+<script src="packages/pages/unified/unified-pour-results.js?v=119"></script>
+<script src="packages/pages/unified/unified-dfm-padstack.js?v=119"></script><script src="packages/pages/unified/unified-dfm-single-import.js?v=119"></script><script src="packages/pages/unified/unified-dfm-safety.js?v=119"></script><script src="packages/pages/unified/unified-run-safety.js?v=119"></script><script src="packages/pages/unified/unified-runner.js?v=119"></script>
+<script src="packages/pages/unified/unified-dashboard.js?v=119"></script>
+<script src="packages/pages/unified/unified-canvas-viewer.js?v=119"></script>
+<script src="packages/pages/unified/unified-master-rules.js?v=119"></script><script src="packages/pages/unified/unified-pour-import.js?v=119"></script><script src="packages/pages/unified/unified-rules-io.js?v=119"></script>
+<script src="packages/pages/unified/unified-report-export.js?v=119"></script>
+<script src="packages/pages/unified/unified-bootstrap.js?v=119"></script>
+<script src="packages/shared/eda-tooltip.js?v=119"></script>
+<script src="packages/shared/eda-shell.js?v=119"></script>
+<script src="packages/shared/ui-prefs.js?v=119"></script>
 </body>
 </html>

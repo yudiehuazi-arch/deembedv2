@@ -1,0 +1,18 @@
+'use strict';
+const assert=require('assert');
+const {openPage,tick}=require('../helpers/open-page');
+(async()=>{const ctx=openPage('unified.html',{syncCheck:true}); await tick(100);
+try {const {w,d}=ctx;
+ w.loadUnifiedSampleData(); assert(w.State.allChecks.length>0);
+ w.State.reviewedSet.add(w.State.allChecks[0].id);
+ const input=d.getElementById('cfgDiffTol');input.value='0.2';input.dispatchEvent(new w.Event('input',{bubbles:true}));await tick(10);
+ assert.strictEqual(w.State.allChecks.length,0);assert.strictEqual(w.State.reviewedSet.size,0);
+ assert(w.State.results.trace.unchecked);assert(w.State.dataInputs.trace.text);
+ w.runMasterInspection();assert(w.State.allChecks.length>0);
+ input.value='0.3';w.exportUnifiedCSV();assert.strictEqual(w.State.allChecks.length,0);
+ assert(d.getElementById('txtModalExportContent').value.includes('重新检查'));
+ w.runMasterInspection();assert(w.State.allChecks.length>0);
+ w.State.rules.traceLayers[0].combos='999';d.querySelector('#tabRules').dispatchEvent(new w.Event('click',{bubbles:true}));await tick(10);
+ assert.strictEqual(w.State.allChecks.length,0);assert.deepStrictEqual(ctx.errors,[]);
+ console.log('PASS 综合规则修改清除旧结果、复核和导出快照');
+}finally{ctx.close()}})().catch(e=>{console.error(e);process.exitCode=1});

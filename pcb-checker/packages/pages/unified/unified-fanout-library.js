@@ -80,7 +80,7 @@ function calculatePitchRange(vias) {
 
 function summarizePadstacks(vias) {
   if (!vias || !vias.length) return '无焊盘定义';
-  const counts = {};
+  const counts = Object.create(null);
   vias.forEach(v => {
     const p = v.padstack || 'VIA_PAD';
     counts[p] = (counts[p] || 0) + 1;
@@ -90,7 +90,7 @@ function summarizePadstacks(vias) {
 
 function summarizePadstacksRich(vias) {
   if (!vias || !vias.length) return '无焊盘定义';
-  const counts = {};
+  const counts = Object.create(null);
   vias.forEach(v => {
     const p = v.padstack || 'VIA_PAD';
     counts[p] = (counts[p] || 0) + 1;
@@ -99,7 +99,7 @@ function summarizePadstacksRich(vias) {
     const pc = (typeof FanoutChecker !== 'undefined' && FanoutChecker.getPadstackColorEntry)
       ? FanoutChecker.getPadstackColorEntry(name)
       : { fill: '#38bdf8' };
-    return `<span style="display:inline-flex;align-items:center;gap:3px;margin-right:6px"><span style="width:8px;height:8px;border-radius:50%;background:${pc.fill};border:1px solid #0f172a;display:inline-block;flex-shrink:0"></span><span>${name} (×${count})</span></span>`;
+    return `<span style="display:inline-flex;align-items:center;gap:3px;margin-right:6px"><span style="width:8px;height:8px;border-radius:50%;background:${pc.fill};border:1px solid #0f172a;display:inline-block;flex-shrink:0"></span><span>${escHtml(name)} (×${count})</span></span>`;
   }).join('');
 }
 
@@ -186,8 +186,19 @@ function renderFanoutSchemesGrid() {
 
 let g_editingFanoutSchemeIdx = -1;
 let g_modalFanoutVias = [];
+let g_fanoutInputMode = 'txt', g_fanoutTxtApplied = '', g_fanoutTxtError = '';
 
 function setFanoutViaInputMode(mode) {
+  if (mode !== g_fanoutInputMode) {
+    if (g_fanoutInputMode === 'txt' && $('modalFanoutViaTxt').value !== g_fanoutTxtApplied && !parseModalFanoutViaTxt()) { alert(g_fanoutTxtError); return; }
+    if (mode === 'txt') {
+      try { UnifiedFanoutManual.validate(g_modalFanoutVias); }
+      catch (error) { alert(error.message); return; }
+      $('modalFanoutViaTxt').value = UnifiedFanoutManual.format(g_modalFanoutVias);
+      g_fanoutTxtApplied = $('modalFanoutViaTxt').value; g_fanoutTxtError = '';
+    }
+    g_fanoutInputMode = mode;
+  }
   const pnlTxt = $('pnlFanoutViaModeTxt');
   const pnlTbl = $('pnlFanoutViaModeTable');
   const btnTxt = $('btnFanoutModeTxt');
@@ -226,65 +237,22 @@ function setFanoutViaInputMode(mode) {
 }
 
 function formatViasToEdaTxt(vias) {
-  if (!vias || !vias.length) return '';
-  return vias.map((v, i) => {
-    const net = (v.role === 'Signal' || v.type === 'signal') ? 'SIG' : 'GND';
-    const x = (parseFloat(v.x) || 0).toFixed(1);
-    const y = (parseFloat(v.y) || 0).toFixed(1);
-    const pad = v.padstack || (net === 'SIG' ? 'SMA_Bot-L19_d2m6mil_via-0902' : 'BGA_GND_pad1mil_0902');
-    return `Item ${i + 1}  < Via >\n  Origin-xy: [${x}, ${y}]\n  Padstack Name: ${pad}\n  Net: ${net}`;
-  }).join('\n');
+  try { return UnifiedFanoutManual.format(vias); } catch (_) { return ''; }
 }
 
 function parseModalFanoutViaTxt() {
-  const txt = $('modalFanoutViaTxt') ? $('modalFanoutViaTxt').value : '';
-  if (!txt.trim()) return;
-
-  const items = txt.split(/(?=Item\s+\d+)/i).filter(s => s.trim());
-  const parsed = [];
-
-  items.forEach((block, idx) => {
-    const mOrigin = block.match(/Origin-xy:\s*\[\s*([-\d.]+)\s*,\s*([-\d.]+)\s*\]/i);
-    const mPad = block.match(/Padstack\s+Name:\s*([^\r\n]+)/i);
-    const mNet = block.match(/Net:\s*([^\r\n]+)/i);
-
-    if (mOrigin) {
-      const rawX = parseFloat(mOrigin[1]) || 0;
-      const rawY = parseFloat(mOrigin[2]) || 0;
-      const padstack = mPad ? mPad[1].trim() : 'BGA_GND_pad1mil_0902';
-      const net = mNet ? mNet[1].trim() : '';
-      
-      const isGnd = net.toUpperCase().includes('GND') || padstack.toUpperCase().includes('GND');
-      const role = isGnd ? 'GND' : 'Signal';
-      const type = isGnd ? 'gnd' : 'signal';
-
-      parsed.push({
-        id: `v_${idx + 1}`,
-        rawX,
-        rawY,
-        x: rawX,
-        y: rawY,
-        padstack,
-        net,
-        role,
-        type
-      });
-    }
-  });
-
-  if (parsed.length >= 2) {
-    const base = parsed.find(v => v.type === 'signal') || parsed[0];
-    const bx = base.rawX;
-    const by = base.rawY;
-
-    parsed.forEach(v => {
-      v.x = Math.round((v.rawX - bx) * 100) / 100;
-      v.y = Math.round((v.rawY - by) * 100) / 100;
-    });
-
-    g_modalFanoutVias = parsed;
-    renderModalFanoutViasTable();
-    updateModalFanoutPreview();
+  const input = $('modalFanoutViaTxt');
+  try {
+    const parsed = UnifiedFanoutManual.parse(input ? input.value : '');
+    g_modalFanoutVias = parsed; g_fanoutTxtApplied = input.value; g_fanoutTxtError = '';
+    input.setAttribute('aria-invalid','false');
+    renderModalFanoutViasTable(); updateModalFanoutPreview(); return true;
+  } catch (error) {
+    g_fanoutTxtError = error.message;
+    if (input) input.setAttribute('aria-invalid','true');
+    if ($('modalFanoutPreviewTitle')) $('modalFanoutPreviewTitle').textContent = 'TXT 不完整，不能保存';
+    if ($('modalFanoutPreviewStats')) $('modalFanoutPreviewStats').textContent = error.message + '；预览为上次有效数据';
+    return false;
   }
 }
 
@@ -296,14 +264,14 @@ function renderModalFanoutViasTable() {
     <tr>
       <td style="font-weight:600;color:#6b7280">${i + 1}</td>
       <td>
-        <select onchange="g_modalFanoutVias[${i}].role=this.value;g_modalFanoutVias[${i}].type=(this.value==='Signal'?'signal':'gnd');updateModalFanoutPreview()" style="width:100%">
+        <select onchange="g_modalFanoutVias[${i}].role=this.value;g_modalFanoutVias[${i}].type=(this.value==='Signal'?'signal':'gnd');g_modalFanoutVias[${i}].net=(this.value==='Signal'?'SIG':'GND');updateModalFanoutPreview()" style="width:100%">
           <option value="Signal" ${v.role === 'Signal' || v.type === 'signal' ? 'selected' : ''}>信号孔</option>
           <option value="GND" ${v.role === 'GND' || v.type === 'gnd' ? 'selected' : ''}>地孔 (GND)</option>
         </select>
       </td>
-      <td><input type="number" value="${v.x}" step="0.5" onchange="g_modalFanoutVias[${i}].x=parseFloat(this.value)||0;updateModalFanoutPreview()" style="width:100%"></td>
-      <td><input type="number" value="${v.y}" step="0.5" onchange="g_modalFanoutVias[${i}].y=parseFloat(this.value)||0;updateModalFanoutPreview()" style="width:100%"></td>
-      <td><input type="text" value="${escHtml(v.padstack || '')}" onchange="g_modalFanoutVias[${i}].padstack=this.value;updateModalFanoutPreview()" style="width:100%" placeholder="Padstack Name"></td>
+      <td><input type="number" value="${escHtml(v.x)}" step="any" oninput="g_modalFanoutVias[${i}].x=this.value===''?'':Number(this.value);updateModalFanoutPreview()" style="width:100%"></td>
+      <td><input type="number" value="${escHtml(v.y)}" step="any" oninput="g_modalFanoutVias[${i}].y=this.value===''?'':Number(this.value);updateModalFanoutPreview()" style="width:100%"></td>
+      <td><input type="text" value="${escHtml(v.padstack || '')}" oninput="g_modalFanoutVias[${i}].padstack=this.value;updateModalFanoutPreview()" style="width:100%" placeholder="Padstack Name"></td>
       <td style="text-align:center"><button class="btn danger small" style="padding:2px 8px;font-size:12px" onclick="deleteModalFanoutViaRow(${i})">删除</button></td>
     </tr>
   `).join('');
@@ -331,6 +299,9 @@ function deleteModalFanoutViaRow(i) {
 function updateModalFanoutPreview() {
   const box = $('modalFanoutConstellationBox');
   const stats = $('modalFanoutPreviewStats');
+  try { UnifiedFanoutManual.validate(g_modalFanoutVias); }
+  catch (error) { if (box) box.innerHTML = ''; if (stats) stats.textContent = error.message; if ($('modalFanoutPreviewTitle')) $('modalFanoutPreviewTitle').textContent = '数据不完整，不能保存'; return; }
+  if ($('modalFanoutPreviewTitle')) $('modalFanoutPreviewTitle').textContent = '实时拓扑星座预览';
   if (box) {
     box.innerHTML = generateConstellationSVG(g_modalFanoutVias);
   }
@@ -377,6 +348,8 @@ function openFanoutSchemeModal(idx = -1) {
 
   if ($('modalFanoutViaTxt')) {
     $('modalFanoutViaTxt').value = formatViasToEdaTxt(g_modalFanoutVias);
+    g_fanoutTxtApplied = $('modalFanoutViaTxt').value; g_fanoutTxtError = ''; g_fanoutInputMode = 'txt';
+    $('modalFanoutViaTxt').setAttribute('aria-invalid','false');
   }
   const initName = $('modalFanoutInpName') ? $('modalFanoutInpName').value : '';
   UnifiedNameBuilder.seq.modal = (idx >= 0 && initName.includes('_')) ? initName.split('_').filter(Boolean) : [];
@@ -398,6 +371,8 @@ function saveFanoutSchemeFromModal() {
     alert('请输入方案名称');
     return;
   }
+  if (g_fanoutInputMode === 'txt' && $('modalFanoutViaTxt').value !== g_fanoutTxtApplied && !parseModalFanoutViaTxt()) { alert(g_fanoutTxtError); return; }
+  try { UnifiedFanoutManual.validate(g_modalFanoutVias); } catch (error) { alert(error.message); return; }
   const tag = $('modalFanoutInpTag').value.trim() || '通用扇出';
   const pitchStr = calculatePitchRange(g_modalFanoutVias);
   const sigCount = g_modalFanoutVias.filter(v => v.role === 'Signal' || v.type === 'signal').length;
@@ -405,12 +380,14 @@ function saveFanoutSchemeFromModal() {
   const desc = `${tag}: 包含 ${g_modalFanoutVias.length} 孔，信号孔 ${sigCount}、屏蔽地孔 ${gndCount}，孔心距 ${pitchStr}`;
 
   const newScheme = {
+    ...(g_editingFanoutSchemeIdx >= 0 ? State.rules.fanoutSchemes[g_editingFanoutSchemeIdx] : {}),
+    unit:'mil',
     id: g_editingFanoutSchemeIdx >= 0 ? State.rules.fanoutSchemes[g_editingFanoutSchemeIdx].id : `sc_${Date.now()}`,
     name,
     tag,
     desc,
     viaCount: g_modalFanoutVias.length,
-    vias: g_modalFanoutVias
+    vias: g_modalFanoutVias.map(v => ({...v, x:Number(v.x), y:Number(v.y), rawX:Number(v.x), rawY:Number(v.y)}))
   };
 
   if (g_editingFanoutSchemeIdx >= 0) {

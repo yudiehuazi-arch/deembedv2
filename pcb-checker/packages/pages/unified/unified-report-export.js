@@ -9,7 +9,7 @@ function unifiedPourPendingMessages() {
 }
 function unifiedUncheckedModules() {
   return [['trace', '走线检查'], ['copper', '约束检查'], ['dfm', '加工能力检查'], ['fanout', '扇出检查']]
-    .filter(([key]) => State.results[key].unchecked)
+    .filter(([key]) => State.results[key].unchecked || (key === 'trace' && State.results.trace.uncheckedCount))
     .map(([key, name]) => ({ name, reason: State.results[key].uncheckedReason || '没有可判定的检查项' }));
 }
 function unifiedCopperPending() {
@@ -17,6 +17,7 @@ function unifiedCopperPending() {
   return r.uncheckedCount && !r.unchecked ? `${r.uncheckedCount} 个信号孔无连接记录，Padstack 层名未检查` : '';
 }
 function exportUnifiedCSV() {
+  UnifiedRunSafety.verify();
   const headers = ['检查类别,目标对象/网络,物理层,检查项目,实测值,约束规则值,判定结果,复核状态,缺陷原因分析'];
   const quote = value => `"${String(value ?? '').replace(/"/g, '""')}"`;
   const rows = State.allChecks.map(c => [c.categoryName, c.target, c.layer, c.item, c.actual, c.rule,
@@ -29,6 +30,7 @@ function exportUnifiedCSV() {
 }
 
 function copyUnifiedReportText() {
+  UnifiedRunSafety.verify();
   const fails = State.allChecks.filter(c => !c.pass);
   const text = [
     `【PCB 综合体检工程总结报告】`,
@@ -45,6 +47,7 @@ function copyUnifiedReportText() {
 }
 
 function exportUnifiedExcel() {
+  UnifiedRunSafety.verify();
   const csvHeaders = ['检查类别', '目标对象', '物理层', '检查项', '实测值', '规则要求', '判定状态', '工程原因分析与修改建议'];
   const csvRows = State.allChecks.map(c => [
     c.categoryName, c.target, c.layer, c.item, c.actual, c.rule, c.pass ? '符合' : '不符合', c.reason

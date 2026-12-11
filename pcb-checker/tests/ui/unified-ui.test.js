@@ -28,6 +28,10 @@ async function test(name, fn) {
 
   await test('三栏壳层完整，导航在左、工具与遥测在右，静态标题无括号解释', () => {
     if (!d.title.includes('综合一体化')) throw new Error('标题异常：' + d.title);
+    const build = d.getElementById('unifiedBuildVersion');
+    const html = require('fs').readFileSync(require('path').join(__dirname,'../../unified.html'),'utf8');
+    const versions = [...html.matchAll(/[?&]v=(\d+)/g)].map(m=>m[1]);
+    if (!build || !versions.length || versions.some(v=>build.textContent.trim() !== `版本 ${v}`)) throw new Error('工作台构建标识与资源版本不一致');
     if (!d.body.classList.contains('eda-workbench')) throw new Error('缺少 body.eda-workbench');
     if (!d.querySelector('aside.eda-left-rail nav#tabs')) throw new Error('工序条不在左列导轨');
     if (!d.querySelector('aside.eda-left-rail .navlinks a.active[href="unified.html"]')) throw new Error('模块导航未高亮当前页');
@@ -80,7 +84,7 @@ async function test(name, fn) {
     const S = w.State;
     const byCat = {};
     S.allChecks.forEach(c => { byCat[c.category] = (byCat[c.category] || 0) + 1; });
-    const want = { trace: 16, copper: 38, dfm: 11, fanout: 1, pour: 153 };
+    const want = { trace: 31, copper: 38, dfm: 11, fanout: 1, pour: 153 };
     for (const k of Object.keys(want)) {
       if (byCat[k] !== want[k]) throw new Error(`${k} 检查项应为 ${want[k]}，实际 ${byCat[k]}`);
     }
@@ -112,9 +116,9 @@ async function test(name, fn) {
     if (S.results.copper.uncheckedCount !== 2) throw new Error('两个无连接记录的 Padstack 应标记为未检查');
     const fails = S.allChecks.filter(c => !c.pass).length;
     // 约束中配置的全叠层都要检查；物理 Via 层跨只限制 Shape 来源归属，不能裁掉规则层。
-    if (fails !== 207) throw new Error('不符合项应为 207，实际 ' + fails);
-    if ($('kpiTotalChecks').textContent !== '219') throw new Error('遥测总检查项异常：' + $('kpiTotalChecks').textContent);
-    if ($('kpiDefectCount').textContent !== '207') throw new Error('遥测缺陷数异常：' + $('kpiDefectCount').textContent);
+    if (fails !== 212) throw new Error('不符合项应为 212，实际 ' + fails);
+    if ($('kpiTotalChecks').textContent !== '234') throw new Error('遥测总检查项异常：' + $('kpiTotalChecks').textContent);
+    if ($('kpiDefectCount').textContent !== '212') throw new Error('遥测缺陷数异常：' + $('kpiDefectCount').textContent);
     ['trace', 'copper', 'dfm', 'fanout', 'pour'].forEach(k => {
       if (!S.results[k] || !S.results[k].hasData) throw new Error('引擎无数据：' + k);
     });
@@ -126,7 +130,7 @@ async function test(name, fn) {
     const c = w.buildInspectionContext();
     if (!c || !c.tTrace) throw new Error('上下文构建失败');
     const n = w.runTraceEngine(c).length;
-    if (n !== 16) throw new Error('走线阶段应产出 16 项，实际 ' + n);
+    if (n !== 31) throw new Error('走线阶段应产出 31 项，实际 ' + n);
   });
 
   await test('综合走线检查按物理层号复用规则，02IS01 使用 02G01P 而非首条其他层规则', () => {

@@ -1,0 +1,20 @@
+'use strict';
+const assert=require('assert');const {openPage,tick}=require('../helpers/open-page');
+(async()=>{const ctx=openPage('unified.html',{syncCheck:true});await tick(100);try{
+ const {w,d}=ctx,el=id=>d.getElementById(id),alerts=[];w.alert=msg=>alerts.push(msg);
+ const upload=async obj=>{const file=new w.File([JSON.stringify(obj)],'rules.json');w.handleConstraintJsonFile({target:{files:[file],value:'x'}});await tick(50)};
+ el('cfgAntiPadTol').value='0';w.exportConstraintJsonPrompt();let data=JSON.parse(el('txtModalExportContent').value);assert.strictEqual(data.antiPadTol,0);
+ el('cfgAntiPadTol').value='2';await upload(data);assert.strictEqual(el('cfgAntiPadTol').value,'0');
+ await upload({valTol:0});assert.strictEqual(el('cfgAntiPadTol').value,'0');
+ const before=JSON.stringify(w.State.rules.constraintSets), layer=el('cfgLayerCount').value;
+ await upload({notRules:true});assert.strictEqual(JSON.stringify(w.State.rules.constraintSets),before);
+ await upload({sets:[],antiPadTol:-1});assert.strictEqual(JSON.stringify(w.State.rules.constraintSets),before);assert.strictEqual(el('cfgAntiPadTol').value,'0');
+ await upload({sets:[],layerCount:1.7});assert.strictEqual(JSON.stringify(w.State.rules.constraintSets),before);assert.strictEqual(el('cfgLayerCount').value,layer);
+ await upload({sets:[],antiPadTol:0});assert.strictEqual(w.State.rules.constraintSets.length,0);
+ el('cfgAntiPadTol').value='';el('txtModalExportContent').value='unchanged';w.exportConstraintJsonPrompt();assert.strictEqual(el('txtModalExportContent').value,'unchanged');assert(alerts.length>=3);
+ for(const id of ['cfgGeomTol','cfgAllowSubsetMatch','cfgRedundantPolicy'])assert(el(id).disabled,id);
+ const old=w.FanoutChecker.runFanoutInspection;let options;w.FanoutChecker.runFanoutInspection=(text,lib,opts)=>{options=opts;return {clusters:[]}};
+ el('cfgCenterDistTol').value='0';w.runFanoutEngine({tDfmFanout:'data',parsedDfmFanout:{}});w.FanoutChecker.runFanoutInspection=old;
+ assert.strictEqual(options.distanceTolerance,0);assert(!('allowSubsetMatch' in options));assert(!('redundantViaPolicy' in options));
+ assert.deepStrictEqual(ctx.errors,[]);console.log('PASS 综合约束零容差往返、无效参数事务和扇出未实现控件保护');
+ }finally{ctx.close()}})().catch(e=>{console.error(e);process.exitCode=1});

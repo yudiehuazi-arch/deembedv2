@@ -1,0 +1,13 @@
+'use strict';
+const assert=require('assert');const {openPage,tick}=require('../helpers/open-page');
+(async()=>{const ctx=openPage('unified.html',{syncCheck:true});await tick(100);try{const {w,d}=ctx;
+ const el=id=>d.getElementById(id);const t={tTrace:'data',parsedTrace:{traces:[{id:1,net:'A',layer:'Top',length:5,segments:[{width:5}]}]}};
+ w.State.rules.traceLayers=[{layer:'Top',combos:'5',diffLayerTol:0}];
+ el('cfgDiffTol').value='-1';assert.strictEqual(w.runTraceEngine(t).length,0);assert(w.State.results.trace.unchecked);
+ el('cfgCheckTotalDiff').checked=false;assert.strictEqual(w.runTraceEngine(t).length,1);
+ w.State.rules.traceLayers[0].diffLayerTol=-0.1;w.runTraceEngine(t);assert(w.State.results.trace.unchecked);
+ el('cfgCheckLayerDiff').checked=false;assert.strictEqual(w.runTraceEngine(t).length,1);
+ el('cfgAntiPadTol').value='';w.runCopperEngine({tConstraint:'data'});assert(w.State.results.copper.unchecked);assert(w.State.results.copper.uncheckedReason.includes('容差'));
+ el('cfgAntiPadTol').value='0';w.runCopperEngine({tConstraint:'data'});assert(!w.State.results.copper.uncheckedReason.includes('容差'));
+ assert.deepStrictEqual(ctx.errors,[]);console.log('PASS 综合差分与约束容差无效不回退、零值和关闭开关');
+}finally{ctx.close()}})().catch(e=>{console.error(e);process.exitCode=1});

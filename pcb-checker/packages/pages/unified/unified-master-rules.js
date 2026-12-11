@@ -10,6 +10,7 @@ const UnifiedMasterRules = (() => {
   };
   const dfmNumbers = {
     gndAirgap: 'inpThresholdGnd', signalAirgap: 'inpThresholdSignal', padPairAirgap: 'inpThresholdPadPair',
+    minCenterDistanceSameNet: 'inpUnifiedSameNetCenter', minCenterDistanceDiffNet: 'inpUnifiedDiffNetCenter',
     gndPadDiam: 'inpGndPadDiam', signalPadDiam: 'inpSignalPadDiam', gndFirstDrill: 'inpGndDrillDiam',
     signalFirstDrill: 'inpSignalDrillDiam', gndPadW: 'inpUnifiedGndPadW', gndPadH: 'inpUnifiedGndPadH',
     signalPadW: 'inpUnifiedSigPadW', signalPadH: 'inpUnifiedSigPadH', padCorner: 'inpUnifiedPadCorner'
@@ -58,11 +59,16 @@ const UnifiedMasterRules = (() => {
   }
   function prepare(data) {
     object(data, '规则快照');
+    if (data.kind === 'pcb-dfm-rule-config') data = {dfm:UnifiedDfmSingleImport.translate(data)};
+    if (['fields','padstackRules','minViaCenterSameNet','minViaCenterDiffNet','viaCenterSameNet','viaCenterDiffNet'].some(key => present(data, key))) throw new Error('此单项页快照或规则字段尚未接入综合页');
     if (data.internalUnit != null && data.internalUnit !== 'mil') throw new Error('综合快照内部单位必须明确为 mil');
     if (data.hdiRadiusUnit != null && data.hdiRadiusUnit !== 'mm') throw new Error('综合快照 HDI 搜索距离内部单位必须为 mm');
+    if (data.kind === 'pcb-trace-rules') validateUnifiedTraceImport(data);
+    else if (present(data, 'traceLayers')) validateUnifiedTraceImport({traceLayers:data.traceLayers});
     const rules = Object.assign({}, State.rules), values = {};
     const arrays = ['traceLayers', 'constraintSets', 'fanoutSchemes', 'pourRule1', 'specialShapeTemplates', 'pourRule3'];
     arrays.forEach(key => { if (present(data, key)) rules[key] = array(data[key], key); });
+    if (present(data, 'fanoutSchemes')) rules.fanoutSchemes = rules.fanoutSchemes.map(UnifiedFanoutSafety.normalize);
     if (!present(data, 'traceLayers') && (data.rules || data.layers)) rules.traceLayers = parseTraceRulesJson(data);
     if (!present(data, 'constraintSets') && present(data, 'sets')) rules.constraintSets = array(data.sets, 'sets');
     const pourInput = { internalUnit: 'mil', hdiRadiusUnit: 'mm' };
@@ -80,12 +86,21 @@ const UnifiedMasterRules = (() => {
     let layerRules;
     if (present(data, 'dfm')) {
       const dfm = object(data.dfm, 'DFM 规则');
+      const newKeys = ['minCenterDistanceSameNet','minCenterDistanceDiffNet','padstackRules'];
+      if (data.version === '2.2-unified' && newKeys.some(key => !present(dfm,key))) throw new Error('综合 DFM 快照缺少孔中心距或 Padstack 配置');
+      if (data.version === '2.1-unified') {
+        if (!present(dfm,newKeys[0])) values.inpUnifiedSameNetCenter = '0';
+        if (!present(dfm,newKeys[1])) values.inpUnifiedDiffNetCenter = '0';
+        if (!present(dfm,newKeys[2])) rules.dfmPadstackRules = [];
+      }
+      if (['fields', 'minViaCenterSameNet', 'minViaCenterDiffNet', 'viaCenterSameNet', 'viaCenterDiffNet'].some(key => present(dfm, key))) throw new Error('此单项页快照或规则字段尚未接入综合页');
       stageFields(dfm, dfmNumbers, values); stageFields(dfm, {padRotation: 'inpUnifiedPadRot'}, values, true);
       ['gndPadDiam', 'signalPadDiam', 'gndFirstDrill', 'signalFirstDrill', 'gndPadW', 'gndPadH', 'signalPadW', 'signalPadH'].forEach(key => {
         if (present(dfm, key) && Number(dfm[key]) <= 0) throw new Error(key + '必须大于零');
       });
       stageSelect(dfm, selections, values);
       if (present(dfm, 'layerRules')) layerRules = normalizeLayerRules(dfm.layerRules);
+      if (present(dfm, 'padstackRules')) rules.dfmPadstackRules = UnifiedDfmPadstack.normalize(dfm.padstackRules);
     }
     if (present(data, 'fanout')) {
       const fanout = object(data.fanout, '扇出规则');
@@ -122,13 +137,13 @@ const UnifiedMasterRules = (() => {
   function capture() {
     const layerCountRaw = $('cfgLayerCount').value;
     if (layerCountRaw !== '' && (!Number.isInteger(Number(layerCountRaw)) || Number(layerCountRaw) < 1 || Number(layerCountRaw) > 64)) throw new Error('总叠层数必须是 1 到 64 的整数');
-    const data = Object.assign({ version: '2.1-unified', internalUnit: 'mil', hdiRadiusUnit: 'mm', exportTime: new Date().toISOString() },
+    const data = Object.assign({ version: '2.2-unified', internalUnit: 'mil', hdiRadiusUnit: 'mm', exportTime: new Date().toISOString() },
       captureMap(numbers), captureMap(switches, true), {
         layerCount: unifiedLayerCount(), layerCountAuto: layerCountRaw === '',
         traceLayers: State.rules.traceLayers, constraintSets: State.rules.constraintSets, fanoutSchemes: State.rules.fanoutSchemes,
         pourRule1: State.rules.pourRule1, specialShapeTemplates: State.rules.specialShapeTemplates, pourRule3: State.rules.pourRule3,
         dfm: Object.assign(captureMap(dfmNumbers), { padRotation: finite($('inpUnifiedPadRot').value, '焊盘旋转角', true),
-          mode: $('selDfmMode').value, netScope: $('selDfmNetScope').value, padShape: $('selUnifiedPadShape').value, layerRules: UnifiedDfmLayerRules.rows }),
+          mode: $('selDfmMode').value, netScope: $('selDfmNetScope').value, padShape: $('selUnifiedPadShape').value, layerRules: UnifiedDfmLayerRules.rows, padstackRules: UnifiedDfmPadstack.capture() }),
         fanout: Object.assign(captureMap(fanoutNumbers), { allowSubsetMatch: $('cfgAllowSubsetMatch').checked, redundantPolicy: $('cfgRedundantPolicy').value })
       });
     prepare(data); return data;

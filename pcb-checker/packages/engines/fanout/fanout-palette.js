@@ -160,7 +160,7 @@
     if (librarySchemes) {
       syncLibraryPadstackColors(librarySchemes);
     }
-    const map = {};
+    const map = Object.create(null);
     const list = [];
     if (!Array.isArray(rawVias) || rawVias.length === 0) return { map, list };
 
@@ -182,7 +182,7 @@
       if (!seenNorm.has(nk)) { seenNorm.add(nk); orderedUnique.push(p); }
     });
 
-    const countsByNorm = {};
+    const countsByNorm = Object.create(null);
     rawVias.forEach(v => {
       const p = String(v.padstack || 'VIA_PAD').trim() || 'VIA_PAD';
       const nk = normalizePadstackKey(p);

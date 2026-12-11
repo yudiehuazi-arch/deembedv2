@@ -31,10 +31,33 @@ function unifiedTraceLayerAlias(layer) {
 function findUnifiedTraceLayerRule(layer, rules) {
   const list = Array.isArray(rules) ? rules : [];
   const exact = String(layer || '').trim().toUpperCase();
-  const exactRule = list.find(rule => String(rule.layer || '').trim().toUpperCase() === exact);
-  if (exactRule) return exactRule;
+  const exactRules = list.filter(rule => exact && String(rule.layer || '').trim().toUpperCase() === exact);
+  if (exactRules.length) return exactRules.length === 1 ? exactRules[0] : null;
   const alias = unifiedTraceLayerAlias(layer);
-  return list.find(rule => alias && unifiedTraceLayerAlias(rule.layer) === alias) || null;
+  const matches = list.filter(rule => alias && unifiedTraceLayerAlias(rule.layer) === alias);
+  return matches.length === 1 ? matches[0] : null;
+}
+
+function unifiedTraceToleranceError(hasData) {
+  if (!hasData) return '';
+  const layerOn = $('cfgCheckLayerDiff')?.checked !== false;
+  const totalOn = $('cfgCheckTotalDiff')?.checked !== false;
+  if (layerOn && unifiedFanoutTolerance($('cfgDiffLayerTol')?.value) === null) return '逐层差分容差必须是有限非负数，单位 mil';
+  if (totalOn && unifiedFanoutTolerance($('cfgDiffTol')?.value) === null) return '总长差分容差必须是有限非负数，单位 mil';
+  if (layerOn && (State.rules.traceLayers || []).some(r => r.diffLayerTol != null && unifiedFanoutTolerance(r.diffLayerTol) === null)) return '分层差分容差必须是有限非负数，单位 mil';
+  return '';
+}
+
+// 禁止 parseFloat 截断脏规则后误判为合法线宽。
+function unifiedValidWidthCombos(value) {
+  const text = String(value || '').trim();
+  if (!text) return false;
+  const number = '(?:\\d+(?:\\.\\d*)?|\\.\\d+)';
+  const sequence = new RegExp('^' + number + '(?:(?:\\s*[-→]\\s*|\\s+)' + number + ')*$');
+  return text.split(/[,;]/).every(part => {
+    const clean = part.trim();
+    return sequence.test(clean) && clean.split(/[-→\s]+/).every(n => Number.isFinite(Number(n)) && Number(n) > 0);
+  });
 }
 
 function compressWidthSequence(widths) {

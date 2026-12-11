@@ -24,6 +24,8 @@
     // `Padstack Defined only on Top/Bot` describes a single-layer copper pad,
     // not a drilled via. Surface pads never participate in via center-distance rules.
     if (a.viaSpanType === 'surface' || b.viaSpanType === 'surface') return false;
+    // Explicitly zero/negative finished drill cannot identify a drilled via, even with a multi-layer span.
+    if ([a, b].some(v => v.finishDrill != null && Number.isFinite(Number(v.finishDrill)) && Number(v.finishDrill) <= 0)) return false;
     if (!a.hasDefinedSpan || !b.hasDefinedSpan) return false;
     var aMin = Number(a.minLayerNum), aMax = Number(a.maxLayerNum);
     var bMin = Number(b.minLayerNum), bMax = Number(b.maxLayerNum);

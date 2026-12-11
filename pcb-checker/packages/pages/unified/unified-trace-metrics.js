@@ -1,0 +1,140 @@
+/* 综合页附加走线判据：按原始 Trace Item 复用单项页引擎，数据或规则不完整时保留未检查。 */
+const UnifiedTraceMetrics = (() => {
+  const tolerance = 0.001;
+  const num = '(?:\\d+(?:\\.\\d*)?|\\.\\d+)';
+  const lengthPattern = new RegExp(`^\\s*(${num})\\s*(?:[-~～,，]\\s*(${num}))?\\s*$`);
+  const widthHead = new RegExp(`^\\s*(${num})\\s*(<=|>=|<|>|:=|=|:|@)\\s*(.*?)\\s*$`);
+  const singleValue = new RegExp(`^${num}$`);
+  const bounds = new RegExp(`^${num}\\s*[-~～]\\s*${num}$`);
+  const list = new RegExp(`^${num}(?:\\s*[,/|、]\\s*${num})*$`);
+  function lengthRule(text) {
+    const m = String(text).match(lengthPattern);
+    if (!m) return null;
+    const a = Number(m[1]), b = m[2] == null ? a : Number(m[2]);
+    if (!Number.isFinite(a) || !Number.isFinite(b)) return null;
+    return {enabled:true, lenMode:'range', lenMin:Math.min(a,b), lenMax:Math.max(a,b), checkLen:true};
+  }
+  function widthRules(text) {
+    const parts = String(text).split(/[;\n]+|,(?=\s*\d+(?:\.\d+)?\s*[:=<>~])/).map(x => x.trim()).filter(Boolean);
+    if (!parts.length) return null;
+    for (const part of parts) {
+      const m = part.match(widthHead); if (!m || !(Number(m[1]) > 0)) return null;
+      const value = m[3].replace(/\s+/g,'');
+      const comparison = /^(?:<=|>=|<|>)/.exec(value);
+      if (/^(?:<=|>=|<|>)$/.test(m[2]) && comparison) return null;
+      const body = comparison ? value.slice(comparison[0].length) : value;
+      if ((/^(?:<=|>=|<|>)$/.test(m[2]) || comparison) ? !singleValue.test(body) : !(bounds.test(body) || list.test(body))) return null;
+    }
+    const parsed = TraceEngine.parseWidthLengthRules(text);
+    return parsed.length && parsed.every(r => Number.isFinite(r.width) && (r.mode === 'list' ? r.list.length && r.list.every(Number.isFinite) : Number.isFinite(r.mode === 'min' ? r.min : r.mode === 'max' ? r.max : r.min) && (r.mode !== 'range' || Number.isFinite(r.max)))) ? parsed : null;
+  }
+  function blocks(text) {
+    return String(text).match(/^\s*Item\s+\d+[^\r\n]*<\s*(?:Trace(?:\s+Seg)?|Seg|Segment|Line(?:\s+Seg)?|Arc(?:\s+Seg)?)\s*>[^\r\n]*(?:[\s\S]*?)(?=^\s*Item\s+\d+\b|$(?![\s\S]))/gim) || [];
+  }
+  function geometryComplete(block, rec) {
+    const declared = (block.match(/^\s*(?:Arc\s+seg|Line\s+seg|Seg|Segment)\s*:/gim) || []).length;
+    if (!declared || declared !== rec.segs.length) return false;
+    const lines = block.split(/\r?\n/).filter(line => /^\s*(?:Arc\s+seg|Line\s+seg|Seg|Segment)\s*:/i.test(line));
+    const number = '[-+]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][-+]?\\d+)?';
+    const segment = new RegExp('^\\s*(?:Arc\\s+seg|Seg)\\s*:\\s*xy\\s*\\[\\s*'+number+'\\s*,\\s*'+number+'\\s*\\]\\s*xy\\s*\\[\\s*'+number+'\\s*,\\s*'+number+'\\s*\\]\\s*Width\\s*\\(\\s*'+number+'\\s*\\)', 'i');
+    if (lines.some(line => !segment.test(line))) return false;
+    const centers = block.split(/\r?\n/).filter(line => /Center-xy\s*:/i.test(line));
+    const center = new RegExp('Center-xy\\s*:\\s*\\[\\s*'+number+'\\s*,\\s*'+number+'\\s*\\]', 'i');
+    if (centers.some(line => !center.test(line))) return false;
+    return rec.segs.every(s => {
+      if (![s.x1,s.y1,s.x2,s.y2,s.width,s.len].every(Number.isFinite) || s.width <= 0 || s.len < 0) return false;
+      if (s.type !== 'arc') return true;
+      if (![s.cx,s.cy,s.radius].every(Number.isFinite) || s.radius <= 0 || (s.dir !== 'CW' && s.dir !== 'CCW') || (s.x1 === s.x2 && s.y1 === s.y2)) return false;
+      const tolerance = Math.max(0.01, s.radius * 0.00001);
+      return Math.abs(Math.hypot(s.x1-s.cx,s.y1-s.cy)-s.radius) <= tolerance && Math.abs(Math.hypot(s.x2-s.cx,s.y2-s.cy)-s.radius) <= tolerance;
+    });
+  }
+  function explicitLength(block) {
+    const m = block.match(/^\s*Length\s*:\s*([^\s]+)/im);
+    if (!m) return null;
+    if (!/^[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?$/.test(m[1])) return NaN;
+    const n = Number(m[1]); return Number.isFinite(n) && n >= 0 ? n : NaN;
+  }
+  // 差分与单条总长共用严格来源校验；缺少完整几何时不得用解析器兜底的 0。
+  function safeLength(block, rec) {
+    const explicit = explicitLength(block);
+    if (explicit !== null) return explicit;
+    if (!geometryComplete(block, rec)) return NaN;
+    const lines = block.split(/\r?\n/).filter(line => /^\s*Seg\s+Length\s*:/i.test(line));
+    if (!lines.length) return rec.segs.reduce((sum, seg) => sum + seg.len, 0);
+    const values = lines.map(line => {
+      const m = line.match(/^\s*Seg\s+Length\s*:\s*([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?)\s*$/i);
+      return m ? Number(m[1]) : NaN;
+    });
+    if (values.length !== rec.segs.length || values.some(n => !Number.isFinite(n) || n < 0)) return NaN;
+    return values.reduce((sum, value) => sum + value, 0);
+  }
+  function result(rec, index, item, actual, ruleText, violation, suffix) {
+    const pass = !violation;
+    return {id:`trace_item_${index}_${suffix}`, category:'trace', categoryName:'走线检查', target:rec.net,
+      targetType:'走线 Item', layer:rec.layer, item, actual, rule:ruleText, pass,
+      deviation:pass ? '符合' : '不符合', reason:pass ? '符合当前规则' : violation.reasons.join('；'),
+      objId:Number(rec.item) || rec.item};
+  }
+  function evaluate(rec, rule, switches) {
+    const checkRule = Object.assign({layer:rec.layer,enabled:true}, rule);
+    return TraceEngine.runChecks([rec],[checkRule],null,Object.assign({tol:tolerance,checkWidth:false,checkLen:false,checkWidthLen:false,checkRad:false}, switches)).recViol.get(rec.idx);
+  }
+  function checkLength(block, rec, rule, index, out) {
+    const criterion = String(rule.lenRange ?? '').trim(); if (!criterion) return;
+    const parsed = lengthRule(criterion), length = safeLength(block,rec);
+    if (!parsed || !Number.isFinite(length) || length < 0) { out.pending++; return; }
+    rec.length = length;
+    const violation = evaluate(rec, parsed, {checkLen:true});
+    out.checks.push(result(rec,index,'总线长',`${fmt(rec.length)} mil`,criterion,violation,'length'));
+  }
+  function checkWidthLength(block, rec, rule, index, out) {
+    const criterion = String(rule.specificRule ?? '').trim(); if (!criterion) return;
+    const rules = widthRules(criterion);
+    if (!rules || !geometryComplete(block,rec)) { out.pending++; return; }
+    rules.forEach((r,i) => {
+      const matches = [...rec.widthLens.entries()].filter(([w]) => Math.abs(w-r.width) <= tolerance);
+      if (!matches.length) return;
+      const value = matches.reduce((sum,entry) => sum+entry[1],0);
+      const violation = evaluate(rec,{widthLenRules:[r],checkWidthLen:true},{checkWidthLen:true});
+      out.checks.push(result(rec,index,`线宽 ${fmt(r.width)} mil 累计长度`,`${fmt(value)} mil`,r.raw,violation,`widthlen_${i}`));
+    });
+  }
+  function checkRadius(block, rec, rule, index, out) {
+    if (rule.minArc == null || String(rule.minArc).trim() === '') return;
+    const raw = String(rule.minArc).trim();
+    if (!/^(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?$/.test(raw)) { out.pending++; return; }
+    const min = Number(raw); if (!Number.isFinite(min) || min < 0) { out.pending++; return; }
+    const declaredArcs = (block.match(/^\s*Arc\s+seg\s*:/gim) || []).length;
+    if (!declaredArcs) return;
+    if (declaredArcs !== rec.arcCount || rec.segs.filter(s=>s.type==='arc').some(s=>!Number.isFinite(s.radius)||s.radius<=0)) { out.pending++; return; }
+    rec.segs.filter(s=>s.type==='arc').forEach((s,i) => {
+      const isolated = Object.assign({},rec,{radiiArr:[s.radius]});
+      const violation = evaluate(isolated,{radMode:'min',radMin:min,checkRad:true},{checkRad:true});
+      out.checks.push(result(rec,index,'最小圆弧半径',`${fmt(s.radius)} mil`,`≥ ${fmt(min)} mil`,violation,`arc_${i}`));
+    });
+  }
+  function run(text, parsedTraces) {
+    const source = blocks(text), out = {checks:[],pending:0,recognized:source.length,lengths:new Map()};
+    const keys = new Map();
+    (parsedTraces || []).forEach(t => { const k = JSON.stringify([String(t.id),t.net,t.layer]); keys.set(k,(keys.get(k) || 0)+1); });
+    if (source.length !== (parsedTraces || []).length) out.pending++;
+    source.forEach((block,index) => {
+      const rec = TraceEngine.parseBlockText(block)[0];
+      if (!rec || !rec.net || !rec.layer) { out.pending++; return; }
+      const key = JSON.stringify([String(rec.item),rec.net,rec.layer]), count = keys.get(key) || 0;
+      if (!out.lengths.has(key)) out.lengths.set(key,[]);
+      out.lengths.get(key).push(safeLength(block,rec));
+      if (!count) out.pending++; else keys.set(key,count-1);
+      const rule = findUnifiedTraceLayerRule(rec.layer,State.rules.traceLayers);
+      if (!rule) return;
+      const declared = (block.match(/^\s*(?:Arc\s+seg|Line\s+seg|Seg|Segment)\s*:/gim) || []).length;
+      if (String(rule.combos || '').trim() && (!declared || declared !== rec.segs.length || rec.segs.some(s => !Number.isFinite(s.width) || s.width <= 0))) out.pending++;
+      // 单项快照的开关、列表和半径模式不能静默改写为综合页范围或最小值。
+      if (['lenMode','radMode','checkWidth','checkLen','checkWidthLen','checkRad','enabled'].some(k => Object.prototype.hasOwnProperty.call(rule,k))) { out.pending++; return; }
+      checkLength(block,rec,rule,index,out); checkWidthLength(block,rec,rule,index,out); checkRadius(block,rec,rule,index,out);
+    });
+    return out;
+  }
+  return {run,lengthRule,widthRules,geometryComplete};
+})();

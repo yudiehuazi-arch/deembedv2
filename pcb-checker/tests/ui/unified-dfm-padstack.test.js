@@ -1,0 +1,21 @@
+'use strict';
+const assert=require('assert');const {openPage,tick}=require('../helpers/open-page');
+function via(id,x,net,pad){return `Item ${id} < Via >\nOrigin-xy: [${x},0]\nNet: ${net}\nPadstack Name: ${pad}\nCircle Drill: 4\nPadstack Defined from Top to 05G02P\n~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n`;}
+(async()=>{const ctx=openPage('unified.html',{syncCheck:true});await tick(100);try {const {w,d}=ctx, ps=w.eval('UnifiedDfmPadstack'),master=w.eval('UnifiedMasterRules'),safe=w.eval('UnifiedDfmSafety');
+ const el=id=>d.getElementById(id);el('inpThresholdPadPair').value='6';const text=via(1,0,'GND','G')+via(2,16,'A','S');
+ let before=w.runDfmEngine({tDfmFanout:text});assert.strictEqual(before.filter(x=>x.item.includes('孔盘到')).length,0);
+ ps.add();ps.update(0,'name','G');ps.update(0,'padDiameter','20');ps.render();let after=w.runDfmEngine({tDfmFanout:text});assert.strictEqual(after.filter(x=>x.item.includes('孔盘到')).length,1);
+ const snap=safe.capture();assert.strictEqual(snap.padstackRules.G.padDiameter,20);const full=master.capture();assert.strictEqual(full.dfm.padstackRules.G.padDiameter,20);
+ master.apply({dfm:{padstackRules:{S:{firstDrill:9}}}});assert.strictEqual(ps.capture().S.firstDrill,9);master.apply({dfm:safe.prepareImport(snap)});assert.strictEqual(ps.capture().G.padDiameter,20);
+ assert.throws(()=>safe.prepareImport({kind:'pcb-dfm-rules',padstackRules:{S:{diameter:7}}}),/不支持/);
+ master.apply({dfm:{minCenterDistanceSameNet:8,padstackRules:{G:{padDiameter:20}}}});
+ master.apply({version:'2.1-unified',dfm:{gndAirgap:3}});assert.strictEqual(el('inpUnifiedSameNetCenter').value,'0');assert.strictEqual(Object.keys(ps.capture()).length,0);
+ master.apply({dfm:{minCenterDistanceSameNet:8,padstackRules:{G:{padDiameter:20}}}});
+ master.apply({dfm:safe.prepareImport({kind:'pcb-dfm-rules',version:3,gndAirgap:3})});assert.strictEqual(el('inpUnifiedSameNetCenter').value,'0');assert.strictEqual(Object.keys(ps.capture()).length,0);
+ assert.throws(()=>master.apply({version:'2.2-unified',dfm:{gndAirgap:2}}),/缺少/);
+ master.apply({dfm:{padstackRules:{G:{padDiameter:20}}}});
+ const old=JSON.stringify(ps.capture());assert.throws(()=>master.apply({dfm:{gndAirgap:2,padstackRules:{G:{padDiameter:-1}}}}),/大于零/);assert.strictEqual(JSON.stringify(ps.capture()),old);
+ ps.add();ps.update(1,'name','G');ps.update(1,'firstDrill','5');w.runDfmEngine({tDfmFanout:text});assert(w.State.results.dfm.unchecked);assert(w.State.results.dfm.uncheckedReason.includes('重复'));
+ ps.update(1,'name','<img src=x onerror=alert(1)>');ps.render();assert.strictEqual(d.querySelectorAll('#unifiedPadstackBody img').length,0);assert.deepStrictEqual(ctx.errors,[]);
+ console.log('PASS 综合 DFM Padstack 尺寸覆盖、规则快照、非法值回滚与安全显示');
+}finally{ctx.close()}})().catch(e=>{console.error(e);process.exitCode=1});

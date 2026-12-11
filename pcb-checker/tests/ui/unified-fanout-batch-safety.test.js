@@ -1,0 +1,31 @@
+'use strict';
+const assert=require('assert');
+const {openPage,tick}=require('../helpers/open-page');
+(async()=>{const c=openPage('unified.html',{syncCheck:true});await tick(100);
+try {
+ const {w,d}=c, $=id=>d.getElementById(id), safe=w.eval('UnifiedFanoutSafety');
+ const one='Item 1 < Via >\nOrigin-xy: [1000, 1000]\nPadstack Name: SIG\nNet: NET_P\nCircle Drill: 25.4 Plated';
+ const two='Item 2 < Via >\nOrigin-xy: [1127, 1000]\nPadstack Name: GND\nNet: GND\nCircle Drill: 50.8 Plated';
+ const txt=$('txtBatchFanoutInput'),unit=$('batchFanoutUnit'),confirm=$('btnConfirmBatchFanout');
+ unit.value='micron';txt.value=one+'\n'+two;w.parseBatchFanoutInput();assert(!confirm.disabled);
+ const parsed=w.eval('g_parsedBatchSchemes[0]');assert(Math.abs(parsed.vias[1].x-parsed.vias[0].x-5)<1e-12);assert.strictEqual(parsed.vias[1].rawX,parsed.vias[1].x);assert(Math.abs(parsed.vias[1].drill-2)<1e-12);
+ const manual=w.eval('UnifiedFanoutManual').parse(one+'\n'+two);assert.strictEqual(manual.length,2);assert.strictEqual(manual[0].drill,25.4);
+ const bads=[two.replace('Origin-xy: [1127, 1000]','Origin-xy: [oops, 1000]'),two.replace('Padstack Name: GND',''),two.replace('< Via >','< Trace >'),two.replace('50.8 Plated','-2 Plated'),two.replace('1127, 1000','1e3, 1000')];
+ for(const bad of bads){txt.value=one+'\n'+bad;w.parseBatchFanoutInput();assert(confirm.disabled, bad);assert($('lblBatchFanoutCount').textContent.length);}
+ txt.value='0 0 SIG NET_P\n10 bad GND GND';w.parseBatchFanoutInput();assert(confirm.disabled);
+ txt.value='0 0 SIG NET_P\n10 0 GND GND';w.parseBatchFanoutInput();assert(!confirm.disabled);
+ assert.throws(()=>safe.normalize({unit:'',vias:[{x:0,y:0}]}),/不支持/);
+ assert.throws(()=>safe.normalize({unit:'mil',vias:[]}),/缺少/);
+ assert.throws(()=>safe.normalize({unit:'mil',vias:[{x:0,y:0,drill:-1}]}),/负/);
+ assert.throws(()=>safe.normalize({unit:'mil',vias:[{x:true,y:0}]}),/无效/);
+ const normal=safe.normalize({unit:'mm',vias:[{x:0.127,y:0,rawX:200,rawY:500,drill:0.0254}]});assert(Math.abs(normal.vias[0].x-5)<1e-10);assert.strictEqual(normal.vias[0].rawX,normal.vias[0].x);
+ const pending=[];w.FileReader=class{readAsArrayBuffer(f){this.file=f;pending.push(this)}};
+ const load=name=>w.handleBatchFanoutTxtFile({target:{files:[{name}],value:'a'}});
+ const release=(i,text)=>pending[i].onload({target:{result:new TextEncoder().encode(text).buffer}});
+ w.TextDecoder=TextDecoder;txt.value=one+'\n'+two;w.parseBatchFanoutInput();load('old.txt');assert(confirm.disabled);
+ txt.value=one;w.parseBatchFanoutInput();release(0,one+'\n'+two);assert.strictEqual(txt.value,one);assert.strictEqual(w.eval('g_parsedBatchSchemes[0].vias.length'),1);
+ load('earlier');load('later');release(2,one+'\n'+two);release(1,one);assert.strictEqual(txt.value,one+'\n'+two);
+ load('late');w.closeBatchFanoutModal();release(3,one);assert.strictEqual(txt.value,one+'\n'+two);
+ w.openBatchFanoutModal();const before=JSON.stringify(w.State.rules.fanoutSchemes);txt.value=one;w.confirmBatchFanoutImport();assert.strictEqual(JSON.stringify(w.State.rules.fanoutSchemes),before);assert.strictEqual(w.eval('g_parsedBatchSchemes[0].vias.length'),1);
+ assert.deepStrictEqual(c.errors,[]);console.log('PASS 批量扇出完整性、单位规范化与文件读取竞态保护');
+}finally{c.close()}})().catch(e=>{console.error(e);process.exitCode=1});

@@ -71,6 +71,7 @@ const State = {
     ],
     // 2. 约束检查规则 (完整复原独立页 15 套名片与逐层表)
     constraintSets: getDefaultConstraintSets(),
+    dfmPadstackRules: [],
     // 3. DFM Dual-clearance rules
     dfm: {
       gndAirgap: 6.0,
