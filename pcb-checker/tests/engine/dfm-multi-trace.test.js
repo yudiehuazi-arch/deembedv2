@@ -1,0 +1,16 @@
+'use strict';
+const assert = require('assert');
+const Dfm = require('../../packages/engines/dfm');
+const via='Item 1 < Via >\nOrigin-xy: [0,0]\nNet: GND\nPadstack Name: P\nCircle Drill: 4\nPadstack Defined from Top to L2\n~~~~~~~\n';
+const trace='Item 2 < Trace Seg >\nSubset: Top\nNet: SIG\nSeg: xy [100,0] xy [110,0] Width (2)\nSeg: xy [0,0] xy [10,0] Width (2)\nArc seg: xy [10,0] xy [20,10] Width (2)\nCenter-xy: [10,10] Radius (10) CCW\n~~~~~~~\n';
+const other='Item 2002 < Trace Seg >\nSubset: Top\nNet: OTHER\nSeg: xy [0,1] xy [10,1] Width (2)\n~~~~~~~\n';
+const parsed=Dfm.parseDfmItems(via+trace+other,{});
+assert.strictEqual(parsed.traces.length,4);
+assert.deepStrictEqual(parsed.traces.map(t=>t.kind),['line','line','arc','line']);
+assert.strictEqual(new Set(parsed.traces.map(t=>t.id)).size,4);
+assert.strictEqual(parsed.traces[1].parentTraceId,2);assert(Math.abs(parsed.traces[2].len-5*Math.PI)<1e-10);
+const check=Dfm.runDfmCheck(parsed.vias,parsed.traces,{minClearanceGnd:1,minClearanceSignal:0,minClearancePadPair:0,diffNetOnly:true});
+assert(check.defectPairs.some(p=>p.trace.id===parsed.traces[1].id),'仅靠第二段发现线到孔缺陷');
+const scaled=Dfm.parseDfmItems(via+trace,{sourceScale:1/25.4});
+assert.strictEqual(scaled.traces.length,3);assert(Math.abs(scaled.traces[2].radius-10/25.4)<1e-12);
+console.log('PASS DFM 多段混合直线圆弧、唯一段标识、后段缺陷及单位换算');

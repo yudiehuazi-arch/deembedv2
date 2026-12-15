@@ -26,6 +26,38 @@
   const RE_TRACE_ARC = /(?:^|\n)\s*(?:Arc\s*seg:\s*)?xy\s*\[([-\d.]+),\s*([-\d.]+)\]\s*xy\s*\[([-\d.]+),\s*([-\d.]+)\]\s*Width\s*(?:\(\s*([-\d.]+)\s*\)|([-\d.]+))/i;
   const RE_TRACE_CENTER = /Center-xy:\s*\[([-\d.]+),\s*([-\d.]+)\]\s*Radius\s*\(([-\d.]+)\)\s*(CCW|CW)?/i;
 
+  // 一个 Item 可包含多个 Seg / Arc seg / Segment；每段单独参与空间索引。
+  function parseTraceSegments(sec, itemId, subset, net) {
+    const parts = sec.split(/(?=^[ \t]*(?:Seg(?:ment)?|Arc\s+seg)\s*:)/im).slice(1);
+    const traces = [];
+    parts.forEach(function(part, index) {
+      const first = part.split(/\r?\n/, 1)[0];
+      RE_TRACE_MULTI_SEG.lastIndex = 0;
+      const multi = RE_TRACE_MULTI_SEG.exec(first);
+      const segment = first.match(RE_TRACE_SEG) || first.match(RE_TRACE_ARC);
+      const m = multi || segment;
+      if (!m) return;
+      const p1 = [Number(m[1]),Number(m[2])], p2 = [Number(m[3]),Number(m[4])];
+      const width = Number(multi ? (m[9] || m[10]) : (m[5] || m[6]));
+      const c = multi && m[5] != null ? [m[5],m[6],m[7],m[8]] :
+        (/^\s*Arc\s+seg/i.test(first) ? (part.match(RE_TRACE_CENTER) || []).slice(1) : []);
+      if (/^\s*Arc\s+seg/i.test(first) && c.length < 3) return;
+      const arc = c.length >= 3;
+      const trace = {id:index === 0 ? itemId : `${itemId}:segment:${index+1}`, parentTraceId:itemId,
+        type:'trace',kind:arc ? 'arc' : 'line',subset,net,p1,p2,width,raw:sec.trim()};
+      if (arc) {
+        trace.center = [Number(c[0]),Number(c[1])]; trace.radius = Number(c[2]);
+        trace.dir = c[3] ? c[3].toUpperCase() : 'CCW';
+        const a = Math.atan2(p1[1]-trace.center[1],p1[0]-trace.center[0]);
+        const b = Math.atan2(p2[1]-trace.center[1],p2[0]-trace.center[0]);
+        const delta = trace.dir === 'CW' ? a-b : b-a;
+        trace.len = trace.radius * ((delta % (2*Math.PI) + 2*Math.PI) % (2*Math.PI));
+      } else trace.len = Math.hypot(p2[0]-p1[0],p2[1]-p1[1]);
+      traces.push(trace);
+    });
+    return traces;
+  }
+
   /** 规则值须为正数才生效，否则返回 null。 */
   function positiveOrNull(v) {
     const n = Number(v);
@@ -170,7 +202,10 @@
         const net = mNet ? mNet[1].trim() : '无网络';
         const segLen = mLen ? parseFloat(mLen[1]) : 0;
 
-        if (mArc && mCenter) {
+        const segmentCount = (sec.match(/^[ \t]*(?:Seg(?:ment)?|Arc\s+seg)\s*:/gim) || []).length;
+        if (segmentCount > 1) {
+          traces.push(...parseTraceSegments(sec,itemId,subset,net));
+        } else if (mArc && mCenter) {
           const dir = mCenter[4] ? mCenter[4].toUpperCase() : (sec.indexOf('CW') >= 0 ? 'CW' : 'CCW');
           const arcW = parseFloat(mArc[5] || mArc[6]);
           traces.push({

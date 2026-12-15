@@ -228,7 +228,7 @@ function runDfmEngineValidated(ctx) {
       padstackRules: UnifiedDfmPadstack.capture(),
       ...readUnifiedPadShapes()
     });
-    const inputError = UnifiedDfmSafety.viaInputError(tDfmFanout, dfmData.vias, PourChecker.pourUnitToMil(unifiedDataUnit('dfmFanout'))) || UnifiedDfmSafety.traceInputError(tDfmFanout, dfmData.traces);
+    const inputError = UnifiedDfmSafety.viaInputError(tDfmFanout, dfmData.vias, PourChecker.pourUnitToMil(unifiedDataUnit('dfmFanout'))) || UnifiedDfmSafety.traceInputError(tDfmFanout, dfmData.traces, PourChecker.pourUnitToMil(unifiedDataUnit('dfmFanout')));
     if (inputError) {
       State.results.dfm = {hasData:true, unchecked:true, uncheckedReason:inputError, pass:null, checks:[], score:null};
       return [];

@@ -78,14 +78,14 @@ async function test(name, fn) {
     w.alert = () => {};
   });
 
-  await test('载入示例并联检：完整模块保留基线，DFM 漏段未检查', () => {
+  await test('载入示例并联检：完整模块保留基线，DFM 圆弧数据异常未检查', () => {
     w.loadUnifiedSampleData();
     w.runMasterInspection();
     const S = w.State;
     const byCat = {};
     S.allChecks.forEach(c => { byCat[c.category] = (byCat[c.category] || 0) + 1; });
     const want = { trace: 31, copper: 38, fanout: 1, pour: 153 };
-    if (byCat.dfm || !S.results.dfm.unchecked || !/走线/.test(S.results.dfm.uncheckedReason)) throw new Error('示例 DFM 含漏读走线段，必须标为未检查');
+    if (byCat.dfm || !S.results.dfm.unchecked || !/圆弧/.test(S.results.dfm.uncheckedReason)) throw new Error('示例 DFM 圆弧半径与端点不一致，必须标为未检查');
     for (const k of Object.keys(want)) {
       if (byCat[k] !== want[k]) throw new Error(`${k} 检查项应为 ${want[k]}，实际 ${byCat[k]}`);
     }
