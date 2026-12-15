@@ -134,7 +134,7 @@ function parseBlockText(text){
           s.len=sl;
           if(!isNaN(s.width)&&s.width>0){
             cur.widthLens.set(s.width,(cur.widthLens.get(s.width)||0)+sl);
-            if(!wSeq.length||Math.abs(wSeq[wSeq.length-1]-s.width)>1e-6){
+            if(!wSeq.length||wSeq[wSeq.length-1]!==s.width){
               wSeq.push(s.width);
             }
           }
@@ -251,7 +251,7 @@ function extractWidthSeq(r){
   if(r.segs&&r.segs.length){
     for(const s of r.segs){
       if(!isNaN(s.width)&&s.width>0){
-        if(!seq.length||Math.abs(seq[seq.length-1]-s.width)>1e-6){
+        if(!seq.length||seq[seq.length-1]!==s.width){
           seq.push(s.width);
         }
       }

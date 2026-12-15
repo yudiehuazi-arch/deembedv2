@@ -178,6 +178,12 @@ function parseWidthCombos(str){
   return out;
 }
 
+// 仅对非零容差补偿运算舍入；零容差保持严格相等。
+function widthWithinTolerance(a,b,tol) {
+  const delta=Math.abs(a-b);
+  return tol === 0 ? delta === 0 : delta <= tol + Number.EPSILON * Math.max(Math.abs(a),Math.abs(b),tol) * 4;
+}
+
 function matchWidthCombo(actualSeq,combo,tol){
   tol=tol!=null?tol:0.001;
   const req=combo.seq||combo;
@@ -185,13 +191,13 @@ function matchWidthCombo(actualSeq,combo,tol){
   // 正序匹配
   let fwdMatch=true;
   for(let i=0;i<req.length;i++){
-    if(Math.abs(actualSeq[i]-req[i])>tol){fwdMatch=false;break;}
+    if(!widthWithinTolerance(actualSeq[i],req[i],tol)){fwdMatch=false;break;}
   }
   if(fwdMatch)return true;
   // 倒序匹配（允许倒序）
   let revMatch=true;
   for(let i=0;i<req.length;i++){
-    if(Math.abs(actualSeq[i]-req[req.length-1-i])>tol){revMatch=false;break;}
+    if(!widthWithinTolerance(actualSeq[i],req[req.length-1-i],tol)){revMatch=false;break;}
   }
   return revMatch;
 }
@@ -200,9 +206,9 @@ function compressWidthSequence(widths) {
   if (!widths || widths.length === 0) return [];
   const res = [];
   widths.forEach(w => {
-    const num = (typeof w === 'number') ? Math.round(w * 100) / 100 : parseFloat(w);
-    if (!isNaN(num)) {
-      if (res.length === 0 || Math.abs(res[res.length - 1] - num) > 0.01) {
+    const num = (typeof w === 'number') ? w : parseFloat(w);
+    if (Number.isFinite(num)) {
+      if (res.length === 0 || res[res.length - 1] !== num) {
         res.push(num);
       }
     }
@@ -312,14 +318,14 @@ function checkWidthCombos(actualSeq, combos, tol){
   for(const c of combos){
     if(matchWidthCombo(compSeq, c, tol)) return { pass: true, matchedCombo: c };
   }
-  const combosStr = combos.map(c => c.seq ? c.seq.map(w => fmt(w)).join('-') : (c.str || String(c))).join('、');
+  const combosStr = combos.map(c => c.seq ? c.seq.map(String).join('-') : (c.str || String(c))).join('、');
   const evalRes = analyzeTraceWidthDiscrepancy(compSeq, combosStr);
   return {
     pass: false,
-    actualStr: actualSeq.map(w => fmt(w)).join(' → '),
-    compressedStr: compSeq.map(w => fmt(w)).join('-'),
+    actualStr: actualSeq.map(String).join(' → '),
+    compressedStr: compSeq.map(String).join('-'),
     allowedStr: combosStr,
-    mutationReason: evalRes.reason
+    mutationReason: evalRes.pass ? '实测线宽变化不满足配置的组合与容差' : evalRes.reason
   };
 }
 function wantWidth(rule,opts){
