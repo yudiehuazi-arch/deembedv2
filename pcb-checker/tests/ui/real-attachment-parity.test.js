@@ -118,18 +118,25 @@ async function fanout() {
     const raw = text(names[0]), rules = json(names[1]), sd=s.d, sw=s.w, ud=u.d, uw=u.w;
     sd.getElementById('selFanoutDataUnit').value='micron'; sw.onFanoutDataUnitChange();
     sw.State.library.loadFromJSON(rules); sd.getElementById('inpDistTol').value='25.4';
-    sd.getElementById('chkAllowRotation').checked=true; sd.getElementById('chkAllowMirror').checked=true;
-    sd.getElementById('chkAllowArbitraryRotation').checked=false; sd.getElementById('txtViaInput').value=raw;
-    sw.executeFanoutCheck(); const expected=sw.State.clusters;
+    const poses=[[true,true,false],[false,false,false],[true,false,true],[true,true,true],[true,false,false],[false,true,false],[false,true,true],[false,false,true]];
+    sd.getElementById('txtViaInput').value=raw;
     ud.getElementById('dataUnit_dfmFanout').value='micron'; ud.getElementById('cfgCenterDistTol').value='1';
-    ud.getElementById('cfgFanoutRotation').checked=true; ud.getElementById('cfgFanoutMirror').checked=true;
-    ud.getElementById('cfgFanoutArbitrary').checked=false;
     uw.State.rules.fanoutSchemes=rules.map(uw.eval('UnifiedFanoutSafety').normalize);
-    const actual=uw.runFanoutEngine({tDfmFanout:raw});
-    assert.strictEqual(actual.length,expected.length);
-    expected.forEach((cluster,i) => assert.strictEqual(actual[i].pass,cluster.matchResult.pass, `孔群 ${i}`));
+    let count=0;
+    for (const [rotation,mirror,arbitrary] of poses) {
+      sd.getElementById('chkAllowRotation').checked=rotation;sd.getElementById('chkAllowMirror').checked=mirror;sd.getElementById('chkAllowArbitraryRotation').checked=arbitrary;
+      ud.getElementById('cfgFanoutRotation').checked=rotation;ud.getElementById('cfgFanoutMirror').checked=mirror;ud.getElementById('cfgFanoutArbitrary').checked=arbitrary;
+      sw.executeFanoutCheck(); const expected=sw.State.clusters,actual=uw.runFanoutEngine({tDfmFanout:raw});
+      assert.strictEqual(actual.length,expected.length);
+      expected.forEach((cluster,i) => {
+        const match=cluster.matchResult, row=actual[i];
+        assert.strictEqual(row.pass,match.pass,`孔群 ${i} ${rotation}/${mirror}/${arbitrary}`);
+        if(match.schemeName && match.schemeName !== '无') assert(row.actual.includes(match.schemeName),`方案 ${i}`);
+      });
+      count=actual.length;
+    }
     assert.deepStrictEqual(s.errors, []); assert.deepStrictEqual(u.errors, []);
-    console.log(`PASS 真实扇出单项与综合逐群对拍：${actual.length} 群；测试容差 25.4 µm`);
+    console.log(`PASS 真实扇出单项与综合逐群对拍：${count} 群，8 种姿态开关；测试容差 25.4 µm`);
   } finally {s.close(); u.close();}
 }
 
