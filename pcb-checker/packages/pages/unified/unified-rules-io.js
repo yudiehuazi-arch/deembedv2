@@ -104,6 +104,7 @@ function exportTraceRulesPrompt() {
   catch (error) { alert('差分配置无效: ' + error.message); return; }
   const data = {
     traceSuffixPairs:$('cfgTraceSuffixPairs').value, traceManualPairs:$('cfgTraceManualPairs').value,
+    traceSingle:State.rules.traceSingle || null,
     kind: 'pcb-trace-rules',
     version: 5,
     tol: traceTol,
@@ -145,7 +146,15 @@ function handleTraceRulesFile(e) {
       if (UnifiedTraceSingleImport.isSnapshot(r) && unitChoice !== 'file') r = Object.assign({}, r, {unit:unitChoice});
       ['tol','diffLayerTol','diffTotalTol','diffTol'].forEach(key => { if (Object.prototype.hasOwnProperty.call(r,key) && unifiedFanoutTolerance(r[key]) === null) throw new Error(key + '必须是有限非负数'); });
       ['checkLayerDiff','checkTotalDiff'].forEach(key => { if (Object.prototype.hasOwnProperty.call(r,key) && typeof r[key] !== 'boolean') throw new Error(key + '必须是布尔值'); });
-      const newRules = parseTraceRulesJson(r);
+      let newRules = parseTraceRulesJson(r), nextSingle = null;
+      if (UnifiedTraceSingleImport.isSnapshot(r)) {
+        const prepared = UnifiedTraceSingleImport.prepare(r); newRules = prepared.rules; nextSingle = prepared.single;
+      } else if (r.kind === 'pcb-trace-rules' && r.version === 5 && r.traceSingle != null) {
+        nextSingle = UnifiedTraceSingleImport.fullSnapshot(r.traceSingle);
+        if (!Array.isArray(r.traceLayers)) throw new Error('缺少差分分层表');
+        newRules = JSON.parse(JSON.stringify(r.traceLayers));
+        if (newRules.length !== nextSingle.rules.length || newRules.some((row,i)=>row.layer !== nextSingle.rules[i].layer)) throw new Error('单项走线规则与差分分层表不一致');
+      }
       let pairing;
       if (r.kind === 'pcb-trace-rules' && r.version === 5) {
         pairing = {suffixes:r.traceSuffixPairs ?? UnifiedTraceDiff.defaultSuffixes, manual:r.traceManualPairs ?? ''};
@@ -154,7 +163,7 @@ function handleTraceRulesFile(e) {
       if (newRules.some(rule => rule.diffLayerTol != null && unifiedFanoutTolerance(rule.diffLayerTol) === null)) throw new Error('分层差分容差必须是有限非负数');
       const explicitRules = Array.isArray(r) || ['rules','traceLayers','layers','layerRules'].some(key => Object.prototype.hasOwnProperty.call(r,key));
       if (!explicitRules && !newRules.length) throw new Error('未找到走线分层规则');
-      State.rules.traceLayers = newRules;
+      State.rules.traceLayers = newRules; State.rules.traceSingle = nextSingle;
       applied = true; UnifiedRunSafety.invalidate('走线规则已导入，请重新检查');
 
       // 单项快照的数值容差必须与分项判定一起恢复。

@@ -70,7 +70,13 @@ const UnifiedMasterRules = (() => {
     const arrays = ['traceLayers', 'constraintSets', 'fanoutSchemes', 'pourRule1', 'specialShapeTemplates', 'pourRule3'];
     arrays.forEach(key => { if (present(data, key)) rules[key] = array(data[key], key); });
     if (present(data, 'fanoutSchemes')) rules.fanoutSchemes = rules.fanoutSchemes.map(UnifiedFanoutSafety.normalize);
-    if (!present(data, 'traceLayers') && (data.rules || data.layers)) rules.traceLayers = parseTraceRulesJson(data);
+    if (UnifiedTraceSingleImport.isSnapshot(data)) {
+      const result = UnifiedTraceSingleImport.prepare(data); rules.traceLayers = result.rules; rules.traceSingle = result.single;
+    } else if (present(data,'traceSingle')) {
+      rules.traceSingle = data.traceSingle == null ? null : UnifiedTraceSingleImport.fullSnapshot(data.traceSingle);
+      if (rules.traceSingle && (!present(data,'traceLayers') || rules.traceLayers.length !== rules.traceSingle.rules.length || rules.traceLayers.some((r,i)=>r.layer !== rules.traceSingle.rules[i].layer))) throw new Error('单项走线规则与差分分层表不一致');
+    } else if (present(data,'traceLayers')) rules.traceSingle = null;
+    else if (data.rules || data.layers) { rules.traceLayers = parseTraceRulesJson(data); rules.traceSingle = null; }
     if (!present(data, 'constraintSets') && present(data, 'sets')) rules.constraintSets = array(data.sets, 'sets');
     const pourInput = { internalUnit: 'mil', hdiRadiusUnit: 'mm' };
     ['pourRule1', 'specialShapeTemplates', 'pourRule3'].forEach(key => { if (present(data, key)) pourInput[key] = data[key]; });
@@ -155,7 +161,7 @@ const UnifiedMasterRules = (() => {
       captureMap(numbers), captureMap(switches, true), {
         layerCount: unifiedLayerCount(), layerCountAuto: layerCountRaw === '',
         traceSuffixPairs:$('cfgTraceSuffixPairs').value, traceManualPairs:$('cfgTraceManualPairs').value,
-        traceLayers: State.rules.traceLayers, constraintSets: State.rules.constraintSets, fanoutSchemes: State.rules.fanoutSchemes,
+        traceLayers: State.rules.traceLayers, traceSingle: State.rules.traceSingle || null, constraintSets: State.rules.constraintSets, fanoutSchemes: State.rules.fanoutSchemes,
         pourRule1: State.rules.pourRule1, specialShapeTemplates: State.rules.specialShapeTemplates, pourRule3: State.rules.pourRule3,
         dfm: Object.assign(captureMap(dfmNumbers), { padRotation: finite($('inpUnifiedPadRot').value, '焊盘旋转角', true),
           mode: $('selDfmMode').value, netScope: $('selDfmNetScope').value, padShape: $('selUnifiedPadShape').value, layerRules: UnifiedDfmLayerRules.rows, padstackRules: UnifiedDfmPadstack.capture() }),

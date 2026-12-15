@@ -24,7 +24,8 @@ function renderRulesUI() {
   UnifiedDfmPadstack.render();
   // 1. Trace Layer Rules Table
   const tbodyTrace = $('tblTraceLayerRulesBody');
-  if (tbodyTrace) {
+  if (tbodyTrace && !UnifiedTraceSingleEditor.render(tbodyTrace)) {
+    tbodyTrace.oninput = tbodyTrace.onchange = null;
     tbodyTrace.innerHTML = State.rules.traceLayers.map((r, i) => `
       <tr>
         <td><b>${escHtml(r.layer)}</b></td>
@@ -163,6 +164,7 @@ function renderRulesUI() {
 }
 
 function addTraceLayerRuleRow() {
+  if (State.rules.traceSingle) { UnifiedTraceSingleEditor.add(); renderRulesUI(); return; }
   State.rules.traceLayers.push({
     layer: `L_NEW_${State.rules.traceLayers.length + 1}`,
     combos: '5.6, 6.0',
@@ -175,6 +177,7 @@ function addTraceLayerRuleRow() {
 }
 
 function deleteTraceLayerRule(i) {
+  if (State.rules.traceSingle) State.rules.traceSingle.rules.splice(i, 1);
   State.rules.traceLayers.splice(i, 1);
   renderRulesUI();
 }
@@ -223,6 +226,7 @@ function deletePourRule3(i) {
 }
 
 function extractLayerCombosFromData() {
+  if (State.rules.traceSingle && !confirm('提取数据将替换当前单项走线规则，是否继续？')) return;
   const traceTxt = (State.dataInputs && State.dataInputs.trace && State.dataInputs.trace.text) ? State.dataInputs.trace.text.trim() : '';
   if (traceTxt && !unifiedDataUnit('trace')) { alert('请先确认走线源数据单位'); return; }
   const parsedTraceOnly = (traceTxt && typeof PourChecker !== 'undefined' && PourChecker.parsePcbElements)
@@ -239,6 +243,7 @@ function extractLayerCombosFromData() {
     const widths = t.segments.map(s => s.width).filter(Boolean);
     if (widths.length) map[t.layer].add(widths.join('-'));
   });
+  State.rules.traceSingle = null;
   State.rules.traceLayers = Object.keys(map).map(l => ({
     layer: l,
     combos: Array.from(map[l]).join(', '),

@@ -19,10 +19,10 @@ try {
  w.exportTraceRulesPrompt();const saved=JSON.parse(d.getElementById('txtModalExportContent').value);
  w.handleTraceRulesFile({target:{files:[new w.File([JSON.stringify(saved)],'saved.json')],value:''}});await tick(100);
  result=w.runTraceEngine({tTrace:text,parsedTrace:w.PourChecker.parsePcbElements(text,'micron')});assert(result.find(x=>x.objId===1&&x.item==='出线层线宽组合顺序').pass);
- w.State.rules.traceLayers[0].combos='3';result=w.runTraceEngine({tTrace:text,parsedTrace:w.PourChecker.parsePcbElements(text,'micron')});
- assert(!result.some(x=>x.item==='出线层线宽组合顺序'));assert(w.State.results.trace.uncheckedCount>0);
+ w.State.rules.traceSingle.rules[0].widthsText='3';result=w.runTraceEngine({tTrace:text,parsedTrace:w.PourChecker.parsePcbElements(text,'micron')});
+ assert(result.filter(x=>x.item==='出线层线宽组合顺序').every(x=>!x.pass));
  // 差分 1e-9 在源单位应用，而不是先换成 mil 放大边界。
- w.State.rules.traceLayers=[{layer:'Top',combos:'2.283464566929134',diffLayerTol:0}];
+ w.State.rules.traceSingle=null;w.State.rules.traceLayers=[{layer:'Top',combos:'2.283464566929134',diffLayerTol:0}];
  d.getElementById('cfgCheckLayerDiff').checked=true;d.getElementById('cfgCheckTotalDiff').checked=true;d.getElementById('cfgDiffTol').value='0';
  const pair=item(1,58,10).replace('A_1','PAIR_P')+item(2,58,10.00000001).replace('A_2','PAIR_N');
  result=w.runTraceEngine({tTrace:pair,parsedTrace:w.PourChecker.parsePcbElements(pair,'micron')});

@@ -17,6 +17,8 @@ const UnifiedTraceMetrics = (() => {
   }
   function lengthRule(text) {
     const raw = String(text).trim(), prefix = /^(list|mixed)\s*[:：]/i.exec(raw);
+    const strict = /^strict-range:\s*([+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?)(?:\s*,\s*([+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?))?$/.exec(raw);
+    if (strict) return {enabled:true,checkLen:true,lenMode:'range',lenMin:Number(strict[1]),lenMax:strict[2] == null ? NaN : Number(strict[2])};
     if (prefix) {
       const mode = prefix[1].toLowerCase(), criteria = criteriaParts(raw.slice(prefix[0].length),mode === 'mixed');
       return criteria ? {enabled:true,checkLen:true,lenMode:mode,lengths:criteria.list,lenRanges:criteria.ranges} : null;
@@ -29,6 +31,8 @@ const UnifiedTraceMetrics = (() => {
   }
   function radiusRule(text) {
     const raw = String(text).trim(), prefix = /^(list|range)\s*[:：]/i.exec(raw);
+    const strict = /^strict-range:\s*([+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?)(?:\s*,\s*([+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?))?$/.exec(raw);
+    if (strict) return {checkRad:true,radMode:'range',radMin:Number(strict[1]),radMax:strict[2] == null ? NaN : Number(strict[2])};
     if (!prefix) {
       if (!/^(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?$/.test(raw) || !Number.isFinite(Number(raw))) return null;
       return {checkRad:true,radMode:'min',radMin:Number(raw)};
@@ -40,7 +44,7 @@ const UnifiedTraceMetrics = (() => {
     return null;
   }
   function widthRules(text) {
-    const parts = String(text).replace(/\s*mil\b/gi,'').split(/[;\n]+|,(?=\s*\d+(?:\.\d+)?\s*[:=<>~])/).map(x => x.trim()).filter(Boolean);
+    const parts = String(text).replace(/mil|mm/gi,'').split(/[;\n]+|,(?=\s*\d+(?:\.\d+)?\s*[:=<>~])/).map(x => x.trim()).filter(Boolean);
     if (!parts.length) return null;
     for (const part of parts) {
       const m = part.match(widthHead); if (!m || !(Number(m[1]) > 0)) return null;
@@ -191,11 +195,15 @@ const UnifiedTraceMetrics = (() => {
       if (!out.lengths.has(key)) out.lengths.set(key,[]);
       out.lengths.get(key).push(safeLength(block,rec));
       if (!count) out.pending++; else keys.set(key,count-1);
-      const rule = findUnifiedTraceLayerRule(rec.layer,State.rules.traceLayers);
+      let rule;
+      try { rule = State.rules.traceSingle ? UnifiedTraceSingleImport.activeRule(rec.layer,State.rules.traceSingle) : findUnifiedTraceLayerRule(rec.layer,State.rules.traceLayers); }
+      catch (_) { out.pending++; return; }
       if (!rule) { out.pending++; return; }
-      // 单项快照的开关、列表和半径模式不能静默改写为综合页范围或最小值。
       if (['lenMode','radMode','checkWidth','checkLen','checkWidthLen','checkRad','enabled'].some(k => Object.prototype.hasOwnProperty.call(rule,k))) { out.pending++; return; }
-      checkWidth(block,rec,rule,index,out);
+      if (rule.enabledCriteria) {
+        if (!rule.combos && !rule.lenRange && !rule.specificRule && rule.minArc == null) { out.pending++; return; }
+        if (rule.combos) checkWidth(block,rec,rule,index,out);
+      } else checkWidth(block,rec,rule,index,out);
       checkLength(block,rec,rule,index,out); checkWidthLength(block,rec,rule,index,out); checkRadius(block,rec,rule,index,out);
     });
     return out;

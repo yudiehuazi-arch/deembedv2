@@ -1,11 +1,11 @@
-/* 可无损转换的单项走线快照；不能表示的规则必须整份拒绝。 */
+/* 单项走线快照保留源单位、默认规则及开关；非法结构拒绝，无法安全判定的项目未检查。 */
 const UnifiedTraceSingleImport = (() => {
   const present = (obj,key) => Object.prototype.hasOwnProperty.call(obj,key);
   const keys = ['enabled','layer','checkWidth','widthsText','checkLen','lenMode','lenText','checkWidthLen','widthLensText','checkRad','radMode','radText'];
   const fields = ['checkWidth','checkLen','checkWidthLen','checkRad'];
   function unitScale(data) {
-    const scales = {mil:1, micron:1/25.4};
-    if (!Object.prototype.hasOwnProperty.call(scales, data.unit)) throw new Error('单项走线快照单位必须是 mil 或 µm');
+    const scales = {mil:1, micron:1/25.4, mm:1/0.0254, inch:1000, cm:1/0.00254};
+    if (!Object.prototype.hasOwnProperty.call(scales, data.unit)) throw new Error('单项走线快照单位必须是支持的源单位');
     return scales[data.unit];
   }
   function decimal(n) {
@@ -35,65 +35,10 @@ const UnifiedTraceSingleImport = (() => {
     if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).some(k=>!keys.includes(k))) throw new Error(label + '格式无效或包含不支持的字段');
     if (typeof value.enabled !== 'boolean' || fields.some(k=>typeof value[k] !== 'boolean') || ['layer','widthsText','lenMode','lenText','widthLensText','radMode','radText'].some(k=>typeof value[k] !== 'string')) throw new Error(label + '缺少开关或规则字段');
   }
-  function inactive(text, condition, label) {
-    if (!condition && String(text || '').trim()) throw new Error(label + '处于关闭状态但保留规则，尚不能无损导入');
-    return condition ? String(text || '').trim() : '';
-  }
-  function length(rule, enabled) {
-    const raw = inactive(rule.lenText,enabled && rule.lenMode !== 'off','总线长');
-    if (!raw) return '';
-    const mode = rule.lenMode;
-    const text = mode === 'range' ? raw : mode === 'list' || mode === 'mixed' ? mode + ':' + raw : '';
-    const parsed = UnifiedTraceMetrics.lengthRule(text);
-    if (!parsed) throw new Error('总线长规则语法无效或尚不支持');
-    if (mode === 'range') {
-      const numbers = raw.split(/[,，]/).map(s=>Number(s.trim()));
-      if (numbers.length !== 2 || numbers[0] > numbers[1]) throw new Error('单项线长范围必须为有序上下限');
-    }
-    return text;
-  }
-  function radius(rule, enabled) {
-    const raw = inactive(rule.radText,enabled && rule.radMode !== 'off','圆弧半径');
-    if (!raw) return null;
-    let text = rule.radMode === 'min' ? raw : rule.radMode === 'list' ? 'list:' + raw : '';
-    if (rule.radMode === 'range') {
-      const parts = raw.split(/[,，]/).map(x=>x.trim());
-      if (parts.length !== 2 || Number(parts[0]) > Number(parts[1])) throw new Error('单项圆弧范围必须为有序上下限');
-      text = 'range:' + parts.join('-');
-    }
-    if (!UnifiedTraceMetrics.radiusRule(text)) throw new Error('圆弧半径规则语法无效或尚不支持');
-    return text;
-  }
-  function translate(data) {
-    if (!data || data.kind !== 'pcb-trace-rules' || ![3,4].includes(data.version) || !Array.isArray(data.rules) || !['mil','micron'].includes(data.unit) || unifiedFanoutTolerance(data.tol) === null) throw new Error('单项走线快照尚不能无损导入：必须是完整规则、mil 或 µm 和有限非负容差');
-    if (Object.keys(data).some(k=>!['kind','version','rules','def','tol','unit',...fields].includes(k)) || fields.some(k=>typeof data[k] !== 'boolean')) throw new Error('单项走线快照字段不完整或不受支持');
-    validObject(data.def,'默认规则');
-    if (data.def.enabled || ['widthsText','lenText','widthLensText','radText'].some(k=>data.def[k].trim())) throw new Error('默认规则已启用或保留内容，尚不能无损导入');
-    const scale = unitScale(data); tolerance(data);
-    const seen = new Set();
-    return data.rules.map(rule => {
-      validObject(rule,'分层规则');
-      if (!rule.enabled || !rule.layer.trim()) throw new Error('禁用或无层名的分层规则尚不能无损导入');
-      const alias = unifiedTraceLayerAlias(rule.layer);
-      if (seen.has(alias)) throw new Error('存在同物理层重复规则，不能无损导入');
-      seen.add(alias);
-      const combos = inactive(rule.widthsText,data.checkWidth && rule.checkWidth,'线宽');
-      if (!unifiedValidWidthCombos(combos)) throw new Error('线宽未启用、为空或语法无效，尚不能无损导入');
-      const lenRange = length(rule,data.checkLen && rule.checkLen);
-      const specificRule = inactive(rule.widthLensText,data.checkWidthLen && rule.checkWidthLen,'指定线宽累计长度');
-      if (specificRule && !UnifiedTraceMetrics.widthRules(specificRule)) throw new Error('指定线宽累计长度语法无效或尚不支持');
-      const minArc = radius(rule,data.checkRad && rule.checkRad);
-      const converted = {layer:rule.layer.trim(), combos:convertText(combos,scale), lenRange:convertText(lenRange,scale),
-        specificRule:convertText(specificRule,scale), minArc:convertText(minArc,scale), diffLayerTol:0.5};
-      if (scale !== 1) converted.source = {unit:data.unit, combos, lenRange, specificRule, minArc, tol:Number(data.tol)};
-      if (!unifiedValidWidthCombos(converted.combos) || (converted.lenRange && !UnifiedTraceMetrics.lengthRule(converted.lenRange)) ||
-          (converted.specificRule && !UnifiedTraceMetrics.widthRules(converted.specificRule)) || (converted.minArc != null && !UnifiedTraceMetrics.radiusRule(converted.minArc))) throw new Error('走线规则换算后无法表示');
-      return converted;
-    });
-  }
   function sourceCriterion(rule, key, scale) {
     const source = rule && rule.source;
-    if (scale === 1 || !source || source.unit !== 'micron' || scale !== 1/25.4) return null;
+    if (!source) return null;
+    try { if (scale !== unitScale({unit:source.unit})) return null; } catch (_) { return null; }
     const original = source[key];
     if (original == null) return original === rule[key] ? original : null;
     if (typeof original !== 'string') return null;
@@ -102,10 +47,52 @@ const UnifiedTraceSingleImport = (() => {
   }
   function sourceTolerance(rule, scale, current) {
     const source = rule && rule.source;
-    if (scale !== 1 && source && source.unit === 'micron' && scale === 1/25.4 &&
-        unifiedFanoutTolerance(source.tol) !== null && Number(source.tol) * scale === current) return Number(source.tol);
+    try {
+      if (source && scale === unitScale({unit:source.unit}) &&
+          unifiedFanoutTolerance(source.tol) !== null && Number(source.tol) * scale === current) return Number(source.tol);
+    } catch (_) { /* 不可信源元数据不能改变判定 */ }
     return current / scale;
   }
+  // 完整保留单项配置，关闭项的文本只存储，不参与计算。
+  function fullSnapshot(data) {
+    if (!data || data.kind !== 'pcb-trace-rules' || ![3,4].includes(data.version) || !Array.isArray(data.rules)) throw new Error('单项走线快照格式无效');
+    if (Object.keys(data).some(k=>!['kind','version','rules','def','tol','unit',...fields].includes(k)) || fields.some(k=>typeof data[k] !== 'boolean')) throw new Error('单项走线快照字段不完整或不受支持');
+    unitScale(data); tolerance(data); validObject(data.def,'默认规则');
+    data.rules.forEach(r => validObject(r,'分层规则'));
+    for (const rule of [...data.rules,data.def]) {
+      if (!['off','list','range','mixed'].includes(rule.lenMode) || !['off','list','range','min'].includes(rule.radMode)) throw new Error('走线规则模式不受支持');
+    }
+    const copy = JSON.parse(JSON.stringify(data));
+    fields.forEach(key => { copy[key] = [...copy.rules,copy.def].some(rule => rule[key]); });
+    return copy;
+  }
+  function prepare(data) {
+    const single = fullSnapshot(data);
+    const rules = single.rules.map(r=>({layer:r.layer,combos:'',lenRange:'',specificRule:'',minArc:null,diffLayerTol:null}));
+    return {rules,single};
+  }
+  function activeRule(layer, single) {
+    const rule = TraceEngine.findRule(layer,single.rules,single.def);
+    if (!rule) return null;
+    const scale = unitScale(single), enabled = key => single[key] && rule[key];
+    const combos = enabled('checkWidth') ? rule.widthsText.trim() : '';
+    let lenRange = '';
+    if (enabled('checkLen') && rule.lenMode !== 'off' && rule.lenText.trim()) {
+      const raw = rule.lenText.trim();
+      lenRange = rule.lenMode === 'range' ? 'strict-range:' + raw.replace(/[，;；/|、\s~～]+/g,',') : rule.lenMode + ':' + raw;
+    }
+    const specificRule = enabled('checkWidthLen') ? rule.widthLensText.trim() : '';
+    let minArc = null;
+    if (enabled('checkRad') && rule.radMode !== 'off' && rule.radText.trim()) {
+      const raw = rule.radText.trim();
+      minArc = rule.radMode === 'min' ? raw : rule.radMode === 'list' ? 'list:' + raw : 'strict-range:' + raw.replace(/[，;；/|、\s~～]+/g,',');
+    }
+    const converted = {layer:rule.layer,combos:convertText(combos,scale),lenRange:convertText(lenRange,scale),
+      specificRule:convertText(specificRule,scale),minArc:convertText(minArc,scale),
+      enabledCriteria:{width:enabled('checkWidth'),length:enabled('checkLen'),widthLen:enabled('checkWidthLen'),radius:enabled('checkRad')}};
+    converted.source = {unit:single.unit,combos,lenRange,specificRule,minArc,tol:Number(single.tol)};
+    return converted;
+  }
   function isSnapshot(data) { return Boolean(data && !Array.isArray(data) && data.kind === 'pcb-trace-rules' && present(data,'def')); }
-  return {translate,isSnapshot,tolerance,sourceCriterion,sourceTolerance};
+  return {isSnapshot,tolerance,sourceCriterion,sourceTolerance,fullSnapshot,prepare,activeRule,unitScale};
 })();
