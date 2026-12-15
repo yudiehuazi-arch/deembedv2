@@ -60,6 +60,19 @@ function fallbackCopy(text, successMsg) {
   document.body.removeChild(ta);
 }
 
+// 不推断单位：覆盖标记或与数据单位不同都须人工确认，取消时不修改配置。
+function confirmTraceImportUnits(snapshot, choice, dataUnit, master) {
+  const single = UnifiedTraceSingleImport.isSnapshot(snapshot) ? snapshot : snapshot && snapshot.traceSingle;
+  if (!single) return true;
+  const fileUnit = single.unit, effective = !master && UnifiedTraceSingleImport.isSnapshot(snapshot) && choice !== 'file' ? choice : fileUnit;
+  const label = unit => unit === 'micron' ? 'µm' : String(unit);
+  const notes = [];
+  if (effective !== fileUnit) notes.push(`文件标记 ${label(fileUnit)}，选择按 ${label(effective)} 解释规则数值（不转换原文件数值）`);
+  if (dataUnit && dataUnit !== effective) notes.push(`走线数据选择 ${label(dataUnit)}，规则按 ${label(effective)} 解释；两者可不同，但须确认各自源单位`);
+  if (!notes.length) return true;
+  return confirm(notes.join('\n') + (master ? '\n全套导入使用文件标记；如标记错误，请取消并先在分项导入中修正。' : '') + '\n确认继续导入？取消将保留原配置。');
+}
+
 // 导出与导入全套五大规则 JSON
 function exportMasterRules() {
   try { openModal('导出全套规则 JSON', JSON.stringify(UnifiedMasterRules.capture(), null, 2), 'PCB_全套综合检查规则约束.json'); }
@@ -75,13 +88,19 @@ function handleRulesFile(e) {
   const file = e.target.files[0];
   if (!file) return;
   const job = UnifiedRuleReadSafety.begin('master');
+  const dataUnit = $('dataUnit_trace')?.value || '';
   const reader = new FileReader();
   reader.onerror = reader.onabort = () => UnifiedRuleReadSafety.fail(job);
   reader.onload = ev => {
     if (!UnifiedRuleReadSafety.accept(job)) return;
     try {
       const decoded = decodeTxt(ev.target.result);
-      UnifiedMasterRules.apply(JSON.parse(decoded.text));
+      const rules = JSON.parse(decoded.text);
+      if (($('dataUnit_trace')?.value || '') !== dataUnit) { showToast('走线数据单位已变更，已忽略旧文件', false); return; }
+      UnifiedMasterRules.prepare(rules);
+      if (!confirmTraceImportUnits(rules, 'file', dataUnit, true)) return;
+      if (!UnifiedRuleReadSafety.accept(job) || ($('dataUnit_trace')?.value || '') !== dataUnit) return;
+      UnifiedMasterRules.apply(rules);
     } catch (err) {
       alert('全套规则未导入，原配置保持不变: ' + err.message); return;
     }
@@ -135,14 +154,16 @@ function handleTraceRulesFile(e) {
   if (!file) return;
   const job = UnifiedRuleReadSafety.begin('trace');
   const unitChoice = $('cfgTraceImportUnit')?.value || 'file';
+  const dataUnit = $('dataUnit_trace')?.value || '';
   const reader = new FileReader();
   reader.onerror = reader.onabort = () => UnifiedRuleReadSafety.fail(job);
   reader.onload = ev => {
-    if (!UnifiedRuleReadSafety.accept(job) || ($('cfgTraceImportUnit')?.value || 'file') !== unitChoice) return;
+    if (!UnifiedRuleReadSafety.accept(job) || ($('cfgTraceImportUnit')?.value || 'file') !== unitChoice || ($('dataUnit_trace')?.value || '') !== dataUnit) return;
     let applied = false;
     try {
       const decoded = decodeTxt(ev.target.result);
       let r = JSON.parse(decoded.text);
+      const original = r;
       if (UnifiedTraceSingleImport.isSnapshot(r) && unitChoice !== 'file') r = Object.assign({}, r, {unit:unitChoice});
       ['tol','diffLayerTol','diffTotalTol','diffTol'].forEach(key => { if (Object.prototype.hasOwnProperty.call(r,key) && unifiedFanoutTolerance(r[key]) === null) throw new Error(key + '必须是有限非负数'); });
       ['checkLayerDiff','checkTotalDiff'].forEach(key => { if (Object.prototype.hasOwnProperty.call(r,key) && typeof r[key] !== 'boolean') throw new Error(key + '必须是布尔值'); });
@@ -163,6 +184,8 @@ function handleTraceRulesFile(e) {
       if (newRules.some(rule => rule.diffLayerTol != null && unifiedFanoutTolerance(rule.diffLayerTol) === null)) throw new Error('分层差分容差必须是有限非负数');
       const explicitRules = Array.isArray(r) || ['rules','traceLayers','layers','layerRules'].some(key => Object.prototype.hasOwnProperty.call(r,key));
       if (!explicitRules && !newRules.length) throw new Error('未找到走线分层规则');
+      if (!confirmTraceImportUnits(original, unitChoice, dataUnit, false)) return;
+      if (!UnifiedRuleReadSafety.accept(job) || ($('cfgTraceImportUnit')?.value || 'file') !== unitChoice || ($('dataUnit_trace')?.value || '') !== dataUnit) return;
       State.rules.traceLayers = newRules; State.rules.traceSingle = nextSingle;
       applied = true; UnifiedRunSafety.invalidate('走线规则已导入，请重新检查');
 

@@ -4,12 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PCB 综合一体化检查</title>
-<link rel="stylesheet" href="assets/styles/tokens.css?v=134">
-<link rel="stylesheet" href="assets/styles/eda-shell.css?v=134">
-<link rel="stylesheet" href="assets/styles/eda-dock.css?v=134">
-<link rel="stylesheet" href="assets/styles/components.css?v=134">
-<link rel="stylesheet" href="assets/styles/pages/unified.css?v=134">
-<link rel="stylesheet" href="assets/styles/pages/unified-config.css?v=134">
+<link rel="stylesheet" href="assets/styles/tokens.css?v=135">
+<link rel="stylesheet" href="assets/styles/eda-shell.css?v=135">
+<link rel="stylesheet" href="assets/styles/eda-dock.css?v=135">
+<link rel="stylesheet" href="assets/styles/components.css?v=135">
+<link rel="stylesheet" href="assets/styles/pages/unified.css?v=135">
+<link rel="stylesheet" href="assets/styles/pages/unified-config.css?v=135">
 </head>
 <body class="eda-workbench">
 <aside class="eda-left-rail">
@@ -54,7 +54,7 @@
 <div class="eda-center-col">
   <div class="eda-stage-bar">
     <div class="eda-breadcrumb">
-      <span class="bc-mod">综合一体化检查</span> <span class="tag" id="unifiedBuildVersion" data-tip="工作台构建版本，与资源缓存版本一致，不是规则快照版本">版本 134</span>
+      <span class="bc-mod">综合一体化检查</span> <span class="tag" id="unifiedBuildVersion" data-tip="工作台构建版本，与资源缓存版本一致，不是规则快照版本">版本 135</span>
       <span class="bc-sep">/</span>
       <span class="bc-stage" id="edaActiveStageLabel">① 数据导入</span>
     </div>
@@ -221,7 +221,7 @@
           </div>
           <div class="rule-acc-body">
             <div style="font-size:12px;margin-bottom:8px">
-              <b>按出线层规则配置表 <span class="eda-tip" tabindex="0" data-tip="允许线宽组合、总线长限制、逐层线长差允许值、特定线宽线长、最小圆弧">?</span>:</b> <label for="cfgTraceImportUnit">单项走线规则源单位</label><select id="cfgTraceImportUnit" data-no-persist><option value="file">采用文件标记</option><option value="mil">mil</option><option value="micron">µm</option><option value="mm">mm</option><option value="inch">inch</option><option value="cm">cm</option></select><span class="eda-tip" tabindex="0" data-tip="仅用于导入单项走线规则快照；文件单位标记错误时按确认的源单位选择，规则按源单位编辑，结果及容差以 mil 显示">?</span>
+              <b>按出线层规则配置表 <span class="eda-tip" tabindex="0" data-tip="允许线宽组合、总线长限制、逐层线长差允许值、特定线宽线长、最小圆弧">?</span>:</b> <label for="cfgTraceImportUnit">单项走线规则源单位</label><select id="cfgTraceImportUnit" data-no-persist><option value="file">采用文件标记</option><option value="mil">mil</option><option value="micron">µm</option><option value="mm">mm</option><option value="inch">inch</option><option value="cm">cm</option></select><span class="eda-tip" tabindex="0" data-tip="仅用于分项导入单项走线快照；覆盖文件标记或与数据单位不同时须确认，全套导入按文件标记；规则按源单位编辑，结果及容差以 mil 显示">?</span>
             </div>
             <div class="table-wrap" style="margin-bottom:8px">
               <table id="tblTraceLayerRules">
@@ -1285,55 +1285,55 @@
   </div>
 </div>
 
-<script src="packages/shared/xlsx-export.js?v=134"></script>
-<script src="packages/shared/pour-thresholds.js?v=134"></script>
-<script src="packages/shared/pour-shape-text.js?v=134"></script><script src="packages/shared/shape-preview-canvas.js?v=134"></script>
-<script src="packages/geometry/pad-primitives.js?v=134"></script>
-<script src="packages/geometry/pad-region.js?v=134"></script>
-<script src="packages/engines/trace/trace-parser.js?v=134"></script><script src="packages/engines/trace/trace-rules.js?v=134"></script><script src="packages/engines/copper/via-constraint-inference.js?v=134"></script><script src="packages/engines/copper/route-keepout-shape.js?v=134"></script><script src="packages/engines/copper/copper-engine.js?v=134"></script>
-<script src="packages/engines/copper/layer-table-reader.js?v=134"></script>
-<script src="packages/engines/copper/constraint-parser.js?v=134"></script>
-<script src="packages/engines/dfm/dfm-layers.js?v=134"></script>
-<script src="packages/engines/dfm/dfm-parser.js?v=134"></script><script src="packages/engines/dfm/dfm-via-pairs.js?v=134"></script>
-<script src="packages/engines/dfm/dfm-engine.js?v=134"></script>
-<script src="packages/engines/dfm/dfm-pattern.js?v=134"></script>
-<script src="packages/engines/fanout/fanout-parser.js?v=134"></script>
-<script src="packages/engines/fanout/fanout-palette.js?v=134"></script>
-<script src="packages/engines/fanout/fanout-scheme.js?v=134"></script>
-<script src="packages/engines/fanout/fanout-clustering.js?v=134"></script>
-<script src="packages/engines/fanout/fanout-topology.js?v=134"></script>
-<script src="packages/engines/fanout/fanout-inspector.js?v=134"></script>
-<script src="packages/engines/fanout/fanout-layout.js?v=134"></script>
-<script src="packages/engines/fanout/fanout-canvas.js?v=134"></script>
-<script src="packages/engines/pour/pour-geom.js?v=134"></script>
-<script src="packages/engines/pour/pour-parser.js?v=134"></script>
-<script src="packages/engines/pour/pour-trace-margin.js?v=134"></script>
-<script src="packages/engines/pour/pour-hdi-association.js?v=134"></script>
-<script src="packages/engines/pour/pour-engine.js?v=134"></script>
-<script src="packages/pages/unified/unified-constraint-parse.js?v=134"></script>
-<script src="packages/pages/unified/unified-defaults.js?v=134"></script>
-<script src="packages/pages/unified/unified-state.js?v=134"></script>
-<script src="packages/pages/unified/unified-data-ingest.js?v=134"></script><script src="packages/pages/unified/unified-trace-table.js?v=134"></script>
-<script src="packages/pages/unified/unified-sample-data.js?v=134"></script>
-<script src="packages/pages/unified/unified-rules-constraint.js?v=134"></script>
-<script src="packages/pages/unified/unified-rules-dfm.js?v=134"></script>
-<script src="packages/pages/unified/unified-fanout-manual.js?v=134"></script><script src="packages/pages/unified/unified-fanout-library.js?v=134"></script>
-<script src="packages/pages/unified/unified-fanout-safety.js?v=134"></script><script src="packages/pages/unified/unified-fanout-batch.js?v=134"></script>
-<script src="packages/pages/unified/unified-fanout-naming.js?v=134"></script>
-<script src="packages/pages/unified/unified-fanout-viewer.js?v=134"></script>
-<script src="packages/pages/unified/unified-fanout-io.js?v=134"></script>
-<script src="packages/pages/unified/unified-rules-pour.js?v=134"></script>
-<script src="packages/pages/unified/unified-rules-render.js?v=134"></script>
-<script src="packages/pages/unified/unified-trace-analysis.js?v=134"></script><script src="packages/pages/unified/unified-trace-metrics.js?v=134"></script><script src="packages/pages/unified/unified-trace-single-import.js?v=134"></script><script src="packages/pages/unified/unified-trace-diff.js?v=134"></script><script src="packages/pages/unified/unified-trace-single-editor.js?v=134"></script>
-<script src="packages/pages/unified/unified-pour-results.js?v=134"></script>
-<script src="packages/pages/unified/unified-dfm-padstack.js?v=134"></script><script src="packages/pages/unified/unified-dfm-single-import.js?v=134"></script><script src="packages/pages/unified/unified-dfm-safety.js?v=134"></script><script src="packages/pages/unified/unified-run-safety.js?v=134"></script><script src="packages/pages/unified/unified-runner.js?v=134"></script>
-<script src="packages/pages/unified/unified-dashboard.js?v=134"></script>
-<script src="packages/pages/unified/unified-canvas-viewer.js?v=134"></script>
-<script src="packages/pages/unified/unified-master-rules.js?v=134"></script><script src="packages/pages/unified/unified-pour-import.js?v=134"></script><script src="packages/pages/unified/unified-rules-io.js?v=134"></script>
-<script src="packages/pages/unified/unified-report-export.js?v=134"></script>
-<script src="packages/pages/unified/unified-bootstrap.js?v=134"></script>
-<script src="packages/shared/eda-tooltip.js?v=134"></script>
-<script src="packages/shared/eda-shell.js?v=134"></script>
-<script src="packages/shared/ui-prefs.js?v=134"></script>
+<script src="packages/shared/xlsx-export.js?v=135"></script>
+<script src="packages/shared/pour-thresholds.js?v=135"></script>
+<script src="packages/shared/pour-shape-text.js?v=135"></script><script src="packages/shared/shape-preview-canvas.js?v=135"></script>
+<script src="packages/geometry/pad-primitives.js?v=135"></script>
+<script src="packages/geometry/pad-region.js?v=135"></script>
+<script src="packages/engines/trace/trace-parser.js?v=135"></script><script src="packages/engines/trace/trace-rules.js?v=135"></script><script src="packages/engines/copper/via-constraint-inference.js?v=135"></script><script src="packages/engines/copper/route-keepout-shape.js?v=135"></script><script src="packages/engines/copper/copper-engine.js?v=135"></script>
+<script src="packages/engines/copper/layer-table-reader.js?v=135"></script>
+<script src="packages/engines/copper/constraint-parser.js?v=135"></script>
+<script src="packages/engines/dfm/dfm-layers.js?v=135"></script>
+<script src="packages/engines/dfm/dfm-parser.js?v=135"></script><script src="packages/engines/dfm/dfm-via-pairs.js?v=135"></script>
+<script src="packages/engines/dfm/dfm-engine.js?v=135"></script>
+<script src="packages/engines/dfm/dfm-pattern.js?v=135"></script>
+<script src="packages/engines/fanout/fanout-parser.js?v=135"></script>
+<script src="packages/engines/fanout/fanout-palette.js?v=135"></script>
+<script src="packages/engines/fanout/fanout-scheme.js?v=135"></script>
+<script src="packages/engines/fanout/fanout-clustering.js?v=135"></script>
+<script src="packages/engines/fanout/fanout-topology.js?v=135"></script>
+<script src="packages/engines/fanout/fanout-inspector.js?v=135"></script>
+<script src="packages/engines/fanout/fanout-layout.js?v=135"></script>
+<script src="packages/engines/fanout/fanout-canvas.js?v=135"></script>
+<script src="packages/engines/pour/pour-geom.js?v=135"></script>
+<script src="packages/engines/pour/pour-parser.js?v=135"></script>
+<script src="packages/engines/pour/pour-trace-margin.js?v=135"></script>
+<script src="packages/engines/pour/pour-hdi-association.js?v=135"></script>
+<script src="packages/engines/pour/pour-engine.js?v=135"></script>
+<script src="packages/pages/unified/unified-constraint-parse.js?v=135"></script>
+<script src="packages/pages/unified/unified-defaults.js?v=135"></script>
+<script src="packages/pages/unified/unified-state.js?v=135"></script>
+<script src="packages/pages/unified/unified-data-ingest.js?v=135"></script><script src="packages/pages/unified/unified-trace-table.js?v=135"></script>
+<script src="packages/pages/unified/unified-sample-data.js?v=135"></script>
+<script src="packages/pages/unified/unified-rules-constraint.js?v=135"></script>
+<script src="packages/pages/unified/unified-rules-dfm.js?v=135"></script>
+<script src="packages/pages/unified/unified-fanout-manual.js?v=135"></script><script src="packages/pages/unified/unified-fanout-library.js?v=135"></script>
+<script src="packages/pages/unified/unified-fanout-safety.js?v=135"></script><script src="packages/pages/unified/unified-fanout-batch.js?v=135"></script>
+<script src="packages/pages/unified/unified-fanout-naming.js?v=135"></script>
+<script src="packages/pages/unified/unified-fanout-viewer.js?v=135"></script>
+<script src="packages/pages/unified/unified-fanout-io.js?v=135"></script>
+<script src="packages/pages/unified/unified-rules-pour.js?v=135"></script>
+<script src="packages/pages/unified/unified-rules-render.js?v=135"></script>
+<script src="packages/pages/unified/unified-trace-analysis.js?v=135"></script><script src="packages/pages/unified/unified-trace-metrics.js?v=135"></script><script src="packages/pages/unified/unified-trace-single-import.js?v=135"></script><script src="packages/pages/unified/unified-trace-diff.js?v=135"></script><script src="packages/pages/unified/unified-trace-single-editor.js?v=135"></script>
+<script src="packages/pages/unified/unified-pour-results.js?v=135"></script>
+<script src="packages/pages/unified/unified-dfm-padstack.js?v=135"></script><script src="packages/pages/unified/unified-dfm-single-import.js?v=135"></script><script src="packages/pages/unified/unified-dfm-safety.js?v=135"></script><script src="packages/pages/unified/unified-run-safety.js?v=135"></script><script src="packages/pages/unified/unified-runner.js?v=135"></script>
+<script src="packages/pages/unified/unified-dashboard.js?v=135"></script>
+<script src="packages/pages/unified/unified-canvas-viewer.js?v=135"></script>
+<script src="packages/pages/unified/unified-master-rules.js?v=135"></script><script src="packages/pages/unified/unified-pour-import.js?v=135"></script><script src="packages/pages/unified/unified-rules-io.js?v=135"></script>
+<script src="packages/pages/unified/unified-report-export.js?v=135"></script>
+<script src="packages/pages/unified/unified-bootstrap.js?v=135"></script>
+<script src="packages/shared/eda-tooltip.js?v=135"></script>
+<script src="packages/shared/eda-shell.js?v=135"></script>
+<script src="packages/shared/ui-prefs.js?v=135"></script>
 </body>
 </html>

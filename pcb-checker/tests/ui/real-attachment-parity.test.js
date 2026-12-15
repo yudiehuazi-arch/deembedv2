@@ -51,6 +51,7 @@ async function trace() {
     assert.strictEqual(app.S.records.length,171); assert.strictEqual(app.S.checkRes.recViol.size,121);
     ud.getElementById('dataUnit_trace').value='micron'; ud.getElementById('cfgTraceImportUnit').value='micron';
     ud.getElementById('cfgCheckLayerDiff').checked=false; ud.getElementById('cfgCheckTotalDiff').checked=false;
+    uw.confirm=message => { assert.match(message,/文件标记 mil/); return true; };
     uw.handleTraceRulesFile({target:{files:[new uw.File([JSON.stringify(rules)],'trace.json')],value:''}}); await tick(100);
     assert.strictEqual(Number(ud.getElementById('cfgTraceTol').value),rules.tol*(1/25.4));
     uw.State.dataInputs.trace.text=raw;
