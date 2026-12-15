@@ -1,7 +1,7 @@
 /* 全套规则快照：先验证并准备，完整应用失败时恢复旧配置。 */
 const UnifiedMasterRules = (() => {
   const numbers = {
-    traceTol: 'cfgTraceTol', diffLayerTol: 'cfgDiffLayerTol', diffTotalTol: 'cfgDiffTol', antiPadTol: 'cfgAntiPadTol',
+    traceTol: 'cfgTraceTol', diffLayerTol: 'cfgDiffLayerTol', diffTotalTol: 'cfgDiffTol', antiPadTol: 'cfgAntiPadTol', constraintPosTol: 'cfgConstraintPosTol',
     pourSmallArea: 'cfgPourSmallArea', pourMinArc: 'cfgPourMinArc'
   };
   const switches = {
@@ -83,6 +83,7 @@ const UnifiedMasterRules = (() => {
     const pour = UnifiedPourImport.prepare(pourInput);
     ['pourRule1', 'specialShapeTemplates', 'pourRule3'].forEach(key => { if (present(pour, key)) rules[key] = pour[key]; });
     stageFields(data, numbers, values); stageSwitches(data, switches, values);
+    if (data.version && /^(?:2\.1|2\.2)-unified$/.test(data.version) && !present(data,'constraintPosTol')) values.cfgConstraintPosTol='0.05';
     if (present(data,'traceSuffixPairs') || present(data,'traceManualPairs')) {
       const suffixes = present(data,'traceSuffixPairs') ? data.traceSuffixPairs : $('cfgTraceSuffixPairs').value;
       const manual = present(data,'traceManualPairs') ? data.traceManualPairs : $('cfgTraceManualPairs').value;

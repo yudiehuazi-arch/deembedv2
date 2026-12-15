@@ -22,16 +22,19 @@ async function copper() {
     sw.UI.items=sw.CopperCheck.parseBoardItems(raw,'micron');
     sd.getElementById('posTol').value='0.05'; sd.getElementById('posTolUnit').value='mil';
     sd.getElementById('valTol').value='0.01'; sd.getElementById('valTolUnit').value='mil'; sw.runCheck();
-    const expected=[];
+    const expected=[]; let noConnection=0, noLayerRule=0;
     for (const group of sw.UI.result.groups) for (const row of group.rows) {
       if (row.status === '符合' || row.status === '不符合') expected.push({id:group.via.id, item:row.checkType, pass:row.status==='符合'});
+      else if (row.enabled && row.reason === '无连接记录') noConnection++;
+      else if (row.enabled && row.reason === '该层无约束') noLayerRule++;
     }
     ud.getElementById('dataUnit_constraint').value='micron'; ud.getElementById('cfgAntiPadTol').value='0.01';
     uw.eval('UnifiedMasterRules').apply({sets:rules.sets, layerCount:rules.layerCount});
     const actual=uw.runCopperEngine({tConstraint:raw}); assert.strictEqual(actual.length,expected.length);
     expected.forEach((x,i)=>{assert.strictEqual(actual[i].objId,x.id); assert.strictEqual(actual[i].item,x.item); assert.strictEqual(actual[i].pass,x.pass);});
+    assert.deepStrictEqual([noConnection,noLayerRule],[8,862]);assert.strictEqual(uw.State.results.copper.noConnectionCount,noConnection);assert.strictEqual(uw.State.results.copper.pendingCopperCount,noLayerRule);
     assert.deepStrictEqual(s.errors, []); assert.deepStrictEqual(u.errors, []);
-    console.log(`PASS 真实约束单项与综合逐项对拍：${actual.length} 项；测试位置/数值容差 0.05/0.01 mil`);
+    console.log(`PASS 真实约束单项与综合逐项对拍：${actual.length} 项；未检查：无连接记录 ${noConnection}、该层无约束 ${noLayerRule}；测试位置/数值容差 0.05/0.01 mil`);
   } finally {s.close();u.close();}
 }
 

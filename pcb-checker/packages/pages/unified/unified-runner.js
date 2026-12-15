@@ -138,8 +138,8 @@ function runCopperEngine(ctx) {
   // ENGINE 2: 约束检查 (仅使用 ② 约束检查数据框 tConstraint)
   // ==========================================
   const copperChecks = [];
-  if (tConstraint && unifiedFanoutTolerance($('cfgAntiPadTol')?.value) === null) {
-    State.results.copper = {hasData:true, unchecked:true, uncheckedReason:'约束数值容差必须是有限非负数，单位 mil', pass:null, checks:[], score:null};
+  if (tConstraint && (unifiedFanoutTolerance($('cfgAntiPadTol')?.value) === null || unifiedFanoutTolerance($('cfgConstraintPosTol')?.value) === null)) {
+    State.results.copper = {hasData:true, unchecked:true, uncheckedReason:'约束位置及数值容差必须是有限非负数，单位 mil', pass:null, checks:[], score:null};
     return copperChecks;
   }
   let noConnectionCount = 0, pendingCopperCount = 0;
@@ -155,6 +155,7 @@ function runCopperEngine(ctx) {
     const boardItems = CopperCheck.parseBoardItems(tConstraint, unifiedDataUnit('constraint'));
     const checkRes = CopperCheck.runCopperCheck(boardItems, sets, {
       layerCount: layerN,
+      posTol: unifiedNonnegativeOrDefault('cfgConstraintPosTol', 0.05),
       valTol: antiTol,
       productMode,
       enabled: {

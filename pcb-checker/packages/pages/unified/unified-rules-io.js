@@ -233,12 +233,12 @@ function handleConstraintJsonFile(e) {
       const r = JSON.parse(decoded.text);
       if (!r || typeof r !== 'object') throw new Error('约束文件必须是对象或数组');
       const present = key => r != null && Object.prototype.hasOwnProperty.call(r,key);
-      ['antiPadTol','valTol'].forEach(key => { if (present(key) && unifiedFanoutTolerance(r[key]) === null) throw new Error(key + '必须是有限非负数'); });
+      ['antiPadTol','valTol','posTol'].forEach(key => { if (present(key) && unifiedFanoutTolerance(r[key]) === null) throw new Error(key + '必须是有限非负数'); });
       ['layerCount','stack'].forEach(key => {
         if (present(key) && (String(r[key] ?? '').trim() === '' || !Number.isInteger(Number(r[key])) || Number(r[key]) < 1 || Number(r[key]) > 64)) throw new Error(key + '必须是 1 到 64 的整数');
       });
       const hasSets = Array.isArray(r) || ['sets','constraintSets','rules'].some(present);
-      if (!hasSets && !['antiPadTol','valTol','layerCount','stack'].some(present)) throw new Error('未找到约束规则或参数');
+      if (!hasSets && !['antiPadTol','valTol','posTol','layerCount','stack'].some(present)) throw new Error('未找到约束规则或参数');
       ['sets','constraintSets','rules'].forEach(key => { if (present(key) && !Array.isArray(r[key])) throw new Error(key + '必须是数组'); });
       let sets = [];
       if (Array.isArray(r)) sets = r;
@@ -264,6 +264,8 @@ function handleConstraintJsonFile(e) {
       if (present('stack') && $('cfgLayerCount')) $('cfgLayerCount').value = r.stack;
       if (present('antiPadTol') && $('cfgAntiPadTol')) $('cfgAntiPadTol').value = r.antiPadTol;
       if (present('valTol') && $('cfgAntiPadTol')) $('cfgAntiPadTol').value = r.valTol;
+      if (present('posTol')) $('cfgConstraintPosTol').value = r.posTol;
+      else if (r.kind === 'pcb-copper-rules' && r.version === 3) $('cfgConstraintPosTol').value = '0.05';
 
       reexpandAll();
       renderRulesUI();
@@ -277,12 +279,14 @@ function handleConstraintJsonFile(e) {
 
 function exportConstraintJsonPrompt() {
   const tolerance = unifiedFanoutTolerance($('cfgAntiPadTol')?.value);
-  if (tolerance === null) { alert('约束数值容差必须是有限非负数，单位 mil'); return; }
+  const posTolerance = unifiedFanoutTolerance($('cfgConstraintPosTol')?.value);
+  if (tolerance === null || posTolerance === null) { alert('约束位置及数值容差必须是有限非负数，单位 mil'); return; }
   const data = {
     kind: 'pcb-copper-rules',
     version: 3,
     layerCount: unifiedLayerCount(),
     antiPadTol: tolerance,
+    posTol: posTolerance,
     sets: State.rules.constraintSets
   };
   openModal('导出约束规则 JSON', JSON.stringify(data, null, 2), 'PCB_叠层约束规则.json');
