@@ -123,7 +123,7 @@ function renderDashboard() {
 
   // 3. DFM Card
   fillCard('dashDfmScore', 'barDfm', 'dashDfmBadge', 'dashDfmDetail', res.dfm,
-    (r, bad) => `焊盘 Airgap 间隙检查 | 超标 ${bad}`, '处超标');
+    (r, bad) => `焊盘 Airgap 间隙检查 | 超标 ${bad}${r.uncheckedReason ? ' | ' + r.uncheckedReason : ''}`, '处超标');
 
   // 4. Fanout Card
   fillCard('dashFanoutScore', 'barFanout', 'dashFanoutBadge', 'dashFanoutDetail', res.fanout,
