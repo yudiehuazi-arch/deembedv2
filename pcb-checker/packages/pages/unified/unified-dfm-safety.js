@@ -16,7 +16,7 @@ const UnifiedDfmSafety = (() => {
       dfm[key] = n;
     });
     Object.assign(dfm, {mode:$('selDfmMode').value, netScope:$('selDfmNetScope').value,
-      padShape:$('selUnifiedPadShape').value, layerRules:UnifiedDfmLayerRules.rows, padstackRules:UnifiedDfmPadstack.capture()});
+      padShape:$('selUnifiedPadShape').value, layerFilter:$('inpDfmTraceLayer').value.trim(), layerRules:UnifiedDfmLayerRules.rows, padstackRules:UnifiedDfmPadstack.capture()});
     UnifiedMasterRules.prepare({dfm});
     return dfm;
   }
@@ -84,11 +84,12 @@ const UnifiedDfmSafety = (() => {
     const aliases = {gndAirgap:['gndAirgap','minClearanceGnd'], signalAirgap:['signalAirgap','minClearanceSignal'],
       padPairAirgap:['padPairAirgap','minClearancePadPair'], gndPadDiam:['gndPadDiam','gndPadDiameter'],
       signalPadDiam:['signalPadDiam','signalPadDiameter'], gndFirstDrill:['gndFirstDrill','firstDrill'], signalFirstDrill:['signalFirstDrill','firstDrill']};
-    Object.keys(ids).concat(['mode','netScope','padShape','layerRules','padstackRules']).forEach(key => {
+    Object.keys(ids).concat(['mode','netScope','padShape','layerFilter','layerRules','padstackRules']).forEach(key => {
       const names = aliases[key] || [key];
       for (const name of names) if (src[name] != null) { dfm[key] = src[name]; break; }
     });
     if (!Object.keys(dfm).length) throw new Error('没有可导入的 DFM 规则');
+    if (data.kind === 'pcb-dfm-rules' && [2,3,4].includes(data.version) && !Object.prototype.hasOwnProperty.call(dfm,'layerFilter')) dfm.layerFilter='';
     const newKeys = ['minCenterDistanceSameNet','minCenterDistanceDiffNet','padstackRules'];
     if (data.kind === 'pcb-dfm-rules' && data.version === 4 && newKeys.some(k => !Object.prototype.hasOwnProperty.call(dfm,k))) throw new Error('DFM 快照缺少孔中心距或 Padstack 配置');
     if (data.kind === 'pcb-dfm-rules' && (data.version === 2 || data.version === 3)) {

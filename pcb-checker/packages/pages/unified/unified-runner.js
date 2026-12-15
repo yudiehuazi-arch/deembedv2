@@ -217,7 +217,7 @@ function runDfmEngineValidated(ctx) {
   // ENGINE 3: DFM 制造能力检查 (使用 ③ DFM 与扇出方案数据框 tDfmFanout)
   // ==========================================
   const dfmChecks = [];
-  let parsedDfmObjects = false;
+  let parsedDfmObjects = false, missingDfmLayer = false;
   State.dfmSkippedPairs = 0;
   if (tDfmFanout && typeof DfmCheck !== 'undefined' && DfmCheck.parseDfmItems) {
     const dfmData = DfmCheck.parseDfmItems(tDfmFanout, {
@@ -235,6 +235,8 @@ function runDfmEngineValidated(ctx) {
       return [];
     }
     parsedDfmObjects = Boolean(dfmData.vias.length || dfmData.traces.length);
+    const layerFilter=$('inpDfmTraceLayer').value.trim();
+    missingDfmLayer = Boolean(layerFilter && !dfmData.traces.some(trace=>trace.subset === layerFilter));
     const padPairThreshold = Number($('inpThresholdPadPair')?.value ?? 6);
     const dfmRun = DfmCheck.runDfmCheck(dfmData.vias, dfmData.traces, {
       minClearanceGnd: unifiedNonnegativeOrDefault('inpThresholdGnd', 4.01575),
@@ -242,7 +244,7 @@ function runDfmEngineValidated(ctx) {
       minClearancePadPair: Number.isFinite(padPairThreshold) ? padPairThreshold : 6,
       minCenterDistanceSameNet: Number($('inpUnifiedSameNetCenter').value),
       minCenterDistanceDiffNet: Number($('inpUnifiedDiffNetCenter').value),
-      mode: $('selDfmMode')?.value || 'pad_to_trace',
+      mode: $('selDfmMode')?.value || 'pad_to_trace', layerFilter,
       diffNetOnly: $('selDfmNetScope')?.value !== 'all_net',
       layerRules: UnifiedDfmLayerRules.read()
     });
@@ -253,10 +255,11 @@ function runDfmEngineValidated(ctx) {
     (dfmRun.viaCenterDefects || []).forEach(d => dfmChecks.push(unifiedDfmCenterResult(d)));
     State.dfmSkippedPairs = dfmRun.skippedNonSpanningPairs || 0;
   }
-  const unchecked = Boolean(tDfmFanout) && !parsedDfmObjects;
+  const unchecked = Boolean(tDfmFanout) && (!parsedDfmObjects || (missingDfmLayer && !dfmChecks.length));
   State.results.dfm = {
-    hasData: Boolean(tDfmFanout), unchecked, uncheckedReason: unchecked ? '未解析到 DFM 过孔或走线' : '',
-    pass: unchecked ? null : dfmChecks.length === 0, checks: dfmChecks,
+    hasData: Boolean(tDfmFanout), unchecked, uncheckedCount:missingDfmLayer ? 1 : 0,
+    uncheckedReason: missingDfmLayer ? '指定走线层没有可检查的走线，线到孔未检查' : unchecked ? '未解析到 DFM 过孔或走线' : '',
+    pass: dfmChecks.length ? false : unchecked ? null : true, checks: dfmChecks,
     score: unchecked ? null : (dfmChecks.length === 0 ? 100 : Math.max(40, 100 - dfmChecks.length * 2))
   };
   return dfmChecks;

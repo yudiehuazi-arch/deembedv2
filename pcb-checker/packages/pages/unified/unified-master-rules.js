@@ -120,6 +120,8 @@ const UnifiedMasterRules = (() => {
         if (present(dfm, key) && Number(dfm[key]) <= 0) throw new Error(key + '必须大于零');
       });
       stageSelect(dfm, selections, values);
+      if (present(dfm,'layerFilter')) { if (typeof dfm.layerFilter !== 'string' || dfm.layerFilter.length > 200) throw new Error('DFM 走线层名无效'); values.inpDfmTraceLayer = dfm.layerFilter.trim(); }
+      else if (/^(?:2\.1|2\.2)-unified$/.test(data.version || '')) values.inpDfmTraceLayer = '';
       if (present(dfm, 'layerRules')) layerRules = normalizeLayerRules(dfm.layerRules);
       if (present(dfm, 'padstackRules')) rules.dfmPadstackRules = UnifiedDfmPadstack.normalize(dfm.padstackRules);
     }
@@ -165,7 +167,7 @@ const UnifiedMasterRules = (() => {
         traceLayers: State.rules.traceLayers, traceSingle: State.rules.traceSingle || null, constraintSets: State.rules.constraintSets, fanoutSchemes: State.rules.fanoutSchemes,
         pourRule1: State.rules.pourRule1, specialShapeTemplates: State.rules.specialShapeTemplates, pourRule3: State.rules.pourRule3,
         dfm: Object.assign(captureMap(dfmNumbers), { padRotation: finite($('inpUnifiedPadRot').value, '焊盘旋转角', true),
-          mode: $('selDfmMode').value, netScope: $('selDfmNetScope').value, padShape: $('selUnifiedPadShape').value, layerRules: UnifiedDfmLayerRules.rows, padstackRules: UnifiedDfmPadstack.capture() }),
+          mode: $('selDfmMode').value, netScope: $('selDfmNetScope').value, padShape: $('selUnifiedPadShape').value, layerFilter:$('inpDfmTraceLayer').value.trim(), layerRules: UnifiedDfmLayerRules.rows, padstackRules: UnifiedDfmPadstack.capture() }),
         fanout: Object.assign(captureMap(fanoutNumbers), captureMap(fanoutSwitches,true), { allowSubsetMatch: $('cfgAllowSubsetMatch').checked, redundantPolicy: $('cfgRedundantPolicy').value })
       });
     prepare(data); return data;
