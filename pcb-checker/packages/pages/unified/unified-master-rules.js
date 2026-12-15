@@ -1,7 +1,7 @@
 /* 全套规则快照：先验证并准备，完整应用失败时恢复旧配置。 */
 const UnifiedMasterRules = (() => {
   const numbers = {
-    traceTol: 'cfgTraceTol', diffLayerTol: 'cfgDiffLayerTol', diffTotalTol: 'cfgDiffTol', antiPadTol: 'cfgAntiPadTol',
+    traceTol: 'cfgTraceTol', diffLayerTol: 'cfgDiffLayerTol', diffTotalTol: 'cfgDiffTol', antiPadTol: 'cfgAntiPadTol', constraintPosTol: 'cfgConstraintPosTol',
     pourSmallArea: 'cfgPourSmallArea', pourMinArc: 'cfgPourMinArc'
   };
   const switches = {
@@ -70,16 +70,31 @@ const UnifiedMasterRules = (() => {
     const arrays = ['traceLayers', 'constraintSets', 'fanoutSchemes', 'pourRule1', 'specialShapeTemplates', 'pourRule3'];
     arrays.forEach(key => { if (present(data, key)) rules[key] = array(data[key], key); });
     if (present(data, 'fanoutSchemes')) rules.fanoutSchemes = rules.fanoutSchemes.map(UnifiedFanoutSafety.normalize);
-    if (!present(data, 'traceLayers') && (data.rules || data.layers)) rules.traceLayers = parseTraceRulesJson(data);
+    if (UnifiedTraceSingleImport.isSnapshot(data)) {
+      const result = UnifiedTraceSingleImport.prepare(data); rules.traceLayers = result.rules; rules.traceSingle = result.single;
+    } else if (present(data,'traceSingle')) {
+      rules.traceSingle = data.traceSingle == null ? null : UnifiedTraceSingleImport.fullSnapshot(data.traceSingle);
+      if (rules.traceSingle && (!present(data,'traceLayers') || rules.traceLayers.length !== rules.traceSingle.rules.length || rules.traceLayers.some((r,i)=>r.layer !== rules.traceSingle.rules[i].layer))) throw new Error('单项走线规则与差分分层表不一致');
+    } else if (present(data,'traceLayers')) rules.traceSingle = null;
+    else if (data.rules || data.layers) { rules.traceLayers = parseTraceRulesJson(data); rules.traceSingle = null; }
     if (!present(data, 'constraintSets') && present(data, 'sets')) rules.constraintSets = array(data.sets, 'sets');
     const pourInput = { internalUnit: 'mil', hdiRadiusUnit: 'mm' };
     ['pourRule1', 'specialShapeTemplates', 'pourRule3'].forEach(key => { if (present(data, key)) pourInput[key] = data[key]; });
     const pour = UnifiedPourImport.prepare(pourInput);
     ['pourRule1', 'specialShapeTemplates', 'pourRule3'].forEach(key => { if (present(pour, key)) rules[key] = pour[key]; });
     stageFields(data, numbers, values); stageSwitches(data, switches, values);
+    if (data.version && /^(?:2\.1|2\.2)-unified$/.test(data.version) && !present(data,'constraintPosTol')) values.cfgConstraintPosTol='0.05';
+    if (present(data,'traceSuffixPairs') || present(data,'traceManualPairs')) {
+      const suffixes = present(data,'traceSuffixPairs') ? data.traceSuffixPairs : $('cfgTraceSuffixPairs').value;
+      const manual = present(data,'traceManualPairs') ? data.traceManualPairs : $('cfgTraceManualPairs').value;
+      UnifiedTraceDiff.validate(suffixes,manual);
+      values.cfgTraceSuffixPairs = suffixes; values.cfgTraceManualPairs = manual;
+    } else if (present(data,'traceLayers') && data.version && /^(?:2\.1|2\.2)-unified$/.test(data.version)) {
+      values.cfgTraceSuffixPairs = UnifiedTraceDiff.defaultSuffixes; values.cfgTraceManualPairs = '';
+    }
     if (data.kind === 'pcb-trace-rules' && Object.prototype.hasOwnProperty.call(data,'tol')) {
       if (unifiedFanoutTolerance(data.tol) === null) throw new Error('走线数值容差必须是有限非负数');
-      values.cfgTraceTol = String(data.tol);
+      values.cfgTraceTol = String(UnifiedTraceSingleImport.isSnapshot(data) ? UnifiedTraceSingleImport.tolerance(data) : data.tol);
     }
     if (present(data,'traceLayers') && data.version && /^(?:2\.1|2\.2)-unified$/.test(data.version) && !present(data,'traceTol')) values.cfgTraceTol = '0.001';
     if (present(data, 'layerCountAuto') && typeof data.layerCountAuto !== 'boolean') throw new Error('layerCountAuto必须是布尔值');
@@ -105,6 +120,8 @@ const UnifiedMasterRules = (() => {
         if (present(dfm, key) && Number(dfm[key]) <= 0) throw new Error(key + '必须大于零');
       });
       stageSelect(dfm, selections, values);
+      if (present(dfm,'layerFilter')) { if (typeof dfm.layerFilter !== 'string' || dfm.layerFilter.length > 200) throw new Error('DFM 走线层名无效'); values.inpDfmTraceLayer = dfm.layerFilter.trim(); }
+      else if (/^(?:2\.1|2\.2)-unified$/.test(data.version || '')) values.inpDfmTraceLayer = '';
       if (present(dfm, 'layerRules')) layerRules = normalizeLayerRules(dfm.layerRules);
       if (present(dfm, 'padstackRules')) rules.dfmPadstackRules = UnifiedDfmPadstack.normalize(dfm.padstackRules);
     }
@@ -146,10 +163,11 @@ const UnifiedMasterRules = (() => {
     const data = Object.assign({ version: '2.2-unified', internalUnit: 'mil', hdiRadiusUnit: 'mm', exportTime: new Date().toISOString() },
       captureMap(numbers), captureMap(switches, true), {
         layerCount: unifiedLayerCount(), layerCountAuto: layerCountRaw === '',
-        traceLayers: State.rules.traceLayers, constraintSets: State.rules.constraintSets, fanoutSchemes: State.rules.fanoutSchemes,
+        traceSuffixPairs:$('cfgTraceSuffixPairs').value, traceManualPairs:$('cfgTraceManualPairs').value,
+        traceLayers: State.rules.traceLayers, traceSingle: State.rules.traceSingle || null, constraintSets: State.rules.constraintSets, fanoutSchemes: State.rules.fanoutSchemes,
         pourRule1: State.rules.pourRule1, specialShapeTemplates: State.rules.specialShapeTemplates, pourRule3: State.rules.pourRule3,
         dfm: Object.assign(captureMap(dfmNumbers), { padRotation: finite($('inpUnifiedPadRot').value, '焊盘旋转角', true),
-          mode: $('selDfmMode').value, netScope: $('selDfmNetScope').value, padShape: $('selUnifiedPadShape').value, layerRules: UnifiedDfmLayerRules.rows, padstackRules: UnifiedDfmPadstack.capture() }),
+          mode: $('selDfmMode').value, netScope: $('selDfmNetScope').value, padShape: $('selUnifiedPadShape').value, layerFilter:$('inpDfmTraceLayer').value.trim(), layerRules: UnifiedDfmLayerRules.rows, padstackRules: UnifiedDfmPadstack.capture() }),
         fanout: Object.assign(captureMap(fanoutNumbers), captureMap(fanoutSwitches,true), { allowSubsetMatch: $('cfgAllowSubsetMatch').checked, redundantPolicy: $('cfgRedundantPolicy').value })
       });
     prepare(data); return data;

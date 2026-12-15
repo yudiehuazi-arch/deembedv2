@@ -60,6 +60,19 @@ function fallbackCopy(text, successMsg) {
   document.body.removeChild(ta);
 }
 
+// 不推断单位：覆盖标记或与数据单位不同都须人工确认，取消时不修改配置。
+function confirmTraceImportUnits(snapshot, choice, dataUnit, master) {
+  const single = UnifiedTraceSingleImport.isSnapshot(snapshot) ? snapshot : snapshot && snapshot.traceSingle;
+  if (!single) return true;
+  const fileUnit = single.unit, effective = !master && UnifiedTraceSingleImport.isSnapshot(snapshot) && choice !== 'file' ? choice : fileUnit;
+  const label = unit => unit === 'micron' ? 'µm' : String(unit);
+  const notes = [];
+  if (effective !== fileUnit) notes.push(`文件标记 ${label(fileUnit)}，选择按 ${label(effective)} 解释规则数值（不转换原文件数值）`);
+  if (dataUnit && dataUnit !== effective) notes.push(`走线数据选择 ${label(dataUnit)}，规则按 ${label(effective)} 解释；两者可不同，但须确认各自源单位`);
+  if (!notes.length) return true;
+  return confirm(notes.join('\n') + (master ? '\n全套导入使用文件标记；如标记错误，请取消并先在分项导入中修正。' : '') + '\n确认继续导入？取消将保留原配置。');
+}
+
 // 导出与导入全套五大规则 JSON
 function exportMasterRules() {
   try { openModal('导出全套规则 JSON', JSON.stringify(UnifiedMasterRules.capture(), null, 2), 'PCB_全套综合检查规则约束.json'); }
@@ -75,13 +88,19 @@ function handleRulesFile(e) {
   const file = e.target.files[0];
   if (!file) return;
   const job = UnifiedRuleReadSafety.begin('master');
+  const dataUnit = $('dataUnit_trace')?.value || '';
   const reader = new FileReader();
   reader.onerror = reader.onabort = () => UnifiedRuleReadSafety.fail(job);
   reader.onload = ev => {
     if (!UnifiedRuleReadSafety.accept(job)) return;
     try {
       const decoded = decodeTxt(ev.target.result);
-      UnifiedMasterRules.apply(JSON.parse(decoded.text));
+      const rules = JSON.parse(decoded.text);
+      if (($('dataUnit_trace')?.value || '') !== dataUnit) { showToast('走线数据单位已变更，已忽略旧文件', false); return; }
+      UnifiedMasterRules.prepare(rules);
+      if (!confirmTraceImportUnits(rules, 'file', dataUnit, true)) return;
+      if (!UnifiedRuleReadSafety.accept(job) || ($('dataUnit_trace')?.value || '') !== dataUnit) return;
+      UnifiedMasterRules.apply(rules);
     } catch (err) {
       alert('全套规则未导入，原配置保持不变: ' + err.message); return;
     }
@@ -100,7 +119,11 @@ function exportTraceRulesPrompt() {
   const totalTol = unifiedFanoutTolerance($('cfgDiffTol')?.value);
   const traceTol = unifiedFanoutTolerance($('cfgTraceTol')?.value);
   if (traceTol === null || layerTol === null || totalTol === null || State.rules.traceLayers.some(r => r.diffLayerTol != null && unifiedFanoutTolerance(r.diffLayerTol) === null)) { alert('走线数值和差分容差必须是有限非负数，单位 mil'); return; }
+  try { UnifiedTraceDiff.validate($('cfgTraceSuffixPairs').value,$('cfgTraceManualPairs').value); }
+  catch (error) { alert('差分配置无效: ' + error.message); return; }
   const data = {
+    traceSuffixPairs:$('cfgTraceSuffixPairs').value, traceManualPairs:$('cfgTraceManualPairs').value,
+    traceSingle:State.rules.traceSingle || null,
     kind: 'pcb-trace-rules',
     version: 5,
     tol: traceTol,
@@ -118,7 +141,8 @@ function exportTraceRulesPrompt() {
       widthLensText: r.specificRule,
       specificRule: r.specificRule,
       radText: r.minArc == null ? '' : String(r.minArc),
-      minArc: r.minArc == null ? null : r.minArc
+      minArc: r.minArc == null ? null : r.minArc,
+      ...(r.source ? {source:r.source} : {})
     })),
     traceLayers: State.rules.traceLayers
   };
@@ -129,31 +153,51 @@ function handleTraceRulesFile(e) {
   const file = e.target.files[0];
   if (!file) return;
   const job = UnifiedRuleReadSafety.begin('trace');
+  const unitChoice = $('cfgTraceImportUnit')?.value || 'file';
+  const dataUnit = $('dataUnit_trace')?.value || '';
   const reader = new FileReader();
   reader.onerror = reader.onabort = () => UnifiedRuleReadSafety.fail(job);
   reader.onload = ev => {
-    if (!UnifiedRuleReadSafety.accept(job)) return;
+    if (!UnifiedRuleReadSafety.accept(job) || ($('cfgTraceImportUnit')?.value || 'file') !== unitChoice || ($('dataUnit_trace')?.value || '') !== dataUnit) return;
     let applied = false;
     try {
       const decoded = decodeTxt(ev.target.result);
-      const r = JSON.parse(decoded.text);
+      let r = JSON.parse(decoded.text);
+      const original = r;
+      if (UnifiedTraceSingleImport.isSnapshot(r) && unitChoice !== 'file') r = Object.assign({}, r, {unit:unitChoice});
       ['tol','diffLayerTol','diffTotalTol','diffTol'].forEach(key => { if (Object.prototype.hasOwnProperty.call(r,key) && unifiedFanoutTolerance(r[key]) === null) throw new Error(key + '必须是有限非负数'); });
       ['checkLayerDiff','checkTotalDiff'].forEach(key => { if (Object.prototype.hasOwnProperty.call(r,key) && typeof r[key] !== 'boolean') throw new Error(key + '必须是布尔值'); });
-      const newRules = parseTraceRulesJson(r);
+      let newRules = parseTraceRulesJson(r), nextSingle = null;
+      if (UnifiedTraceSingleImport.isSnapshot(r)) {
+        const prepared = UnifiedTraceSingleImport.prepare(r); newRules = prepared.rules; nextSingle = prepared.single;
+      } else if (r.kind === 'pcb-trace-rules' && r.version === 5 && r.traceSingle != null) {
+        nextSingle = UnifiedTraceSingleImport.fullSnapshot(r.traceSingle);
+        if (!Array.isArray(r.traceLayers)) throw new Error('缺少差分分层表');
+        newRules = JSON.parse(JSON.stringify(r.traceLayers));
+        if (newRules.length !== nextSingle.rules.length || newRules.some((row,i)=>row.layer !== nextSingle.rules[i].layer)) throw new Error('单项走线规则与差分分层表不一致');
+      }
+      let pairing;
+      if (r.kind === 'pcb-trace-rules' && r.version === 5) {
+        pairing = {suffixes:r.traceSuffixPairs ?? UnifiedTraceDiff.defaultSuffixes, manual:r.traceManualPairs ?? ''};
+        UnifiedTraceDiff.validate(pairing.suffixes,pairing.manual);
+      }
       if (newRules.some(rule => rule.diffLayerTol != null && unifiedFanoutTolerance(rule.diffLayerTol) === null)) throw new Error('分层差分容差必须是有限非负数');
       const explicitRules = Array.isArray(r) || ['rules','traceLayers','layers','layerRules'].some(key => Object.prototype.hasOwnProperty.call(r,key));
       if (!explicitRules && !newRules.length) throw new Error('未找到走线分层规则');
-      State.rules.traceLayers = newRules;
+      if (!confirmTraceImportUnits(original, unitChoice, dataUnit, false)) return;
+      if (!UnifiedRuleReadSafety.accept(job) || ($('cfgTraceImportUnit')?.value || 'file') !== unitChoice || ($('dataUnit_trace')?.value || '') !== dataUnit) return;
+      State.rules.traceLayers = newRules; State.rules.traceSingle = nextSingle;
       applied = true; UnifiedRunSafety.invalidate('走线规则已导入，请重新检查');
 
       // 单项快照的数值容差必须与分项判定一起恢复。
-      if (r.tol != null && $('cfgTraceTol')) $('cfgTraceTol').value = r.tol;
+      if (r.tol != null && $('cfgTraceTol')) $('cfgTraceTol').value = UnifiedTraceSingleImport.isSnapshot(r) ? UnifiedTraceSingleImport.tolerance(r) : r.tol;
       // Check global parameters
       if (r.diffLayerTol != null && $('cfgDiffLayerTol')) $('cfgDiffLayerTol').value = r.diffLayerTol;
       if (r.diffTotalTol != null && $('cfgDiffTol')) $('cfgDiffTol').value = r.diffTotalTol;
       if (r.diffTol != null && $('cfgDiffTol')) $('cfgDiffTol').value = r.diffTol;
       if (r.checkLayerDiff != null && $('cfgCheckLayerDiff')) $('cfgCheckLayerDiff').checked = !!r.checkLayerDiff;
       if (r.checkTotalDiff != null && $('cfgCheckTotalDiff')) $('cfgCheckTotalDiff').checked = !!r.checkTotalDiff;
+      if (pairing) { $('cfgTraceSuffixPairs').value = pairing.suffixes; $('cfgTraceManualPairs').value = pairing.manual; }
 
       renderRulesUI();
       if (State.rawText) runMasterInspection();
@@ -212,12 +256,12 @@ function handleConstraintJsonFile(e) {
       const r = JSON.parse(decoded.text);
       if (!r || typeof r !== 'object') throw new Error('约束文件必须是对象或数组');
       const present = key => r != null && Object.prototype.hasOwnProperty.call(r,key);
-      ['antiPadTol','valTol'].forEach(key => { if (present(key) && unifiedFanoutTolerance(r[key]) === null) throw new Error(key + '必须是有限非负数'); });
+      ['antiPadTol','valTol','posTol'].forEach(key => { if (present(key) && unifiedFanoutTolerance(r[key]) === null) throw new Error(key + '必须是有限非负数'); });
       ['layerCount','stack'].forEach(key => {
         if (present(key) && (String(r[key] ?? '').trim() === '' || !Number.isInteger(Number(r[key])) || Number(r[key]) < 1 || Number(r[key]) > 64)) throw new Error(key + '必须是 1 到 64 的整数');
       });
       const hasSets = Array.isArray(r) || ['sets','constraintSets','rules'].some(present);
-      if (!hasSets && !['antiPadTol','valTol','layerCount','stack'].some(present)) throw new Error('未找到约束规则或参数');
+      if (!hasSets && !['antiPadTol','valTol','posTol','layerCount','stack'].some(present)) throw new Error('未找到约束规则或参数');
       ['sets','constraintSets','rules'].forEach(key => { if (present(key) && !Array.isArray(r[key])) throw new Error(key + '必须是数组'); });
       let sets = [];
       if (Array.isArray(r)) sets = r;
@@ -243,6 +287,8 @@ function handleConstraintJsonFile(e) {
       if (present('stack') && $('cfgLayerCount')) $('cfgLayerCount').value = r.stack;
       if (present('antiPadTol') && $('cfgAntiPadTol')) $('cfgAntiPadTol').value = r.antiPadTol;
       if (present('valTol') && $('cfgAntiPadTol')) $('cfgAntiPadTol').value = r.valTol;
+      if (present('posTol')) $('cfgConstraintPosTol').value = r.posTol;
+      else if (r.kind === 'pcb-copper-rules' && r.version === 3) $('cfgConstraintPosTol').value = '0.05';
 
       reexpandAll();
       renderRulesUI();
@@ -256,12 +302,14 @@ function handleConstraintJsonFile(e) {
 
 function exportConstraintJsonPrompt() {
   const tolerance = unifiedFanoutTolerance($('cfgAntiPadTol')?.value);
-  if (tolerance === null) { alert('约束数值容差必须是有限非负数，单位 mil'); return; }
+  const posTolerance = unifiedFanoutTolerance($('cfgConstraintPosTol')?.value);
+  if (tolerance === null || posTolerance === null) { alert('约束位置及数值容差必须是有限非负数，单位 mil'); return; }
   const data = {
     kind: 'pcb-copper-rules',
     version: 3,
     layerCount: unifiedLayerCount(),
     antiPadTol: tolerance,
+    posTol: posTolerance,
     sets: State.rules.constraintSets
   };
   openModal('导出约束规则 JSON', JSON.stringify(data, null, 2), 'PCB_叠层约束规则.json');

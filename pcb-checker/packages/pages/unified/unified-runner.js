@@ -50,7 +50,7 @@ function buildInspectionContext() {
 
   State.rawText = nonEmptyTexts.join('\n');
 
-  const parsedTrace = unifiedDataUnit('trace') ? parsePcbElementsSafe(tTrace) : parsePcbElementsSafe('');
+  const parsedTrace = unifiedDataUnit('trace') ? parsePcbElementsSafe(tTrace, unifiedDataUnit('trace')) : parsePcbElementsSafe('');
   const parsedConstraint = unifiedDataUnit('constraint') ? parsePcbElementsSafe(tConstraint, unifiedDataUnit('constraint')) : parsePcbElementsSafe('');
   const parsedDfmFanout = unifiedDataUnit('dfmFanout') ? parsePcbElementsSafe(tDfmFanout, unifiedDataUnit('dfmFanout')) : parsePcbElementsSafe('');
   const parsedPour = unifiedDataUnit('pour') ? parsePcbElementsSafe(tPour, unifiedDataUnit('pour')) : parsePcbElementsSafe('');
@@ -80,13 +80,16 @@ function runTraceEngine(ctx) {
   const globalDiffLayerTol = unifiedNonnegativeOrDefault('cfgDiffLayerTol', 0.5);
 
   // 单项页以 Item 为单位检查，不能把同网同层的不同 Item 拼接。
-  const metrics = UnifiedTraceMetrics.run(tTrace, parsedTrace.traces);
+  const table = tTrace && UnifiedTraceTable.looksLike(tTrace) ? UnifiedTraceTable.read(tTrace) : null;
+  const scale = PourChecker.pourUnitToMil(unifiedDataUnit('trace'));
+  const metrics = table ? UnifiedTraceMetrics.runTable(table,scale) : UnifiedTraceMetrics.run(tTrace, parsedTrace.traces, scale);
   traceChecks.push(...metrics.checks);
   unsupportedGroups = metrics.pending;
-  if (!metrics.recognized && tTrace) {
+  if (!table && !metrics.recognized && tTrace) {
     unsupportedGroups = 0;
     // 非 Item 格式仅在记录与线宽完整时逐条检查。
     parsedTrace.traces.forEach((t,index) => {
+      if (unifiedDataUnit('trace') !== 'mil') { uncheckedGroups++; return; }
       const rule = findUnifiedTraceLayerRule(t.layer, State.rules.traceLayers);
       if (rule && (String(rule.lenRange || '').trim() || String(rule.specificRule || '').trim() || rule.minArc != null)) unsupportedGroups++;
       const widths = t.segments && t.segments.length ? t.segments.map(s => s.width) : [t.width];
@@ -102,9 +105,10 @@ function runTraceEngine(ctx) {
   }
 
   // 1.2 差分配对和逐层检查；缺失或含糊的输入不得按零参与比较。
-  const diff = UnifiedTraceDiff.run(tTrace ? parsedTrace.traces : [], metrics, tTrace, {
+  const diff = UnifiedTraceDiff.run(tTrace ? (table ? table.traces : parsedTrace.traces) : [], metrics, tTrace, {
     layer:checkLayerDiff,total:checkTotalDiff,layerTol:globalDiffLayerTol,totalTol:globalDiffTol
   });
+  if (table) diff.checks.forEach(row => { row.noGeometry=true; });
   traceChecks.push(...diff.checks);
 
   const unchecked = Boolean(tTrace) && traceChecks.length === 0;
@@ -134,8 +138,8 @@ function runCopperEngine(ctx) {
   // ENGINE 2: 约束检查 (仅使用 ② 约束检查数据框 tConstraint)
   // ==========================================
   const copperChecks = [];
-  if (tConstraint && unifiedFanoutTolerance($('cfgAntiPadTol')?.value) === null) {
-    State.results.copper = {hasData:true, unchecked:true, uncheckedReason:'约束数值容差必须是有限非负数，单位 mil', pass:null, checks:[], score:null};
+  if (tConstraint && (unifiedFanoutTolerance($('cfgAntiPadTol')?.value) === null || unifiedFanoutTolerance($('cfgConstraintPosTol')?.value) === null)) {
+    State.results.copper = {hasData:true, unchecked:true, uncheckedReason:'约束位置及数值容差必须是有限非负数，单位 mil', pass:null, checks:[], score:null};
     return copperChecks;
   }
   let noConnectionCount = 0, pendingCopperCount = 0;
@@ -151,6 +155,7 @@ function runCopperEngine(ctx) {
     const boardItems = CopperCheck.parseBoardItems(tConstraint, unifiedDataUnit('constraint'));
     const checkRes = CopperCheck.runCopperCheck(boardItems, sets, {
       layerCount: layerN,
+      posTol: unifiedNonnegativeOrDefault('cfgConstraintPosTol', 0.05),
       valTol: antiTol,
       productMode,
       enabled: {
@@ -212,7 +217,7 @@ function runDfmEngineValidated(ctx) {
   // ENGINE 3: DFM 制造能力检查 (使用 ③ DFM 与扇出方案数据框 tDfmFanout)
   // ==========================================
   const dfmChecks = [];
-  let parsedDfmObjects = false;
+  let parsedDfmObjects = false, missingDfmLayer = false;
   State.dfmSkippedPairs = 0;
   if (tDfmFanout && typeof DfmCheck !== 'undefined' && DfmCheck.parseDfmItems) {
     const dfmData = DfmCheck.parseDfmItems(tDfmFanout, {
@@ -224,7 +229,14 @@ function runDfmEngineValidated(ctx) {
       padstackRules: UnifiedDfmPadstack.capture(),
       ...readUnifiedPadShapes()
     });
+    const inputError = UnifiedDfmSafety.viaInputError(tDfmFanout, dfmData.vias, PourChecker.pourUnitToMil(unifiedDataUnit('dfmFanout'))) || UnifiedDfmSafety.traceInputError(tDfmFanout, dfmData.traces, PourChecker.pourUnitToMil(unifiedDataUnit('dfmFanout')));
+    if (inputError) {
+      State.results.dfm = {hasData:true, unchecked:true, uncheckedReason:inputError, pass:null, checks:[], score:null};
+      return [];
+    }
     parsedDfmObjects = Boolean(dfmData.vias.length || dfmData.traces.length);
+    const layerFilter=$('inpDfmTraceLayer').value.trim();
+    missingDfmLayer = Boolean(layerFilter && !dfmData.traces.some(trace=>trace.subset === layerFilter));
     const padPairThreshold = Number($('inpThresholdPadPair')?.value ?? 6);
     const dfmRun = DfmCheck.runDfmCheck(dfmData.vias, dfmData.traces, {
       minClearanceGnd: unifiedNonnegativeOrDefault('inpThresholdGnd', 4.01575),
@@ -232,7 +244,7 @@ function runDfmEngineValidated(ctx) {
       minClearancePadPair: Number.isFinite(padPairThreshold) ? padPairThreshold : 6,
       minCenterDistanceSameNet: Number($('inpUnifiedSameNetCenter').value),
       minCenterDistanceDiffNet: Number($('inpUnifiedDiffNetCenter').value),
-      mode: $('selDfmMode')?.value || 'pad_to_trace',
+      mode: $('selDfmMode')?.value || 'pad_to_trace', layerFilter,
       diffNetOnly: $('selDfmNetScope')?.value !== 'all_net',
       layerRules: UnifiedDfmLayerRules.read()
     });
@@ -243,10 +255,11 @@ function runDfmEngineValidated(ctx) {
     (dfmRun.viaCenterDefects || []).forEach(d => dfmChecks.push(unifiedDfmCenterResult(d)));
     State.dfmSkippedPairs = dfmRun.skippedNonSpanningPairs || 0;
   }
-  const unchecked = Boolean(tDfmFanout) && !parsedDfmObjects;
+  const unchecked = Boolean(tDfmFanout) && (!parsedDfmObjects || (missingDfmLayer && !dfmChecks.length));
   State.results.dfm = {
-    hasData: Boolean(tDfmFanout), unchecked, uncheckedReason: unchecked ? '未解析到 DFM 过孔或走线' : '',
-    pass: unchecked ? null : dfmChecks.length === 0, checks: dfmChecks,
+    hasData: Boolean(tDfmFanout), unchecked, uncheckedCount:missingDfmLayer ? 1 : 0,
+    uncheckedReason: missingDfmLayer ? '指定走线层没有可检查的走线，线到孔未检查' : unchecked ? '未解析到 DFM 过孔或走线' : '',
+    pass: dfmChecks.length ? false : unchecked ? null : true, checks: dfmChecks,
     score: unchecked ? null : (dfmChecks.length === 0 ? 100 : Math.max(40, 100 - dfmChecks.length * 2))
   };
   return dfmChecks;

@@ -495,6 +495,7 @@ function renderUnifiedCanvasReviewBox(checkId) {
 function locateDefectInCanvas(category, id) {
   const fails = State.allChecks.filter(c => !c.pass);
   const target = fails.find(f => f.id == id) || State.allChecks.find(f => f.id == id) || fails.find(f => f.objId == id) || State.allChecks.find(f => f.objId == id);
+  if (target && target.noGeometry) { showToast('表格数据不含坐标，无法空间定位', false); return; }
   const searchId = (target && target.objId != null) ? target.objId : id;
   let targetX = null, targetY = null;
   let targetLabel = '';

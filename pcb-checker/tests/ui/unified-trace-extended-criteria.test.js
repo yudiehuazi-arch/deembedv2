@@ -17,7 +17,7 @@ const assert=require('assert');const {openPage,tick}=require('../helpers/open-pa
  compare('mixed:10,20-30','range:5-15',{checkLen:true,lenMode:'mixed',lengths:[10],lenRanges:[{min:20,max:30}],checkRad:true,radMode:'range',radMin:5,radMax:15});
  for(const val of ['mixed:10oops,20','list:10-20','mixed:10,','mixed:NaN']) assert.strictEqual(m.lengthRule(val),null,val);
  for(const val of ['range:10','list:1-2','range:1-2,4','list:5oops']) assert.strictEqual(m.radiusRule(val),null,val);
- assert.strictEqual(m.radiusRule('1e1').radMin,10);assert(m.widthRules('5mil<=25mil'));
+ assert.strictEqual(m.radiusRule('1e1').radMin,10);assert(m.widthRules('5mil<=25mil'));assert(m.widthRules('5mm<=25mm'));
  w.State.rules.traceLayers[0].lenRange='mixed:10oops,20';const bad=w.runTraceEngine({tTrace:text,parsedTrace:parsed});assert(!bad.some(x=>x.item==='总线长'));assert(w.State.results.trace.uncheckedCount);
  assert.deepStrictEqual(c.errors,[]);console.log('PASS 综合走线列表、综合长度、列表及范围圆弧半径与单项引擎对拍');
 }finally{c.close()}})().catch(e=>{console.error(e);process.exitCode=1});

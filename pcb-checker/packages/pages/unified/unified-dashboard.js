@@ -123,7 +123,7 @@ function renderDashboard() {
 
   // 3. DFM Card
   fillCard('dashDfmScore', 'barDfm', 'dashDfmBadge', 'dashDfmDetail', res.dfm,
-    (r, bad) => `焊盘 Airgap 间隙检查 | 超标 ${bad}`, '处超标');
+    (r, bad) => `焊盘 Airgap 间隙检查 | 超标 ${bad}${r.uncheckedReason ? ' | ' + r.uncheckedReason : ''}`, '处超标');
 
   // 4. Fanout Card
   fillCard('dashFanoutScore', 'barFanout', 'dashFanoutBadge', 'dashFanoutDetail', res.fanout,
@@ -218,7 +218,7 @@ function renderMasterDefectsTable() {
         </td>
         <td style="color:#6b7280">${escHtml(c.reason)}</td>
         <td style="text-align:center">
-          <button class="btn sec small" style="background:#2563eb;color:#ffffff;font-weight:600;padding:3px 10px;border:none" data-category="${escHtml(c.category)}" data-check-id="${escHtml(c.id)}" onclick="locateDefectInCanvas(this.dataset.category, this.dataset.checkId)">定位</button>
+          ${c.noGeometry ? '<span>无几何</span>' : `<button class="btn sec small" style="background:#2563eb;color:#ffffff;font-weight:600;padding:3px 10px;border:none" data-category="${escHtml(c.category)}" data-check-id="${escHtml(c.id)}" onclick="locateDefectInCanvas(this.dataset.category, this.dataset.checkId)">定位</button>`}
         </td>
       </tr>
     `;

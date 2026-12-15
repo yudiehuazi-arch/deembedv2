@@ -7,7 +7,7 @@ const assert=require('assert'),fs=require('fs');const {openPage,tick}=require('.
   const output=w.eval('UnifiedTraceDiff').run(parsed.traces,metrics,text,{layer:true,total:true,layerTol:1,totalTol:1});
   const source=w.TraceEngine.parseBlockText(text),nets=new Map();
   source.forEach(r=>{if(!nets.has(r.net))nets.set(r.net,new Map());const layer=r.layer,map=nets.get(r.net);assert(Number.isFinite(r.length));map.set(layer,(map.get(layer)||0)+r.length)});
-  const expected=[];for(const [name,p] of nets){if(!/_P$/.test(name))continue;const neg=name.replace(/_P$/,'_N');if(!nets.has(neg))continue;const n=nets.get(neg),base=name.slice(0,-2);
+  const expected=[];for(const [name,p] of nets){if(!/_P$/.test(name))continue;const neg=name.replace(/_P$/,'_N');if(!nets.has(neg))continue;const n=nets.get(neg),base=JSON.stringify([name,neg]);
    for(const key of new Set([...p.keys(),...n.keys()])){const pv=p.get(key)||0,nv=n.get(key)||0;expected.push({id:JSON.stringify(['diff-layer',base,key]),p:pv,n:nv,pass:Math.abs(pv-nv)<=1+1e-9});}
    expected.push({id:JSON.stringify(['diff-total',base]),p:[...p.values()].reduce((a,b)=>a+b,0),n:[...n.values()].reduce((a,b)=>a+b,0)});
   }

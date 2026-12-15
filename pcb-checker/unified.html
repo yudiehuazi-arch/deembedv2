@@ -4,12 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PCB 综合一体化检查</title>
-<link rel="stylesheet" href="assets/styles/tokens.css?v=122">
-<link rel="stylesheet" href="assets/styles/eda-shell.css?v=122">
-<link rel="stylesheet" href="assets/styles/eda-dock.css?v=122">
-<link rel="stylesheet" href="assets/styles/components.css?v=122">
-<link rel="stylesheet" href="assets/styles/pages/unified.css?v=122">
-<link rel="stylesheet" href="assets/styles/pages/unified-config.css?v=122">
+<link rel="stylesheet" href="assets/styles/tokens.css?v=136">
+<link rel="stylesheet" href="assets/styles/eda-shell.css?v=136">
+<link rel="stylesheet" href="assets/styles/eda-dock.css?v=136">
+<link rel="stylesheet" href="assets/styles/components.css?v=136">
+<link rel="stylesheet" href="assets/styles/pages/unified.css?v=136">
+<link rel="stylesheet" href="assets/styles/pages/unified-config.css?v=136">
 </head>
 <body class="eda-workbench">
 <aside class="eda-left-rail">
@@ -54,7 +54,7 @@
 <div class="eda-center-col">
   <div class="eda-stage-bar">
     <div class="eda-breadcrumb">
-      <span class="bc-mod">综合一体化检查</span> <span class="tag" id="unifiedBuildVersion" data-tip="工作台构建版本，与资源缓存版本一致，不是规则快照版本">版本 122</span>
+      <span class="bc-mod">综合一体化检查</span> <span class="tag" id="unifiedBuildVersion" data-tip="工作台构建版本，与资源缓存版本一致，不是规则快照版本">版本 136</span>
       <span class="bc-sep">/</span>
       <span class="bc-stage" id="edaActiveStageLabel">① 数据导入</span>
     </div>
@@ -71,7 +71,7 @@
       <div class="card-header">
         <div>
           <div class="card-title">EDA TXT 四分类检查数据导入</div>
-          <div class="card-subtitle">仅支持 <code>.txt</code>。各数据框须手动确认源单位，同框文件必须同单位；单位未确认显示未检查，切换单位后须重新检查。走线仅支持 mil；其他数据按所选单位换算。规则及结果采用 mil / sq mil，异型模板搜索距离为 mm。线宽逐 Item 复用单项引擎；无可判定对象显示未检查，健康分不代表未检查项目合格</div>
+          <div class="card-subtitle">走线支持 TXT、CSV、LOG、REP 或粘贴；其他数据框支持 TXT。各数据框须手动确认源单位，同框文件必须同单位；单位未确认显示未检查，切换单位后须重新检查。走线支持 mil、µm、mm、inch、cm；其他数据按所选单位换算。规则及结果采用 mil / sq mil，异型模板搜索距离为 mm。线宽逐 Item 复用单项引擎；无可判定对象显示未检查，健康分不代表未检查项目合格</div>
         </div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
           <button class="btn success" onclick="loadUnifiedSampleData()">载入全套综合示例数据</button>
@@ -91,22 +91,22 @@
               <span style="font-size:13px;font-weight:700;color:#111827">① 走线检查数据</span>
               <span id="badgeData_trace" class="tag-badge" style="background:#e3e8ef;color:#6b7280;font-size:11px">未导入</span>
             </div>
-            <div style="font-size:12px;color:#6b7280;line-height:1.4">走线检查所需的网络走线报告数据（仅 mil） <span class="eda-tip" tabindex="0" data-tip="线宽组合 / 线长 / 差分线长差 / 弧半径">?</span></div>
+            <div style="font-size:12px;color:#6b7280;line-height:1.4">走线检查所需的网络走线报告数据 <span class="eda-tip" tabindex="0" data-tip="线宽组合 / 线长 / 差分线长差 / 弧半径">?</span></div>
           </div>
-          <label>源数据单位 <select id="dataUnit_trace" data-no-persist onchange="onUnifiedDataUnitChange('trace')"><option value="">请选择</option><option value="mil">mil</option></select><span class="eda-tip" tabindex="0" data-tip="目前走线仅支持 mil">?</span></label><div class="data-cat-drop" id="dropZone_trace" onclick="$('fileData_trace').click()">
+          <label>源数据单位 <select id="dataUnit_trace" data-no-persist onchange="onUnifiedDataUnitChange('trace')"><option value="">请选择</option><option value="mil">mil</option><option value="micron">µm</option><option value="mm">mm</option><option value="inch">inch</option><option value="cm">cm</option></select><span class="eda-tip" tabindex="0" data-tip="走线源数据支持 mil、µm、mm、inch、cm；综合规则与结果使用 mil">?</span></label><div class="data-cat-drop" id="dropZone_trace" onclick="$('fileData_trace').click()">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><polyline points="9 15 12 12 15 15"/></svg>
-            <div id="statusData_trace" style="font-size:12px;font-weight:600;color:#2563eb">点击选择或拖拽 .txt 文件至此</div>
-            <div id="metaData_trace" style="font-size:11px;color:#94a3b8;font-family:var(--mono)">仅 .txt，可多选合并</div>
+            <div id="statusData_trace" style="font-size:12px;font-weight:600;color:#2563eb">点击选择或拖拽走线文件至此</div>
+            <div id="metaData_trace" style="font-size:11px;color:#94a3b8;font-family:var(--mono)">TXT / CSV / LOG / REP，表格须同表头</div>
           </div>
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
             <div style="display:flex;gap:5px">
-              <button type="button" class="btn sec small" style="padding:2px 8px;font-size:12px" onclick="$('fileData_trace').click()">选择 .txt</button>
-              <button type="button" class="btn ghost small" id="btnAppend_trace" style="padding:2px 8px;font-size:12px;display:none" onclick="$('fileAppend_trace').click()">+ 追加 .txt</button>
+              <button type="button" class="btn sec small" style="padding:2px 8px;font-size:12px" onclick="$('fileData_trace').click()">选择走线文件</button>
+              <button type="button" class="btn ghost small" id="btnAppend_trace" style="padding:2px 8px;font-size:12px;display:none" onclick="$('fileAppend_trace').click()">+ 追加文件</button>
             </div>
             <button type="button" class="btn sec small" id="btnClear_trace" style="padding:2px 8px;font-size:12px;display:none;color:#dc2626" onclick="clearCategoryData('trace', event)">清空</button>
           </div>
-          <input type="file" id="fileData_trace" accept=".txt" multiple style="display:none" onchange="handleCategoryTxtUpload('trace', event, false)">
-          <input type="file" id="fileAppend_trace" accept=".txt" multiple style="display:none" onchange="handleCategoryTxtUpload('trace', event, true)">
+          <input type="file" id="fileData_trace" accept=".txt,.csv,.log,.rep" multiple style="display:none" onchange="handleCategoryTxtUpload('trace', event, false)">
+          <input type="file" id="fileAppend_trace" accept=".txt,.csv,.log,.rep" multiple style="display:none" onchange="handleCategoryTxtUpload('trace', event, true)"> <details><summary>粘贴走线文本</summary><textarea id="tracePasteText" data-no-persist placeholder="粘贴 Item 报告或分隔表格"></textarea><button type="button" class="btn sec small" onclick="UnifiedTraceTable.paste()">导入粘贴文本</button></details><div id="traceTableEditor" hidden><div id="traceTableSummary"></div><label>分隔符 <select id="traceTableDelim" data-no-persist onchange="UnifiedTraceTable.reparse()"><option value="auto">自动</option><option value="tab">Tab</option><option value=",">逗号</option><option value=";">分号</option><option value="|">竖线</option><option value="space">空格</option></select></label> <label><input id="traceTableHeader" type="checkbox" checked data-no-persist onchange="UnifiedTraceTable.reparse()">首行为表头</label> <label>网络 <select id="traceMap_net" data-no-persist onchange="UnifiedTraceTable.mappingChanged()"></select></label> <label>层 <select id="traceMap_layer" data-no-persist onchange="UnifiedTraceTable.mappingChanged()"></select></label> <label>线宽 <select id="traceMap_width" data-no-persist onchange="UnifiedTraceTable.mappingChanged()"></select></label> <label>线长 <select id="traceMap_length" data-no-persist onchange="UnifiedTraceTable.mappingChanged()"></select></label> <button type="button" class="btn sec small" onclick="runMasterInspection()">应用映射并检查</button></div>
         </div>
 
         <!-- Box 2: 约束检查所需的数据 -->
@@ -221,7 +221,7 @@
           </div>
           <div class="rule-acc-body">
             <div style="font-size:12px;margin-bottom:8px">
-              <b>按出线层规则配置表 <span class="eda-tip" tabindex="0" data-tip="允许线宽组合、总线长限制、逐层线长差允许值、特定线宽线长、最小圆弧">?</span>:</b>
+              <b>按出线层规则配置表 <span class="eda-tip" tabindex="0" data-tip="允许线宽组合、总线长限制、逐层线长差允许值、特定线宽线长、最小圆弧">?</span>:</b> <label for="cfgTraceImportUnit">单项走线规则源单位</label><select id="cfgTraceImportUnit" data-no-persist><option value="file">采用文件标记</option><option value="mil">mil</option><option value="micron">µm</option><option value="mm">mm</option><option value="inch">inch</option><option value="cm">cm</option></select><span class="eda-tip" tabindex="0" data-tip="仅用于分项导入单项走线快照；覆盖文件标记或与数据单位不同时须确认，全套导入按文件标记；规则按源单位编辑，结果及容差以 mil 显示">?</span>
             </div>
             <div class="table-wrap" style="margin-bottom:8px">
               <table id="tblTraceLayerRules">
@@ -242,10 +242,10 @@
               </table>
             </div>
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
-              <button class="btn sec small" onclick="addTraceLayerRuleRow()">新增出线层规则</button>
+              <span><button class="btn sec small" onclick="addTraceLayerRuleRow()">新增出线层规则</button> <button class="btn sec small" onclick="UnifiedTraceSingleEditor.enable()" data-tip="启用默认规则及逐项开关编辑；切换后规则按 mil 编辑">完整单项规则</button></span>
               <div style="font-size:12px;color:#6b7280;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
                 <span>走线数值容差 <input type="number" id="cfgTraceTol" value="0.001" min="0" step="any" style="width:75px"> mil</span> <span><label><input type="checkbox" id="cfgCheckLayerDiff" checked> <b>检查逐层线长差</b></label>: <input type="number" id="cfgDiffLayerTol" value="0.5" step="0.1" style="width:65px"> mil</span>
-                <span><label><input type="checkbox" id="cfgCheckTotalDiff" checked> <b>检查总线长差</b></label>: <input type="number" id="cfgDiffTol" value="1.0" step="0.1" style="width:65px"> mil</span>
+                <span><label><input type="checkbox" id="cfgCheckTotalDiff" checked> <b>检查总线长差</b></label>: <input type="number" id="cfgDiffTol" value="1.0" step="0.1" style="width:65px"> mil</span> <label>自动配对后缀 <input id="cfgTraceSuffixPairs" value="_P,_N;+,-" data-tip="每组正负后缀用逗号分隔，多组用分号分隔，区分大小写；留空禁用自动配对"></label> <label>手动差分对 <textarea id="cfgTraceManualPairs" rows="2" placeholder="每行：正网络,负网络" data-tip="手动配对优先；网络必须存在且不能重复"></textarea></label>
               </div>
             </div>
           </div>
@@ -274,7 +274,7 @@
             <!-- Global Stack & Switches -->
             <div style="font-size:12px;color:#6b7280;display:flex;gap:14px;flex-wrap:wrap;align-items:center;background:#f8fafc;padding:8px 12px;border:1px solid #e3e8ef;border-radius:6px;margin-bottom:12px">
               <div><b>总叠层数:</b> <input type="number" id="cfgLayerCount" value="" min="1" max="64" placeholder="自动" style="width:70px" onchange="onLayerCountChange()"> 层 <button type="button" class="btn sec small" onclick="resetAutoLayerCount()">按 TXT 自动</button> <span id="unifiedLayerCountHint" style="font-size:11px;color:#6b7280"></span></div>
-              <div><b>反焊盘 / 非功能焊盘尺寸容差:</b> <input type="number" id="cfgAntiPadTol" value="0.5" step="0.1" style="width:60px"> mil</div>
+              <div><b>同心位置容差:</b> <input type="number" id="cfgConstraintPosTol" value="0.05" min="0" step="0.01" style="width:60px"> mil</div><div><b>反焊盘 / 非功能焊盘尺寸容差:</b> <input type="number" id="cfgAntiPadTol" value="0.5" step="0.1" style="width:60px"> mil</div>
               <div><label><input type="checkbox" id="cfgCheckAntiPad" checked> <b>检查反焊盘尺寸</b></label></div>
               <div><label><input type="checkbox" id="cfgCheckNfp" checked> <b>检查产品板 Set=Shape 非功能焊盘尺寸</b></label></div>
               <div><label><input type="checkbox" id="cfgCheckPadstackLayers" checked> <b>检查 Padstack 层名包含所有连接层</b></label></div>
@@ -313,8 +313,8 @@
               <span style="font-size:12px;color:#6b7280;font-weight:600">常用配置方案预设:</span>
               <div style="display:flex;gap:6px;flex-wrap:wrap">
                 <button class="btn primary small" style="padding:3px 10px;font-size:12px" onclick="applyDfmPreset('current_eda')" data-tip="线到地 4.02 / 线到信号 5.05 / GND盘 7.91 / 信号盘 12">当前 EDA 工程配置</button>
-                <button class="btn sec small" style="padding:3px 10px;font-size:12px" onclick="applyDfmPreset('std_6mil')" data-tip="线到地 6.0 / 线到信号 6.0 / GND盘 8.0 / 信号盘 12">6.0 mil 标准规则</button>
-                <button class="btn sec small" style="padding:3px 10px;font-size:12px" onclick="applyDfmPreset('high_density_5mil')" data-tip="线到地 5.0 / 线到信号 5.0 / GND盘 7.0 / 信号盘 10">5.0 mil 高密规则</button>
+                <button class="btn sec small" style="padding:3px 10px;font-size:12px" onclick="applyDfmPreset('std_6mil')" data-tip="线到地 6.0 / 线到信号 6.0 / GND盘 7.906 / 信号盘 9.94 / 一钻 5.54 mil">6.0 mil 标准规则</button>
+                <button class="btn sec small" style="padding:3px 10px;font-size:12px" onclick="applyDfmPreset('high_density_5mil')" data-tip="线到地 5.0 / 线到信号 5.0 / GND盘 7.0 / 信号盘 9.0 / 一钻 5.0 mil">5.0 mil 高密规则</button>
               </div>
             </div>
 
@@ -325,7 +325,7 @@
               <div class="udfm-item"><label for="inpSignalPadDiam">非 GND / 信号焊盘直径 mil</label><input type="number" id="inpSignalPadDiam" value="12.0" step="0.001" min="0.1"><div class="hist-bar"><button type="button" onclick="fillInput('inpSignalPadDiam','12')">12</button><button type="button" onclick="fillInput('inpSignalPadDiam','9.94')">9.94</button><button type="button" onclick="fillInput('inpSignalPadDiam','10')">10</button></div></div>
               <div class="udfm-item"><label for="inpGndDrillDiam">GND 一钻直径 mil</label><input type="number" id="inpGndDrillDiam" value="6.0" step="0.01" min="0.1"><div class="hist-bar"><button type="button" onclick="fillInput('inpGndDrillDiam','6')">6</button><button type="button" onclick="fillInput('inpGndDrillDiam','5.54')">5.54</button></div></div>
               <div class="udfm-item"><label for="inpSignalDrillDiam">非 GND / 信号一钻直径 mil</label><input type="number" id="inpSignalDrillDiam" value="6.0" step="0.01" min="0.1"><div class="hist-bar"><button type="button" onclick="fillInput('inpSignalDrillDiam','6')">6</button><button type="button" onclick="fillInput('inpSignalDrillDiam','5.54')">5.54</button></div></div>
-              <div class="udfm-item"><label for="selDfmNetScope">网络检查范围</label><select id="selDfmNetScope"><option value="diff_net" selected>仅检查异网络</option><option value="all_net">包含同网络</option></select></div>
+              <div class="udfm-item"><label for="inpDfmTraceLayer" data-tip="留空为全部；孔到孔不受影响">线到孔检查层名</label><input id="inpDfmTraceLayer" type="text" placeholder="精确层名，如 02IS01"></div><div class="udfm-item"><label for="selDfmNetScope">网络检查范围</label><select id="selDfmNetScope"><option value="diff_net" selected>仅检查异网络</option><option value="all_net">包含同网络</option></select></div>
             </div>
             <details style="border:1px dashed #cbd5e1;border-radius:8px;padding:8px 10px;margin:2px 0 8px">
               <summary style="cursor:pointer;font-size:13px;font-weight:600;color:#374151">焊盘形状 <span class="eda-tip" tabindex="0" data-tip="可选 · 非圆形焊盘按真实几何计算">?</span></summary>
@@ -1285,55 +1285,55 @@
   </div>
 </div>
 
-<script src="packages/shared/xlsx-export.js?v=122"></script>
-<script src="packages/shared/pour-thresholds.js?v=122"></script>
-<script src="packages/shared/pour-shape-text.js?v=122"></script><script src="packages/shared/shape-preview-canvas.js?v=122"></script>
-<script src="packages/geometry/pad-primitives.js?v=122"></script>
-<script src="packages/geometry/pad-region.js?v=122"></script>
-<script src="packages/engines/trace/trace-parser.js?v=122"></script><script src="packages/engines/trace/trace-rules.js?v=122"></script><script src="packages/engines/copper/via-constraint-inference.js?v=122"></script><script src="packages/engines/copper/route-keepout-shape.js?v=122"></script><script src="packages/engines/copper/copper-engine.js?v=122"></script>
-<script src="packages/engines/copper/layer-table-reader.js?v=122"></script>
-<script src="packages/engines/copper/constraint-parser.js?v=122"></script>
-<script src="packages/engines/dfm/dfm-layers.js?v=122"></script>
-<script src="packages/engines/dfm/dfm-parser.js?v=122"></script><script src="packages/engines/dfm/dfm-via-pairs.js?v=122"></script>
-<script src="packages/engines/dfm/dfm-engine.js?v=122"></script>
-<script src="packages/engines/dfm/dfm-pattern.js?v=122"></script>
-<script src="packages/engines/fanout/fanout-parser.js?v=122"></script>
-<script src="packages/engines/fanout/fanout-palette.js?v=122"></script>
-<script src="packages/engines/fanout/fanout-scheme.js?v=122"></script>
-<script src="packages/engines/fanout/fanout-clustering.js?v=122"></script>
-<script src="packages/engines/fanout/fanout-topology.js?v=122"></script>
-<script src="packages/engines/fanout/fanout-inspector.js?v=122"></script>
-<script src="packages/engines/fanout/fanout-layout.js?v=122"></script>
-<script src="packages/engines/fanout/fanout-canvas.js?v=122"></script>
-<script src="packages/engines/pour/pour-geom.js?v=122"></script>
-<script src="packages/engines/pour/pour-parser.js?v=122"></script>
-<script src="packages/engines/pour/pour-trace-margin.js?v=122"></script>
-<script src="packages/engines/pour/pour-hdi-association.js?v=122"></script>
-<script src="packages/engines/pour/pour-engine.js?v=122"></script>
-<script src="packages/pages/unified/unified-constraint-parse.js?v=122"></script>
-<script src="packages/pages/unified/unified-defaults.js?v=122"></script>
-<script src="packages/pages/unified/unified-state.js?v=122"></script>
-<script src="packages/pages/unified/unified-data-ingest.js?v=122"></script>
-<script src="packages/pages/unified/unified-sample-data.js?v=122"></script>
-<script src="packages/pages/unified/unified-rules-constraint.js?v=122"></script>
-<script src="packages/pages/unified/unified-rules-dfm.js?v=122"></script>
-<script src="packages/pages/unified/unified-fanout-manual.js?v=122"></script><script src="packages/pages/unified/unified-fanout-library.js?v=122"></script>
-<script src="packages/pages/unified/unified-fanout-safety.js?v=122"></script><script src="packages/pages/unified/unified-fanout-batch.js?v=122"></script>
-<script src="packages/pages/unified/unified-fanout-naming.js?v=122"></script>
-<script src="packages/pages/unified/unified-fanout-viewer.js?v=122"></script>
-<script src="packages/pages/unified/unified-fanout-io.js?v=122"></script>
-<script src="packages/pages/unified/unified-rules-pour.js?v=122"></script>
-<script src="packages/pages/unified/unified-rules-render.js?v=122"></script>
-<script src="packages/pages/unified/unified-trace-analysis.js?v=122"></script><script src="packages/pages/unified/unified-trace-metrics.js?v=122"></script><script src="packages/pages/unified/unified-trace-single-import.js?v=122"></script><script src="packages/pages/unified/unified-trace-diff.js?v=122"></script>
-<script src="packages/pages/unified/unified-pour-results.js?v=122"></script>
-<script src="packages/pages/unified/unified-dfm-padstack.js?v=122"></script><script src="packages/pages/unified/unified-dfm-single-import.js?v=122"></script><script src="packages/pages/unified/unified-dfm-safety.js?v=122"></script><script src="packages/pages/unified/unified-run-safety.js?v=122"></script><script src="packages/pages/unified/unified-runner.js?v=122"></script>
-<script src="packages/pages/unified/unified-dashboard.js?v=122"></script>
-<script src="packages/pages/unified/unified-canvas-viewer.js?v=122"></script>
-<script src="packages/pages/unified/unified-master-rules.js?v=122"></script><script src="packages/pages/unified/unified-pour-import.js?v=122"></script><script src="packages/pages/unified/unified-rules-io.js?v=122"></script>
-<script src="packages/pages/unified/unified-report-export.js?v=122"></script>
-<script src="packages/pages/unified/unified-bootstrap.js?v=122"></script>
-<script src="packages/shared/eda-tooltip.js?v=122"></script>
-<script src="packages/shared/eda-shell.js?v=122"></script>
-<script src="packages/shared/ui-prefs.js?v=122"></script>
+<script src="packages/shared/xlsx-export.js?v=136"></script>
+<script src="packages/shared/pour-thresholds.js?v=136"></script>
+<script src="packages/shared/pour-shape-text.js?v=136"></script><script src="packages/shared/shape-preview-canvas.js?v=136"></script>
+<script src="packages/geometry/pad-primitives.js?v=136"></script>
+<script src="packages/geometry/pad-region.js?v=136"></script>
+<script src="packages/engines/trace/trace-parser.js?v=136"></script><script src="packages/engines/trace/trace-rules.js?v=136"></script><script src="packages/engines/copper/via-constraint-inference.js?v=136"></script><script src="packages/engines/copper/route-keepout-shape.js?v=136"></script><script src="packages/engines/copper/copper-engine.js?v=136"></script>
+<script src="packages/engines/copper/layer-table-reader.js?v=136"></script>
+<script src="packages/engines/copper/constraint-parser.js?v=136"></script>
+<script src="packages/engines/dfm/dfm-layers.js?v=136"></script>
+<script src="packages/engines/dfm/dfm-parser.js?v=136"></script><script src="packages/engines/dfm/dfm-via-pairs.js?v=136"></script>
+<script src="packages/engines/dfm/dfm-engine.js?v=136"></script>
+<script src="packages/engines/dfm/dfm-pattern.js?v=136"></script>
+<script src="packages/engines/fanout/fanout-parser.js?v=136"></script>
+<script src="packages/engines/fanout/fanout-palette.js?v=136"></script>
+<script src="packages/engines/fanout/fanout-scheme.js?v=136"></script>
+<script src="packages/engines/fanout/fanout-clustering.js?v=136"></script>
+<script src="packages/engines/fanout/fanout-topology.js?v=136"></script>
+<script src="packages/engines/fanout/fanout-inspector.js?v=136"></script>
+<script src="packages/engines/fanout/fanout-layout.js?v=136"></script>
+<script src="packages/engines/fanout/fanout-canvas.js?v=136"></script>
+<script src="packages/engines/pour/pour-geom.js?v=136"></script>
+<script src="packages/engines/pour/pour-parser.js?v=136"></script>
+<script src="packages/engines/pour/pour-trace-margin.js?v=136"></script>
+<script src="packages/engines/pour/pour-hdi-association.js?v=136"></script>
+<script src="packages/engines/pour/pour-engine.js?v=136"></script>
+<script src="packages/pages/unified/unified-constraint-parse.js?v=136"></script>
+<script src="packages/pages/unified/unified-defaults.js?v=136"></script>
+<script src="packages/pages/unified/unified-state.js?v=136"></script>
+<script src="packages/pages/unified/unified-data-ingest.js?v=136"></script><script src="packages/pages/unified/unified-trace-table.js?v=136"></script>
+<script src="packages/pages/unified/unified-sample-data.js?v=136"></script>
+<script src="packages/pages/unified/unified-rules-constraint.js?v=136"></script>
+<script src="packages/pages/unified/unified-rules-dfm.js?v=136"></script>
+<script src="packages/pages/unified/unified-fanout-manual.js?v=136"></script><script src="packages/pages/unified/unified-fanout-library.js?v=136"></script>
+<script src="packages/pages/unified/unified-fanout-safety.js?v=136"></script><script src="packages/pages/unified/unified-fanout-batch.js?v=136"></script>
+<script src="packages/pages/unified/unified-fanout-naming.js?v=136"></script>
+<script src="packages/pages/unified/unified-fanout-viewer.js?v=136"></script>
+<script src="packages/pages/unified/unified-fanout-io.js?v=136"></script>
+<script src="packages/pages/unified/unified-rules-pour.js?v=136"></script>
+<script src="packages/pages/unified/unified-rules-render.js?v=136"></script>
+<script src="packages/pages/unified/unified-trace-analysis.js?v=136"></script><script src="packages/pages/unified/unified-trace-metrics.js?v=136"></script><script src="packages/pages/unified/unified-trace-single-import.js?v=136"></script><script src="packages/pages/unified/unified-trace-diff.js?v=136"></script><script src="packages/pages/unified/unified-trace-single-editor.js?v=136"></script>
+<script src="packages/pages/unified/unified-pour-results.js?v=136"></script>
+<script src="packages/pages/unified/unified-dfm-padstack.js?v=136"></script><script src="packages/pages/unified/unified-dfm-single-import.js?v=136"></script><script src="packages/pages/unified/unified-dfm-safety.js?v=136"></script><script src="packages/pages/unified/unified-run-safety.js?v=136"></script><script src="packages/pages/unified/unified-runner.js?v=136"></script>
+<script src="packages/pages/unified/unified-dashboard.js?v=136"></script>
+<script src="packages/pages/unified/unified-canvas-viewer.js?v=136"></script>
+<script src="packages/pages/unified/unified-master-rules.js?v=136"></script><script src="packages/pages/unified/unified-pour-import.js?v=136"></script><script src="packages/pages/unified/unified-rules-io.js?v=136"></script>
+<script src="packages/pages/unified/unified-report-export.js?v=136"></script>
+<script src="packages/pages/unified/unified-bootstrap.js?v=136"></script>
+<script src="packages/shared/eda-tooltip.js?v=136"></script>
+<script src="packages/shared/eda-shell.js?v=136"></script>
+<script src="packages/shared/ui-prefs.js?v=136"></script>
 </body>
 </html>

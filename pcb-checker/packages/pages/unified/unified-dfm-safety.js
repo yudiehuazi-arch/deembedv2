@@ -16,9 +16,59 @@ const UnifiedDfmSafety = (() => {
       dfm[key] = n;
     });
     Object.assign(dfm, {mode:$('selDfmMode').value, netScope:$('selDfmNetScope').value,
-      padShape:$('selUnifiedPadShape').value, layerRules:UnifiedDfmLayerRules.rows, padstackRules:UnifiedDfmPadstack.capture()});
+      padShape:$('selUnifiedPadShape').value, layerFilter:$('inpDfmTraceLayer').value.trim(), layerRules:UnifiedDfmLayerRules.rows, padstackRules:UnifiedDfmPadstack.capture()});
     UnifiedMasterRules.prepare({dfm});
     return dfm;
+  }
+  // 漏读或截断任一 Via 都可能遗漏间距缺陷，不得用剩余孔给出通过。
+  function viaInputError(text, parsed, scale) {
+    const blocks = String(text || '').match(/^[ \t]*Item\s+\d+[^\r\n]*(?:\r?\n|$)[\s\S]*?(?=^[ \t]*Item\s+\d+\b|$(?![\s\S]))/gim) || [];
+    const vias = blocks.filter(block => /<\s*Via\s*>/i.test(block.split(/\r?\n/, 1)[0]));
+    if (vias.length !== parsed.length) return '存在未解析的 Via，DFM 未检查';
+    const num = '[-+]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][-+]?\\d+)?';
+    const xy = new RegExp('^[ \\t]*Origin-xy[ \\t]*:[ \\t]*\\[[ \\t]*(' + num + ')[ \\t]*,[ \\t]*(' + num + ')[ \\t]*\\]', 'im');
+    for (let i = 0; i < vias.length; i++) {
+      const m = vias[i].match(xy), origin = parsed[i].origin;
+      if (!m || !origin || !origin.every(Number.isFinite) ||
+          Number(m[1]) * scale !== origin[0] || Number(m[2]) * scale !== origin[1]) return 'Via 坐标无效或未完整解析，DFM 未检查';
+    }
+    return '';
+  }
+  // 校核每个走线几何行与实际解析结果；解析器漏段、截断或数值前缀解析都不能判整项通过。
+  function traceInputError(text, parsed, scale = 1) {
+    const blocks = String(text || '').match(/^[ \t]*Item\s+\d+[^\r\n]*(?:\r?\n|$)[\s\S]*?(?=^[ \t]*Item\s+\d+\b|$(?![\s\S]))/gim) || [];
+    const relevant = blocks.filter(b => /<\s*(?:Trace(?:\s+Seg)?|Seg)\s*>/i.test(b.split(/\r?\n/,1)[0]));
+    const num = '[-+]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][-+]?\\d+)?';
+    const xy = '\\[\\s*(' + num + ')\\s*,\\s*(' + num + ')\\s*\\]';
+    const segment = new RegExp('^\\s*(?:Seg(?:ment)?|Arc\\s+seg)\\s*:\\s*xy\\s*'+xy+'\\s*xy\\s*'+xy+'(?:\\s+arc\\s+xy\\s*'+xy+'\\s+radius\\s*('+num+')(?:\\s+(CW|CCW))?)?\\s+width\\s*(?:\\(\\s*('+num+')\\s*\\)|('+num+'))\\s*$', 'i');
+    const center = new RegExp('^\\s*Center-xy\\s*:\\s*'+xy+'\\s*Radius\\s*\\(\\s*('+num+')\\s*\\)(?:\\s*(CW|CCW))?\\s*$', 'i');
+    let count = 0;
+    for (const block of relevant) {
+      const parts = block.split(/(?=^[ \t]*(?:Seg(?:ment)?|Arc\s+seg)\s*:)/im).slice(1);
+      const lines = parts.map(part => part.split(/\r?\n/,1)[0]);
+      const isolated = DfmCheck.parseDfmItems(block).traces;
+      if (!lines.length || lines.length !== isolated.length) return '走线段未完整解析，DFM 未检查';
+      for (let i = 0; i < lines.length; i++) {
+        const m = lines[i].match(segment), trace = isolated[i];
+        if (!m) return '走线几何无效或未完整解析，DFM 未检查';
+        const nums = [m[1],m[2],m[3],m[4],m[9] || m[10]].map(Number);
+        if (!nums.every(Number.isFinite) || nums[4] <= 0 ||
+            nums.some((n,j) => n !== [trace.p1[0],trace.p1[1],trace.p2[0],trace.p2[1],trace.width][j])) return '走线坐标或线宽无效或未完整解析，DFM 未检查';
+        const arcLine = /^\s*Arc\s+seg/i.test(lines[i]);
+        const centers = parts[i].split(/\r?\n/).filter(line => /^\s*Center-xy\s*:/i.test(line));
+        if (arcLine || m[5] != null || centers.length) {
+          const c = m[5] != null ? [m[5],m[6],m[7],m[8]] : centers.length === 1 ? (centers[0].match(center) || []).slice(1) : [];
+          if (trace.kind !== 'arc' || c.length < 3 || !c.slice(0,3).map(Number).every(Number.isFinite) || Number(c[2]) <= 0 ||
+              Number(c[0]) !== trace.center[0] || Number(c[1]) !== trace.center[1] || Number(c[2]) !== trace.radius || (c[3] && c[3].toUpperCase() !== trace.dir)) return '走线圆弧未完整解析，DFM 未检查';
+          const radius = Number(c[2]), epsilon = Math.max(0.01 / scale, radius * 0.00001);
+          if (Math.abs(Math.hypot(nums[0]-Number(c[0]),nums[1]-Number(c[1]))-radius) > epsilon ||
+              Math.abs(Math.hypot(nums[2]-Number(c[0]),nums[3]-Number(c[1]))-radius) > epsilon ||
+              (nums[0] === nums[2] && nums[1] === nums[3])) return '走线圆弧半径或端点不一致，DFM 未检查';
+        } else if (trace.kind !== 'line') return '走线类型无效，DFM 未检查';
+      }
+      count += isolated.length;
+    }
+    return count === parsed.length ? '' : '走线数量不一致，DFM 未检查';
   }
   function prepareImport(data) {
     if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('DFM 规则必须是对象');
@@ -34,11 +84,12 @@ const UnifiedDfmSafety = (() => {
     const aliases = {gndAirgap:['gndAirgap','minClearanceGnd'], signalAirgap:['signalAirgap','minClearanceSignal'],
       padPairAirgap:['padPairAirgap','minClearancePadPair'], gndPadDiam:['gndPadDiam','gndPadDiameter'],
       signalPadDiam:['signalPadDiam','signalPadDiameter'], gndFirstDrill:['gndFirstDrill','firstDrill'], signalFirstDrill:['signalFirstDrill','firstDrill']};
-    Object.keys(ids).concat(['mode','netScope','padShape','layerRules','padstackRules']).forEach(key => {
+    Object.keys(ids).concat(['mode','netScope','padShape','layerFilter','layerRules','padstackRules']).forEach(key => {
       const names = aliases[key] || [key];
       for (const name of names) if (src[name] != null) { dfm[key] = src[name]; break; }
     });
     if (!Object.keys(dfm).length) throw new Error('没有可导入的 DFM 规则');
+    if (data.kind === 'pcb-dfm-rules' && [2,3,4].includes(data.version) && !Object.prototype.hasOwnProperty.call(dfm,'layerFilter')) dfm.layerFilter='';
     const newKeys = ['minCenterDistanceSameNet','minCenterDistanceDiffNet','padstackRules'];
     if (data.kind === 'pcb-dfm-rules' && data.version === 4 && newKeys.some(k => !Object.prototype.hasOwnProperty.call(dfm,k))) throw new Error('DFM 快照缺少孔中心距或 Padstack 配置');
     if (data.kind === 'pcb-dfm-rules' && (data.version === 2 || data.version === 3)) {
@@ -49,7 +100,7 @@ const UnifiedDfmSafety = (() => {
     UnifiedMasterRules.prepare({dfm});
     return dfm;
   }
-  return {capture, prepareImport};
+  return {capture, prepareImport, viaInputError, traceInputError};
 })();
 
 function unifiedDfmCenterResult(d) {

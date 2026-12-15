@@ -2,7 +2,7 @@
 const UnifiedRunSafety = (() => {
   let snapshot = null;
   function fingerprint() {
-    const controls = [...document.querySelectorAll('#tabRules input:not([type=file]), #tabRules select, #tabRules textarea, #gridCategorizedDataBoxes select')]
+    const controls = [...document.querySelectorAll('#tabRules input:not([type=file]), #tabRules select, #tabRules textarea, #gridCategorizedDataBoxes select, #traceTableHeader')]
       .map(el => [el.id, el.type === 'checkbox' || el.type === 'radio' ? el.checked : el.value]);
     return JSON.stringify([State.rules, UnifiedDfmLayerRules.rows, controls]);
   }
@@ -39,7 +39,7 @@ const UnifiedRuleReadSafety = (() => {
   function fingerprint(group) {
     if (group === 'master') return JSON.stringify([State.rules, State.fanoutExplicitlyCleared, UnifiedDfmLayerRules.rows, controls(document.getElementById('tabRules'))]);
     const rules = {
-      trace: () => State.rules.traceLayers,
+      trace: () => [State.rules.traceLayers, State.rules.traceSingle],
       constraint: () => State.rules.constraintSets,
       dfm: () => [State.rules.dfm, State.rules.dfmPadstackRules, UnifiedDfmLayerRules.rows],
       fanout: () => [State.rules.fanoutSchemes, State.fanoutExplicitlyCleared],

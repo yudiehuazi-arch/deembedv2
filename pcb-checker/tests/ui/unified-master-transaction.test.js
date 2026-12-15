@@ -6,7 +6,7 @@ const {openPage,tick}=require('../helpers/open-page');
  const {w,d}=c; w.TextDecoder=TextDecoder;let alerts=[];w.alert=x=>alerts.push(String(x));const $=id=>d.getElementById(id);
  const upload=async obj=>{w.handleRulesFile({target:{files:[new w.File([JSON.stringify(obj)],'snapshot.json')],value:''}});await tick(100)};
  try {
-  const values={cfgDiffLayerTol:'0.123456789012345',cfgDiffTol:'1.23456789012345',cfgAntiPadTol:'0.7',cfgPourSmallArea:'0',cfgPourMinArc:'0',
+  const values={cfgDiffLayerTol:'0.123456789012345',cfgDiffTol:'1.23456789012345',cfgAntiPadTol:'0.7',cfgConstraintPosTol:'0.25',cfgPourSmallArea:'0',cfgPourMinArc:'0',
    cfgLayerCount:'',inpThresholdGnd:'3.4',inpThresholdSignal:'5.1',inpThresholdPadPair:'0',inpGndPadDiam:'8.2',inpSignalPadDiam:'9.1',
    inpGndDrillDiam:'3.2',inpSignalDrillDiam:'3.4',inpUnifiedGndPadW:'10.1',inpUnifiedGndPadH:'11.2',inpUnifiedSigPadW:'12.3',inpUnifiedSigPadH:'13.4',
    inpUnifiedPadCorner:'0.25',inpUnifiedPadRot:'-45',cfgGeomTol:'0.2',cfgCenterDistTol:'0',selDfmMode:'center_to_trace',selDfmNetScope:'all_net',selUnifiedPadShape:'roundrect',cfgRedundantPolicy:'ALLOW_ANY'};

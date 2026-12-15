@@ -147,7 +147,7 @@
         (skippedNonTrace ? ' / 跳过非走线元素 ' + skippedNonTrace + ' 项' : '') +
         (mismatch ? ' · 声明与解析块数不一致' : '');
     } else {
-      $('hdrMeta').textContent = (S.fileName || '') + ' · 解析 ' + S.records.length + ' 条记录 / ' + S.netLens.size + ' 个网络';
+      $('hdrMeta').textContent = (S.fileName || '') + ' · 解析 ' + S.records.length + ' 条记录 / ' + S.netLens.size + ' 个网络' + (S.grid.invalidHeader ? ' · 表头引号无效，无法解析' : S.grid.rows.length > S.records.length ? ' · 跳过 ' + (S.grid.rows.length - S.records.length) + ' 行，请核对无效引号、列数和网络' : '');
     }
     S.checkRes = null;
     S.diffDone = false;

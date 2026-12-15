@@ -35,6 +35,13 @@ const UnifiedPourImport = (() => {
       const list = copyArray(data.specialShapeTemplates, '异型铜皮模板'), unit = radiusUnit(data, list);
       list.forEach(t => {
         if (t.rawShapeUnit != null && t.rawShapeUnit !== '') PourChecker.pourUnitToMil(t.rawShapeUnit);
+        // 单项页以保存的 Shape 原文重建几何和 Item 数，不沿用可能过期的快照计数。
+        if (t.rawShapeText) {
+          const shapes = PourChecker.parsePcbElements(t.rawShapeText, t.rawShapeUnit || 'mil').shapes;
+          if (!shapes.length) throw new Error('模板「' + (t.name || '') + '」Shape 文本无效');
+          const shape = PourChecker.composeShapeItems(shapes);
+          if (shape) { t.shape = shape; t.shapeItemCount = shape.itemCount || 1; }
+        }
         PourThresholds.value(t.expectedArea, '异型模板面积');
         PourThresholds.value(t.areaTolerance, '异型模板面积容差');
         ['differentialCenterDistance', 'hdiSearchRadiusMm', 'expectedArea', 'areaTolerance'].forEach(key => {

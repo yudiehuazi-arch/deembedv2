@@ -9,7 +9,7 @@ function unifiedPourPendingMessages() {
 }
 function unifiedUncheckedModules() {
   return [['trace', '走线检查'], ['copper', '约束检查'], ['dfm', '加工能力检查'], ['fanout', '扇出检查']]
-    .filter(([key]) => State.results[key].unchecked || (key === 'trace' && State.results.trace.uncheckedCount))
+    .filter(([key]) => State.results[key].unchecked || (['trace','dfm'].includes(key) && State.results[key].uncheckedCount))
     .map(([key, name]) => ({ name, reason: State.results[key].uncheckedReason || '没有可判定的检查项' }));
 }
 function unifiedCopperPending() {
