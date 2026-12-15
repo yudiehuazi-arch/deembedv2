@@ -16,7 +16,7 @@ recs.forEach((r,i)=>{const fail=single.recViol.get(r.idx);assert.strictEqual(row
 $('traceMap_length').value='';$('traceMap_length').dispatchEvent(new w.Event('change',{bubbles:true}));assert(w.State.results.trace.unchecked);assert.strictEqual(w.State.results.trace.checks.length,0);
 w.runMasterInspection();assert(!w.State.results.trace.checks.some(r=>r.item==='差分总线长差'));assert(w.State.results.trace.uncheckedCount>0);
 $('traceMap_length').value='3';w.runMasterInspection();const id=w.State.results.trace.checks[0].id;w.State.allChecks=w.State.results.trace.checks;let notice='';w.showToast=x=>notice=x;w.locateDefectInCanvas('trace',id);assert.match(notice,/无法空间定位/); // no fabricated coordinates
-const old=w.State.dataInputs.trace.text;w.applyCategoryTxtData('trace','Item 1 < Trace >\nNet: X',['x.txt'],20,true);assert.strictEqual(w.State.dataInputs.trace.text,old);assert(alerts.some(x=>/不能追加/.test(x)));
+const old=w.State.dataInputs.trace.text;w.applyCategoryTxtData('trace','Item 1 < Trace >\nNet: X',['x.txt'],20,true);assert.strictEqual(w.State.dataInputs.trace.text,old);assert(alerts.some(x=>/包含 Item/.test(x)));
 // 自动映射与无表头，以及非法数字不被 parseFloat 宽松接受。
 $('traceTableHeader').checked=false;$('tracePasteText').value='A_P Top 5 10\nA_N Top 6 12oops';w.eval('UnifiedTraceTable.paste()');rows=w.State.results.trace.checks;assert(rows.some(r=>r.target==='A_P'&&r.item==='总线长'));assert(!rows.some(r=>r.target==='A_N'&&r.item==='总线长'));assert(!rows.some(r=>r.item==='差分总线长差'));
 // 无映射、重复映射、正确和错误的 CSV 引号。
@@ -33,7 +33,13 @@ $('dataUnit_trace').value='mil';
 // UTF-8 / GBK 实际文件读取和多文件混合拒绝。
 const utf=new w.File(['Net,Layer,Width,Length\nUTF_P,Top,5,10'],'trace.csv');w.readCategoryTxtFiles('trace',[utf]);await tick(100);assert(w.State.dataInputs.trace.text.includes('UTF_P'));
 const gb=new w.File([new Uint8Array(Buffer.from('cdf8c2e72cb2e32ccfdfbfed2ccfdfb3a40ad6d0cec45f502c546f702c352c3130','hex'))],'trace.log');w.readCategoryTxtFiles('trace',[gb]);await tick(100);assert(w.State.dataInputs.trace.text.includes('中文_P'));assert(w.State.results.trace.checks.some(r=>r.target==='中文_P'));
-const kept=w.State.dataInputs.trace.text;w.readCategoryTxtFiles('trace',[{name:'a.csv',content:csv},{name:'b.txt',content:'Item 1 < Trace >\nNet: X'}]);assert.strictEqual(w.State.dataInputs.trace.text,kept);assert(alerts.some(x=>/一个文件/.test(x)));
+// 同表头追加 / 多文件合并，重复表头不能成为走线记录；手动映射保留。
+$('tracePasteText').value='Net,Layer,Width,Length\nA,Top,5,10';w.eval('UnifiedTraceTable.paste()');$('traceMap_width').value='';
+w.readCategoryTxtFiles('trace',[{name:'b.csv',content:'Net,Layer,Width,Length\n"B,NET",Top,5,10'}],true);
+assert.strictEqual($('traceMap_width').value,'');assert.strictEqual(w.State.results.trace.checks.filter(x=>x.item==='总线长').length,2);assert(w.State.results.trace.checks.some(x=>x.target==='B,NET'));
+const before=w.State.dataInputs.trace.text;w.readCategoryTxtFiles('trace',[{name:'wrong.csv',content:'Layer,Net,Width,Length\nTop,C,5,10'}],true);assert.strictEqual(w.State.dataInputs.trace.text,before);assert(alerts.some(x=>/表头或列数不一致/.test(x)));
+w.readCategoryTxtFiles('trace',[{name:'a.csv',content:'Net,Layer,Width,Length\nA,Top,5,10'},{name:'b.csv',content:'Net,Layer,Width,Length\nB,Top,5,10'}]);assert.strictEqual(w.State.results.trace.checks.filter(x=>x.item==='总线长').length,2);
+const kept=w.State.dataInputs.trace.text;w.readCategoryTxtFiles('trace',[{name:'a.csv',content:csv},{name:'b.txt',content:'Item 1 < Trace >\nNet: X'}]);assert.strictEqual(w.State.dataInputs.trace.text,kept);assert(alerts.some(x=>/包含 Item/.test(x)));
 // 输入内容被安全渲染；清空隐藏映射。
 $('tracePasteText').value='Net,Layer,Width,Length\n<img src=x onerror=alert(1)>,Top,5,10';w.eval('UnifiedTraceTable.paste()');assert.strictEqual(d.querySelector('#traceTableEditor img'),null);
 w.clearCategoryData('trace');assert($('traceTableEditor').hidden);assert.deepStrictEqual(u.errors,[]);assert.deepStrictEqual(s.errors,[]);

@@ -100,7 +100,7 @@ function renderDataIngestionBoxes() {
         metaEl.textContent = `${slot.statsText || summarizeCategoryElements(k, slot.text)}${sizePart}`;
         metaEl.style.color = '#15803d';
       } else {
-        metaEl.textContent = k === 'trace' ? 'TXT / CSV / LOG / REP，表格单文件' : '仅 .txt，可多选合并';
+        metaEl.textContent = k === 'trace' ? 'TXT / CSV / LOG / REP，表格须同表头' : '仅 .txt，可多选合并';
         metaEl.style.color = '#94a3b8';
       }
     }
@@ -170,16 +170,21 @@ function readCategoryTxtFiles(catKey, fileList, appendMode = false) {
   // 替换/清空会作废旧读取；追加按用户操作顺序提交，不能按 IO 完成顺序覆盖。
   if (!appendMode || !DATA_CAT_PENDING[catKey]) cancelCategoryReads(catKey);
   const queue = DATA_CAT_PENDING[catKey];
-  const job = { append: appendMode, ready: false };
+  const job = { append: appendMode, ready: false, tableSettings: catKey === 'trace' ? UnifiedTraceTable.settings() : '' };
   queue.push(job);
   const finish = (results, error) => {
     if (DATA_CAT_PENDING[catKey] !== queue) return;
     job.error = error;
+    let combined = null;
+    if (results && catKey === 'trace' && results.some(r=>UnifiedTraceTable.looksLike(r.text)) && job.tableSettings !== UnifiedTraceTable.settings()) {
+      job.error=new Error('读取期间表格解析方式已改变，请重新导入'); results=null;
+    }
     if (results && catKey === 'trace' && results.length > 1 && results.some(r=>UnifiedTraceTable.looksLike(r.text))) {
-      job.error = new Error('表格走线数据每次只能导入一个文件，不支持与其他文件合并'); results = null;
+      try { combined=UnifiedTraceTable.combine(results.map(r=>r.text)); }
+      catch (e) { job.error=e; results=null; }
     }
     if (results) {
-      job.text = results.map(r => r.text).join('\n');
+      job.text = combined == null ? results.map(r => r.text).join('\n') : combined;
       job.names = results.map(r => r.name);
       job.bytes = results.reduce((sum, r) => sum + r.size, 0);
     }
@@ -204,10 +209,11 @@ function readCategoryTxtFiles(catKey, fileList, appendMode = false) {
 
 function applyCategoryTxtData(catKey, text, names, bytes, appendMode = false) {
   const prev = State.dataInputs[catKey];
+  let mergedText = (appendMode && prev && prev.text) ? (prev.text + '\n' + text) : text;
   if (catKey === 'trace' && appendMode && prev && prev.text && (UnifiedTraceTable.looksLike(prev.text) || UnifiedTraceTable.looksLike(text))) {
-    alert('表格走线数据不能追加或混合其他文件，请单独导入'); return;
+    try { mergedText=UnifiedTraceTable.combine([prev.text,text]); }
+    catch (e) { alert(e.message); return; }
   }
-  const mergedText = (appendMode && prev && prev.text) ? (prev.text + '\n' + text) : text;
   const mergedNames = (appendMode && prev && prev.fileNames && prev.fileNames.length)
     ? prev.fileNames.concat(names)
     : names;
