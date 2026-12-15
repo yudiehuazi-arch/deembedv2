@@ -77,6 +77,14 @@ const UnifiedMasterRules = (() => {
     const pour = UnifiedPourImport.prepare(pourInput);
     ['pourRule1', 'specialShapeTemplates', 'pourRule3'].forEach(key => { if (present(pour, key)) rules[key] = pour[key]; });
     stageFields(data, numbers, values); stageSwitches(data, switches, values);
+    if (present(data,'traceSuffixPairs') || present(data,'traceManualPairs')) {
+      const suffixes = present(data,'traceSuffixPairs') ? data.traceSuffixPairs : $('cfgTraceSuffixPairs').value;
+      const manual = present(data,'traceManualPairs') ? data.traceManualPairs : $('cfgTraceManualPairs').value;
+      UnifiedTraceDiff.validate(suffixes,manual);
+      values.cfgTraceSuffixPairs = suffixes; values.cfgTraceManualPairs = manual;
+    } else if (present(data,'traceLayers') && data.version && /^(?:2\.1|2\.2)-unified$/.test(data.version)) {
+      values.cfgTraceSuffixPairs = UnifiedTraceDiff.defaultSuffixes; values.cfgTraceManualPairs = '';
+    }
     if (data.kind === 'pcb-trace-rules' && Object.prototype.hasOwnProperty.call(data,'tol')) {
       if (unifiedFanoutTolerance(data.tol) === null) throw new Error('走线数值容差必须是有限非负数');
       values.cfgTraceTol = String(UnifiedTraceSingleImport.isSnapshot(data) ? UnifiedTraceSingleImport.tolerance(data) : data.tol);
@@ -146,6 +154,7 @@ const UnifiedMasterRules = (() => {
     const data = Object.assign({ version: '2.2-unified', internalUnit: 'mil', hdiRadiusUnit: 'mm', exportTime: new Date().toISOString() },
       captureMap(numbers), captureMap(switches, true), {
         layerCount: unifiedLayerCount(), layerCountAuto: layerCountRaw === '',
+        traceSuffixPairs:$('cfgTraceSuffixPairs').value, traceManualPairs:$('cfgTraceManualPairs').value,
         traceLayers: State.rules.traceLayers, constraintSets: State.rules.constraintSets, fanoutSchemes: State.rules.fanoutSchemes,
         pourRule1: State.rules.pourRule1, specialShapeTemplates: State.rules.specialShapeTemplates, pourRule3: State.rules.pourRule3,
         dfm: Object.assign(captureMap(dfmNumbers), { padRotation: finite($('inpUnifiedPadRot').value, '焊盘旋转角', true),

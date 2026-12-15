@@ -62,8 +62,21 @@ async function trace() {
       if (arcRows.length) {assert.strictEqual(arcRows.every(x=>x.pass),!(failure&&failure.radius),rec.item+' 半径');arcs+=arcRows.length;}
     }
     assert.deepStrictEqual([widths,lengths,arcs],[171,171,538]); assert.strictEqual(uw.State.results.trace.uncheckedCount,0);
+    // 综合差分阈值 1 mil = 单项页 25.4 µm，复用单项配对及数值引擎逐项对拍。
+    ud.getElementById('cfgCheckLayerDiff').checked=true; ud.getElementById('cfgCheckTotalDiff').checked=true;
+    ud.getElementById('cfgDiffLayerTol').value='1'; ud.getElementById('cfgDiffTol').value='1';
+    uw.State.rules.traceLayers.forEach(rule=>rule.diffLayerTol=1);
+    const diff=uw.runTraceEngine(uw.buildInspectionContext());
+    const pairs=w.TraceEngine.detectPairs([...app.S.netLens.keys()],[{pos:'_P',neg:'_N'},{pos:'+',neg:'-'}]).pairs;
+    for (const pair of pairs) {
+      const expected=w.TraceEngine.computePairDiff(pair,app.S.netLens,{layerTol:25.4,totalTol:25.4});
+      const rows=diff.filter(x=>x.target===`差分对 ${pair.pos} / ${pair.neg}`);
+      for (const layer of expected.rows) assert.strictEqual(rows.find(x=>x.item==='差分逐层线长差' && x.layer===layer.layer).pass,!layer.exceed,`${pair.base} ${layer.layer}`);
+      assert.strictEqual(rows.find(x=>x.item==='差分总线长差').pass,!expected.total.exceed,pair.base+' 总长');
+    }
+    assert.strictEqual(diff.filter(x=>x.item==='差分总线长差').length,pairs.length);
     assert.deepStrictEqual(c.errors, []); assert.deepStrictEqual(u.errors, []);
-    console.log(`PASS 真实走线 µm 单项与综合逐项对拍：${widths} 线宽、${lengths} 长度、${arcs} 圆弧；差分未启用`);
+    console.log(`PASS 真实走线 µm 单项与综合逐项对拍：${widths} 线宽、${lengths} 长度、${arcs} 圆弧、${pairs.length} 差分对；差分测试容差 25.4 µm`);
   } finally {c.close();u.close();}
 }
 

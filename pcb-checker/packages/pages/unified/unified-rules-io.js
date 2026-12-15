@@ -100,7 +100,10 @@ function exportTraceRulesPrompt() {
   const totalTol = unifiedFanoutTolerance($('cfgDiffTol')?.value);
   const traceTol = unifiedFanoutTolerance($('cfgTraceTol')?.value);
   if (traceTol === null || layerTol === null || totalTol === null || State.rules.traceLayers.some(r => r.diffLayerTol != null && unifiedFanoutTolerance(r.diffLayerTol) === null)) { alert('走线数值和差分容差必须是有限非负数，单位 mil'); return; }
+  try { UnifiedTraceDiff.validate($('cfgTraceSuffixPairs').value,$('cfgTraceManualPairs').value); }
+  catch (error) { alert('差分配置无效: ' + error.message); return; }
   const data = {
+    traceSuffixPairs:$('cfgTraceSuffixPairs').value, traceManualPairs:$('cfgTraceManualPairs').value,
     kind: 'pcb-trace-rules',
     version: 5,
     tol: traceTol,
@@ -143,6 +146,11 @@ function handleTraceRulesFile(e) {
       ['tol','diffLayerTol','diffTotalTol','diffTol'].forEach(key => { if (Object.prototype.hasOwnProperty.call(r,key) && unifiedFanoutTolerance(r[key]) === null) throw new Error(key + '必须是有限非负数'); });
       ['checkLayerDiff','checkTotalDiff'].forEach(key => { if (Object.prototype.hasOwnProperty.call(r,key) && typeof r[key] !== 'boolean') throw new Error(key + '必须是布尔值'); });
       const newRules = parseTraceRulesJson(r);
+      let pairing;
+      if (r.kind === 'pcb-trace-rules' && r.version === 5) {
+        pairing = {suffixes:r.traceSuffixPairs ?? UnifiedTraceDiff.defaultSuffixes, manual:r.traceManualPairs ?? ''};
+        UnifiedTraceDiff.validate(pairing.suffixes,pairing.manual);
+      }
       if (newRules.some(rule => rule.diffLayerTol != null && unifiedFanoutTolerance(rule.diffLayerTol) === null)) throw new Error('分层差分容差必须是有限非负数');
       const explicitRules = Array.isArray(r) || ['rules','traceLayers','layers','layerRules'].some(key => Object.prototype.hasOwnProperty.call(r,key));
       if (!explicitRules && !newRules.length) throw new Error('未找到走线分层规则');
@@ -157,6 +165,7 @@ function handleTraceRulesFile(e) {
       if (r.diffTol != null && $('cfgDiffTol')) $('cfgDiffTol').value = r.diffTol;
       if (r.checkLayerDiff != null && $('cfgCheckLayerDiff')) $('cfgCheckLayerDiff').checked = !!r.checkLayerDiff;
       if (r.checkTotalDiff != null && $('cfgCheckTotalDiff')) $('cfgCheckTotalDiff').checked = !!r.checkTotalDiff;
+      if (pairing) { $('cfgTraceSuffixPairs').value = pairing.suffixes; $('cfgTraceManualPairs').value = pairing.manual; }
 
       renderRulesUI();
       if (State.rawText) runMasterInspection();

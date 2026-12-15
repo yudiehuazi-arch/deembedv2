@@ -1,20 +1,39 @@
 /* 综合差分：按单项页原始层名比较，并对缺失长度和歧义保留保护。 */
 const UnifiedTraceDiff = (() => {
-  function pairGroups(traces, metrics, text) {
-    const pairs = new Map(), lengths = new Map([...metrics.lengths].map(([key, values]) => [key,values.slice()]));
+  const defaultSuffixes = '_P,_N;+,-';
+  function parsePairs(text, separator, label) {
+    if (typeof text !== 'string') throw new Error(label + '必须是文本');
+    return text.split(separator).filter(part => part.trim()).map(part => {
+      const pair = part.split(/[,，\t]/).map(x=>x.trim());
+      if (pair.length !== 2 || !pair[0] || !pair[1] || pair[0] === pair[1]) throw new Error(label + '每组必须填写两个不同的值');
+      return {pos:pair[0],neg:pair[1]};
+    });
+  }
+  function validate(suffixes, manual) {
+    const suffixPairs = parsePairs(suffixes, /[;；\n]+/, '差分后缀');
+    const manualPairs = parsePairs(manual, /\r?\n/, '手动差分对');
+    const used = new Set();
+    for (const pair of manualPairs) {
+      if (used.has(pair.pos) || used.has(pair.neg)) throw new Error('手动差分网络不能重复使用');
+      used.add(pair.pos); used.add(pair.neg);
+    }
+    return {suffixPairs, manualPairs, used};
+  }
+  function pairGroups(traces, metrics, text, config) {
+    const byName = new Map(), lengths = new Map([...metrics.lengths].map(([key, values]) => [key,values.slice()]));
     const strict = metrics.recognized > 0 || /^\s*Item\s+\d+/im.test(text || '');
     traces.forEach(t => {
-      const name = String(t.net || ''), match = name.match(/^(.*?)[._]?([PN])$/i);
+      const name = String(t.net || '');
       const key = JSON.stringify([String(t.id),t.net,t.layer]);
       const values = lengths.get(key), length = strict ? (values && values.length ? values.shift() : NaN) : t.length / (metrics.scale || 1);
-      if (!match || !match[1]) return;
-      const base = match[1], polarity = match[2].toUpperCase();
-      if (!pairs.has(base)) pairs.set(base,{base, P:new Map(), N:new Map()});
-      const side = pairs.get(base)[polarity];
-      if (!side.has(name)) side.set(name,[]);
-      side.get(name).push({layer:t.layer, length});
+      if (!byName.has(name)) byName.set(name,[]);
+      byName.get(name).push({layer:t.layer,length});
     });
-    return pairs;
+    const auto = TraceEngine.detectPairs([...byName.keys()].filter(name => !config.used.has(name)),config.suffixPairs);
+    const pairs = config.manualPairs.concat(auto.pairs), missing = pairs.filter(p => !byName.has(p.pos) || !byName.has(p.neg)).length;
+    return {pending:missing + auto.ambiguous.length, pairs:pairs.filter(p => byName.has(p.pos) && byName.has(p.neg)).map(p => ({
+      base:JSON.stringify([p.pos,p.neg]), pos:p.pos, neg:p.neg, P:byName.get(p.pos), N:byName.get(p.neg)
+    }))};
   }
   function layerGroups(p, n) {
     const layers = new Map();
@@ -61,11 +80,13 @@ const UnifiedTraceDiff = (() => {
   function run(traces,metrics,text,options) {
     const result = {checks:[],pending:0};
     if (!options.layer && !options.total) return result;
-    pairGroups(traces,metrics,text).forEach(pair => {
-      if (!pair.P.size || !pair.N.size) return; // 仅凭末尾 P/N 不能认定未配对网络是差分。
-      if (pair.P.size !== 1 || pair.N.size !== 1) { result.pending++; return; }
-      const p = [...pair.P.values()][0], n = [...pair.N.values()][0];
-      const label = `差分对 ${[...pair.P.keys()][0]} / ${[...pair.N.keys()][0]}`;
+    let config;
+    try { config = validate($('cfgTraceSuffixPairs').value, $('cfgTraceManualPairs').value); }
+    catch (_) { result.pending++; return result; }
+    const groups = pairGroups(traces,metrics,text,config); result.pending += groups.pending;
+    groups.pairs.forEach(pair => {
+      const p = pair.P, n = pair.N;
+      const label = `差分对 ${pair.pos} / ${pair.neg}`;
       if (options.layer) layerGroups(p,n).forEach(group => {
         const row = layerCheck(pair.base,label,group,options.layerTol,metrics.scale || 1);
         if (row) {
@@ -77,11 +98,10 @@ const UnifiedTraceDiff = (() => {
         const row = totalCheck(pair.base,label,p,n,options.totalTol,metrics.scale || 1);
         if (row) {
           result.checks.push(row);
-          if (row.missing) result.checks.push(Object.assign({},row,{id:JSON.stringify(['diff-layer-mismatch',pair.base,group.alias]),item:'差分层分布一致性',pass:false,deviation:row.missing,reason:`层分布不一致：${row.missing}`}));
         } else result.pending++;
       }
     });
     return result;
   }
-  return {run};
+  return {run, validate, defaultSuffixes};
 })();

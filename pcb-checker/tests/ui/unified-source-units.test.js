@@ -16,7 +16,7 @@ const assert=require('assert');const {openPage,tick}=require('../helpers/open-pa
   const text=data(scale);for(const key of ['constraint','dfmFanout','pour'])w.State.dataInputs[key].text=text;
   const ctx=w.buildInspectionContext();
   const board=w.CopperCheck.parseBoardItems(text,unit);const via=board.find(x=>x.type==='via');assert(Math.abs(via.origin[0]-10)<1e-7,unit+' constraint');
-  const orig=w.DfmCheck.parseDfmItems;let dfm;w.DfmCheck.parseDfmItems=(txt,opts)=>{dfm=orig(txt,opts);return dfm};const dr=w.runDfmEngine(ctx);w.DfmCheck.parseDfmItems=orig;
+  const orig=w.DfmCheck.parseDfmItems;let dfm;w.DfmCheck.parseDfmItems=(txt,opts)=>{const parsed=orig(txt,opts);if(opts)dfm=parsed;return parsed};const dr=w.runDfmEngine(ctx);w.DfmCheck.parseDfmItems=orig;
   assert(dfm.vias.length);assert(Math.abs(dfm.vias[0].origin[0]-10)<1e-7,unit+' dfm');
   const missingDrill=w.DfmCheck.parseDfmItems(text.replace(/Circle Drill: [^\n]+/g,''),{sourceScale:scale});
   assert(Math.abs(missingDrill.vias[0].finishDrill-3.94)<1e-10,unit+' 默认完成孔径应按 mil，不能二次缩放');
