@@ -50,7 +50,7 @@ function buildInspectionContext() {
 
   State.rawText = nonEmptyTexts.join('\n');
 
-  const parsedTrace = unifiedDataUnit('trace') ? parsePcbElementsSafe(tTrace) : parsePcbElementsSafe('');
+  const parsedTrace = unifiedDataUnit('trace') ? parsePcbElementsSafe(tTrace, unifiedDataUnit('trace')) : parsePcbElementsSafe('');
   const parsedConstraint = unifiedDataUnit('constraint') ? parsePcbElementsSafe(tConstraint, unifiedDataUnit('constraint')) : parsePcbElementsSafe('');
   const parsedDfmFanout = unifiedDataUnit('dfmFanout') ? parsePcbElementsSafe(tDfmFanout, unifiedDataUnit('dfmFanout')) : parsePcbElementsSafe('');
   const parsedPour = unifiedDataUnit('pour') ? parsePcbElementsSafe(tPour, unifiedDataUnit('pour')) : parsePcbElementsSafe('');
@@ -80,13 +80,14 @@ function runTraceEngine(ctx) {
   const globalDiffLayerTol = unifiedNonnegativeOrDefault('cfgDiffLayerTol', 0.5);
 
   // 单项页以 Item 为单位检查，不能把同网同层的不同 Item 拼接。
-  const metrics = UnifiedTraceMetrics.run(tTrace, parsedTrace.traces);
+  const metrics = UnifiedTraceMetrics.run(tTrace, parsedTrace.traces, PourChecker.pourUnitToMil(unifiedDataUnit('trace')));
   traceChecks.push(...metrics.checks);
   unsupportedGroups = metrics.pending;
   if (!metrics.recognized && tTrace) {
     unsupportedGroups = 0;
     // 非 Item 格式仅在记录与线宽完整时逐条检查。
     parsedTrace.traces.forEach((t,index) => {
+      if (unifiedDataUnit('trace') !== 'mil') { uncheckedGroups++; return; }
       const rule = findUnifiedTraceLayerRule(t.layer, State.rules.traceLayers);
       if (rule && (String(rule.lenRange || '').trim() || String(rule.specificRule || '').trim() || rule.minArc != null)) unsupportedGroups++;
       const widths = t.segments && t.segments.length ? t.segments.map(s => s.width) : [t.width];

@@ -8,7 +8,7 @@ const DATA_CAT_PENDING = Object.create(null);
 // 各数据框的所有追加文件共用一个源单位；规则及结果仍以 mil 为准。
 function unifiedDataUnit(category) {
   const unit = $(`dataUnit_${category}`)?.value;
-  const allowed = category === 'trace' ? ['mil'] : category === 'constraint' ? ['mil','micron','mm'] : ['mil','micron','mm','inch','cm'];
+  const allowed = category === 'trace' ? ['mil','micron'] : category === 'constraint' ? ['mil','micron','mm'] : ['mil','micron','mm','inch','cm'];
   return allowed.includes(unit) ? unit : '';
 }
 function onUnifiedDataUnitChange(category) {

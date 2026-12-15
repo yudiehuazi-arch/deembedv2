@@ -161,7 +161,8 @@ function normalizeTraceRule(item, layerName) {
     lenRange: lenRange,
     diffLayerTol: diffLayerTol,
     specificRule: specificRule,
-    minArc: minArc == null ? null : minArc
+    minArc: minArc == null ? null : minArc,
+    ...(item.source && typeof item.source === 'object' && !Array.isArray(item.source) ? {source:item.source} : {})
   };
 }
 

@@ -38,17 +38,33 @@ async function copper() {
 async function trace() {
   const names = ['Data_01_trace.txt', 'rule_json_01-trace.json'];
   if (!available(names)) return console.log('SKIP 真实走线数据或规则未提供');
-  const c=openPage('index.html',{syncCheck:true}); await tick(100);
+  const c=openPage('index.html',{syncCheck:true}), u=openPage('unified.html',{syncCheck:true}); await tick(100);
   try {
-    const {w,d}=c, app=w.TraceApp, rules=json(names[1]);
-    app.S.rawText=text(names[0]); app.S.fileName=names[0]; app.handleText(); app.applyRulePack(rules);
-    // 用户确认源单位为 µm；快照中的 mil 标记不能代表实际单位。
+    const {w,d}=c, app=w.TraceApp, rules=json(names[1]), raw=text(names[0]), uw=u.w, ud=u.d;
+    app.S.rawText=raw; app.S.fileName=names[0]; app.handleText(); app.applyRulePack(rules);
+    // 用户确认数据和规则源单位为 µm，明确覆盖附件中错误的 mil 标记。
     d.getElementById('selUnit').value='micron'; d.getElementById('selUnit').dispatchEvent(new w.Event('change'));
     w.runCheck(); assert(app.S.checkRes); assert.strictEqual(app.S.unit,'micron');
     assert.strictEqual(app.S.records.length,171); assert.strictEqual(app.S.checkRes.recViol.size,121);
-    assert.deepStrictEqual(c.errors, []);
-    console.log('PASS 真实走线单项页按 µm 运行；综合页目前不支持此源单位');
-  } finally {c.close();}
+    ud.getElementById('dataUnit_trace').value='micron'; ud.getElementById('cfgTraceImportUnit').value='micron';
+    ud.getElementById('cfgCheckLayerDiff').checked=false; ud.getElementById('cfgCheckTotalDiff').checked=false;
+    uw.handleTraceRulesFile({target:{files:[new uw.File([JSON.stringify(rules)],'trace.json')],value:''}}); await tick(100);
+    assert.strictEqual(Number(ud.getElementById('cfgTraceTol').value),rules.tol*(1/25.4));
+    uw.State.dataInputs.trace.text=raw;
+    const result=uw.runTraceEngine(uw.buildInspectionContext()); let widths=0,lengths=0,arcs=0;
+    for (const rec of app.S.records) {
+      const failure=app.S.checkRes.recViol.get(rec.idx), rows=result.filter(x=>String(x.objId)===String(rec.item));
+      for (const row of rows) {
+        if (row.item==='出线层线宽组合顺序') {assert.strictEqual(row.pass,!(failure&&failure.width),rec.item+' 线宽'); widths++;}
+        if (row.item==='总线长') {assert.strictEqual(row.pass,!(failure&&failure.length),rec.item+' 长度'); lengths++;}
+      }
+      const arcRows=rows.filter(x=>x.item==='最小圆弧半径'||x.item==='圆弧半径');
+      if (arcRows.length) {assert.strictEqual(arcRows.every(x=>x.pass),!(failure&&failure.radius),rec.item+' 半径');arcs+=arcRows.length;}
+    }
+    assert.deepStrictEqual([widths,lengths,arcs],[171,171,538]); assert.strictEqual(uw.State.results.trace.uncheckedCount,0);
+    assert.deepStrictEqual(c.errors, []); assert.deepStrictEqual(u.errors, []);
+    console.log(`PASS 真实走线 µm 单项与综合逐项对拍：${widths} 线宽、${lengths} 长度、${arcs} 圆弧；差分未启用`);
+  } finally {c.close();u.close();}
 }
 
 async function dfm() {

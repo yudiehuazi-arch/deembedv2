@@ -224,8 +224,9 @@ function deletePourRule3(i) {
 
 function extractLayerCombosFromData() {
   const traceTxt = (State.dataInputs && State.dataInputs.trace && State.dataInputs.trace.text) ? State.dataInputs.trace.text.trim() : '';
+  if (traceTxt && !unifiedDataUnit('trace')) { alert('请先确认走线源数据单位'); return; }
   const parsedTraceOnly = (traceTxt && typeof PourChecker !== 'undefined' && PourChecker.parsePcbElements)
-    ? PourChecker.parsePcbElements(traceTxt)
+    ? PourChecker.parsePcbElements(traceTxt, unifiedDataUnit('trace'))
     : null;
   const traces = (parsedTraceOnly && parsedTraceOnly.traces.length) ? parsedTraceOnly.traces : State.elements.traces;
   if (!traces || !traces.length) {

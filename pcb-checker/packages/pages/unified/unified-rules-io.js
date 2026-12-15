@@ -118,7 +118,8 @@ function exportTraceRulesPrompt() {
       widthLensText: r.specificRule,
       specificRule: r.specificRule,
       radText: r.minArc == null ? '' : String(r.minArc),
-      minArc: r.minArc == null ? null : r.minArc
+      minArc: r.minArc == null ? null : r.minArc,
+      ...(r.source ? {source:r.source} : {})
     })),
     traceLayers: State.rules.traceLayers
   };
@@ -129,14 +130,16 @@ function handleTraceRulesFile(e) {
   const file = e.target.files[0];
   if (!file) return;
   const job = UnifiedRuleReadSafety.begin('trace');
+  const unitChoice = $('cfgTraceImportUnit')?.value || 'file';
   const reader = new FileReader();
   reader.onerror = reader.onabort = () => UnifiedRuleReadSafety.fail(job);
   reader.onload = ev => {
-    if (!UnifiedRuleReadSafety.accept(job)) return;
+    if (!UnifiedRuleReadSafety.accept(job) || ($('cfgTraceImportUnit')?.value || 'file') !== unitChoice) return;
     let applied = false;
     try {
       const decoded = decodeTxt(ev.target.result);
-      const r = JSON.parse(decoded.text);
+      let r = JSON.parse(decoded.text);
+      if (UnifiedTraceSingleImport.isSnapshot(r) && unitChoice !== 'file') r = Object.assign({}, r, {unit:unitChoice});
       ['tol','diffLayerTol','diffTotalTol','diffTol'].forEach(key => { if (Object.prototype.hasOwnProperty.call(r,key) && unifiedFanoutTolerance(r[key]) === null) throw new Error(key + '必须是有限非负数'); });
       ['checkLayerDiff','checkTotalDiff'].forEach(key => { if (Object.prototype.hasOwnProperty.call(r,key) && typeof r[key] !== 'boolean') throw new Error(key + '必须是布尔值'); });
       const newRules = parseTraceRulesJson(r);
@@ -147,7 +150,7 @@ function handleTraceRulesFile(e) {
       applied = true; UnifiedRunSafety.invalidate('走线规则已导入，请重新检查');
 
       // 单项快照的数值容差必须与分项判定一起恢复。
-      if (r.tol != null && $('cfgTraceTol')) $('cfgTraceTol').value = r.tol;
+      if (r.tol != null && $('cfgTraceTol')) $('cfgTraceTol').value = UnifiedTraceSingleImport.isSnapshot(r) ? UnifiedTraceSingleImport.tolerance(r) : r.tol;
       // Check global parameters
       if (r.diffLayerTol != null && $('cfgDiffLayerTol')) $('cfgDiffLayerTol').value = r.diffLayerTol;
       if (r.diffTotalTol != null && $('cfgDiffTol')) $('cfgDiffTol').value = r.diffTotalTol;

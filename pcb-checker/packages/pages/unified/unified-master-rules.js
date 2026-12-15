@@ -79,7 +79,7 @@ const UnifiedMasterRules = (() => {
     stageFields(data, numbers, values); stageSwitches(data, switches, values);
     if (data.kind === 'pcb-trace-rules' && Object.prototype.hasOwnProperty.call(data,'tol')) {
       if (unifiedFanoutTolerance(data.tol) === null) throw new Error('走线数值容差必须是有限非负数');
-      values.cfgTraceTol = String(data.tol);
+      values.cfgTraceTol = String(UnifiedTraceSingleImport.isSnapshot(data) ? UnifiedTraceSingleImport.tolerance(data) : data.tol);
     }
     if (present(data,'traceLayers') && data.version && /^(?:2\.1|2\.2)-unified$/.test(data.version) && !present(data,'traceTol')) values.cfgTraceTol = '0.001';
     if (present(data, 'layerCountAuto') && typeof data.layerCountAuto !== 'boolean') throw new Error('layerCountAuto必须是布尔值');
