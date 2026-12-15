@@ -20,6 +20,20 @@ const UnifiedDfmSafety = (() => {
     UnifiedMasterRules.prepare({dfm});
     return dfm;
   }
+  // 漏读或截断任一 Via 都可能遗漏间距缺陷，不得用剩余孔给出通过。
+  function viaInputError(text, parsed, scale) {
+    const blocks = String(text || '').match(/^[ \t]*Item\s+\d+[^\r\n]*(?:\r?\n|$)[\s\S]*?(?=^[ \t]*Item\s+\d+\b|$(?![\s\S]))/gim) || [];
+    const vias = blocks.filter(block => /<\s*Via\s*>/i.test(block.split(/\r?\n/, 1)[0]));
+    if (vias.length !== parsed.length) return '存在未解析的 Via，DFM 未检查';
+    const num = '[-+]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][-+]?\\d+)?';
+    const xy = new RegExp('^[ \\t]*Origin-xy[ \\t]*:[ \\t]*\\[[ \\t]*(' + num + ')[ \\t]*,[ \\t]*(' + num + ')[ \\t]*\\]', 'im');
+    for (let i = 0; i < vias.length; i++) {
+      const m = vias[i].match(xy), origin = parsed[i].origin;
+      if (!m || !origin || !origin.every(Number.isFinite) ||
+          Number(m[1]) * scale !== origin[0] || Number(m[2]) * scale !== origin[1]) return 'Via 坐标无效或未完整解析，DFM 未检查';
+    }
+    return '';
+  }
   function prepareImport(data) {
     if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('DFM 规则必须是对象');
     if (data.kind === 'pcb-dfm-rule-config') {
@@ -49,7 +63,7 @@ const UnifiedDfmSafety = (() => {
     UnifiedMasterRules.prepare({dfm});
     return dfm;
   }
-  return {capture, prepareImport};
+  return {capture, prepareImport, viaInputError};
 })();
 
 function unifiedDfmCenterResult(d) {

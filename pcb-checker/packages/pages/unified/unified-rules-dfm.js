@@ -62,38 +62,19 @@ const UnifiedDfmLayerRules = {
 };
 
 function applyDfmPreset(key) {
-  if (key === 'current_eda') {
-    fillInput('inpThresholdGnd', '4.01575');
-    fillInput('inpThresholdSignal', '5.04725');
-    fillInput('inpThresholdPadPair', '6.0');
-    if ($('selDfmMode')) $('selDfmMode').value = 'pad_to_trace';
-    fillInput('inpGndPadDiam', '7.906');
-    fillInput('inpSignalPadDiam', '12.0');
-    fillInput('inpGndDrillDiam', '6.0');
-    fillInput('inpSignalDrillDiam', '6.0');
-    if ($('selDfmNetScope')) $('selDfmNetScope').value = 'diff_net';
-    showToast('已载入当前 EDA 工程配置：线到地 4.02、线到信号 5.05、GND 盘 7.91、信号盘 12');
-  } else if (key === 'std_6mil') {
-    fillInput('inpThresholdGnd', '6.0');
-    fillInput('inpThresholdSignal', '6.0');
-    fillInput('inpThresholdPadPair', '6.0');
-    if ($('selDfmMode')) $('selDfmMode').value = 'pad_to_trace';
-    fillInput('inpGndPadDiam', '8.0');
-    fillInput('inpSignalPadDiam', '12.0');
-    fillInput('inpGndDrillDiam', '6.0');
-    fillInput('inpSignalDrillDiam', '6.0');
-    showToast('已载入 6.0 mil 标准制造能力规则');
-  } else if (key === 'high_density_5mil') {
-    fillInput('inpThresholdGnd', '5.0');
-    fillInput('inpThresholdSignal', '5.0');
-    fillInput('inpThresholdPadPair', '5.0');
-    if ($('selDfmMode')) $('selDfmMode').value = 'pad_to_trace';
-    fillInput('inpGndPadDiam', '7.0');
-    fillInput('inpSignalPadDiam', '10.0');
-    fillInput('inpGndDrillDiam', '5.0');
-    fillInput('inpSignalDrillDiam', '5.0');
-    showToast('已载入 5.0 mil 高密制造能力规则');
-  }
+  // 与单项 DFM 预设保持相同的 mil 值；其他规则和网络范围不变。
+  const presets = {
+    current_eda: [4.01575, 5.04725, 7.906, 12, 6, 6, 6],
+    std_6mil: [6, 6, 7.906, 9.94, 5.54, 5.54, 6],
+    high_density_5mil: [5, 5, 7, 9, 5, 5, 5]
+  };
+  const values = presets[key];
+  if (!values) return;
+  ['inpThresholdGnd', 'inpThresholdSignal', 'inpGndPadDiam', 'inpSignalPadDiam',
+    'inpGndDrillDiam', 'inpSignalDrillDiam', 'inpThresholdPadPair']
+    .forEach((id, i) => fillInput(id, String(values[i])));
+  if ($('selDfmMode')) $('selDfmMode').value = 'pad_to_trace';
+  showToast('已载入 DFM 预设，请核对尺寸与分层规则');
 }
 
 function recordHistoryChip(key, val) {

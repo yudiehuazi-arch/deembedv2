@@ -224,6 +224,11 @@ function runDfmEngineValidated(ctx) {
       padstackRules: UnifiedDfmPadstack.capture(),
       ...readUnifiedPadShapes()
     });
+    const inputError = UnifiedDfmSafety.viaInputError(tDfmFanout, dfmData.vias, PourChecker.pourUnitToMil(unifiedDataUnit('dfmFanout')));
+    if (inputError) {
+      State.results.dfm = {hasData:true, unchecked:true, uncheckedReason:inputError, pass:null, checks:[], score:null};
+      return [];
+    }
     parsedDfmObjects = Boolean(dfmData.vias.length || dfmData.traces.length);
     const padPairThreshold = Number($('inpThresholdPadPair')?.value ?? 6);
     const dfmRun = DfmCheck.runDfmCheck(dfmData.vias, dfmData.traces, {
