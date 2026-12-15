@@ -218,7 +218,7 @@ function renderMasterDefectsTable() {
         </td>
         <td style="color:#6b7280">${escHtml(c.reason)}</td>
         <td style="text-align:center">
-          <button class="btn sec small" style="background:#2563eb;color:#ffffff;font-weight:600;padding:3px 10px;border:none" data-category="${escHtml(c.category)}" data-check-id="${escHtml(c.id)}" onclick="locateDefectInCanvas(this.dataset.category, this.dataset.checkId)">定位</button>
+          ${c.noGeometry ? '<span>无几何</span>' : `<button class="btn sec small" style="background:#2563eb;color:#ffffff;font-weight:600;padding:3px 10px;border:none" data-category="${escHtml(c.category)}" data-check-id="${escHtml(c.id)}" onclick="locateDefectInCanvas(this.dataset.category, this.dataset.checkId)">定位</button>`}
         </td>
       </tr>
     `;

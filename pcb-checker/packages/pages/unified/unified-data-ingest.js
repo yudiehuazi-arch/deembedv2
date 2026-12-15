@@ -2,7 +2,7 @@
  * unified-data-ingest.js —— 四类 TXT 数据导入框：选择、拖拽、追加、清空
  * 综合一体化工作台的页面包，经典脚本，函数与状态挂在全局作用域
  * ========================================================================== */
-// 4-Category TXT Data Ingestion (仅支持 .txt 文件选择或拖拽，不含粘贴输入)
+// 四分类导入：走线另支持分隔表格与粘贴。
 const DATA_CAT_PENDING = Object.create(null);
 
 // 各数据框的所有追加文件共用一个源单位；规则及结果仍以 mil 为准。
@@ -47,6 +47,7 @@ function formatFileBytes(bytes) {
 
 function summarizeCategoryElements(catKey, text) {
   if (!text || !text.trim()) return '';
+  if (catKey === 'trace' && UnifiedTraceTable.looksLike(text)) return '分隔表格 · 请核对字段映射（无空间几何）';
   if (typeof PourChecker !== 'undefined' && PourChecker.parsePcbElements) {
     const p = PourChecker.parsePcbElements(text);
     if (catKey === 'trace') return `${p.traces.length} 走线段 · ${p.layers.length} 层`;
@@ -89,7 +90,7 @@ function renderDataIngestionBoxes() {
         statusEl.textContent = fLabel;
         statusEl.style.color = '#0f172a';
       } else {
-        statusEl.textContent = '点击选择或拖拽 .txt 文件至此';
+        statusEl.textContent = k === 'trace' ? '点击选择或拖拽走线文件至此' : '点击选择或拖拽 .txt 文件至此';
         statusEl.style.color = meta.color;
       }
     }
@@ -99,7 +100,7 @@ function renderDataIngestionBoxes() {
         metaEl.textContent = `${slot.statsText || summarizeCategoryElements(k, slot.text)}${sizePart}`;
         metaEl.style.color = '#15803d';
       } else {
-        metaEl.textContent = '仅 .txt，可多选合并';
+        metaEl.textContent = k === 'trace' ? 'TXT / CSV / LOG / REP，表格单文件' : '仅 .txt，可多选合并';
         metaEl.style.color = '#94a3b8';
       }
     }
@@ -107,6 +108,7 @@ function renderDataIngestionBoxes() {
     if (btnClear && btnClear.style) btnClear.style.display = hasData ? 'inline-flex' : 'none';
   });
 
+  UnifiedTraceTable.render(State.dataInputs.trace.text);
   const sumEl = $('lblDataSummary');
   if (sumEl) {
     const el = State.elements || { vias: [], traces: [], shapes: [] };
@@ -156,13 +158,13 @@ function handleCategoryTxtUpload(catKey, e, appendMode = false) {
 function readCategoryTxtFiles(catKey, fileList, appendMode = false) {
   if (!State.dataInputs[catKey]) return;
   const allFiles = Array.from(fileList || []);
-  const txtFiles = allFiles.filter(f => /\.txt$/i.test(String(f.name || '')));
+  const txtFiles = allFiles.filter(f => (catKey === 'trace' ? /\.(?:txt|csv|log|rep)$/i : /\.txt$/i).test(String(f.name || '')));
   if (txtFiles.length === 0) {
-    alert('仅支持 .txt 文件');
+    alert(catKey === 'trace' ? '走线支持 .txt、.csv、.log、.rep 文件' : '仅支持 .txt 文件');
     return;
   }
   if (txtFiles.length < allFiles.length && typeof showToast === 'function') {
-    showToast(`已自动过滤非 .txt 文件，仅读取 ${txtFiles.length} 个 .txt 文件`, false);
+    showToast(`已过滤不支持的文件，仅读取 ${txtFiles.length} 个文件`, false);
   }
 
   // 替换/清空会作废旧读取；追加按用户操作顺序提交，不能按 IO 完成顺序覆盖。
@@ -173,6 +175,9 @@ function readCategoryTxtFiles(catKey, fileList, appendMode = false) {
   const finish = (results, error) => {
     if (DATA_CAT_PENDING[catKey] !== queue) return;
     job.error = error;
+    if (results && catKey === 'trace' && results.length > 1 && results.some(r=>UnifiedTraceTable.looksLike(r.text))) {
+      job.error = new Error('表格走线数据每次只能导入一个文件，不支持与其他文件合并'); results = null;
+    }
     if (results) {
       job.text = results.map(r => r.text).join('\n');
       job.names = results.map(r => r.name);
@@ -199,6 +204,9 @@ function readCategoryTxtFiles(catKey, fileList, appendMode = false) {
 
 function applyCategoryTxtData(catKey, text, names, bytes, appendMode = false) {
   const prev = State.dataInputs[catKey];
+  if (catKey === 'trace' && appendMode && prev && prev.text && (UnifiedTraceTable.looksLike(prev.text) || UnifiedTraceTable.looksLike(text))) {
+    alert('表格走线数据不能追加或混合其他文件，请单独导入'); return;
+  }
   const mergedText = (appendMode && prev && prev.text) ? (prev.text + '\n' + text) : text;
   const mergedNames = (appendMode && prev && prev.fileNames && prev.fileNames.length)
     ? prev.fileNames.concat(names)

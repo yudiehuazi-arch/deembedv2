@@ -115,7 +115,7 @@ const UnifiedTraceMetrics = (() => {
   function result(rec, index, item, actual, ruleText, violation, suffix, scale = 1) {
     const pass = !violation;
     return {id:`trace_item_${index}_${suffix}`, category:'trace', categoryName:'走线检查', target:rec.net,
-      targetType:'走线 Item', layer:rec.layer, item, actual, rule:ruleText, pass,
+      targetType:rec.table ? '表格记录' : '走线 Item', noGeometry:Boolean(rec.table), layer:rec.layer, item, actual, rule:ruleText, pass,
       deviation:pass ? '符合' : '不符合', reason:pass ? '符合当前规则' : scale === 1 ? violation.reasons.join('；') : '实测值不符合规则，详见实测值与规则列',
       objId:Number(rec.item) || rec.item};
   }
@@ -127,9 +127,12 @@ const UnifiedTraceMetrics = (() => {
   function checkWidth(block, rec, rule, index, out) {
     const criterion = String(rule.combos || '').trim();
     if (!unifiedValidWidthCombos(criterion)) { out.pending++; return; }
-    const declared = (block.match(/^\s*(?:Arc\s+seg|Line\s+seg|Seg|Segment)\s*:/gim) || []).length;
-    if (!declared || declared !== rec.segs.length || rec.segs.some(s => !Number.isFinite(s.width) || s.width <= 0)) { out.pending++; return; }
+    if (block != null) {
+      const declared = (block.match(/^\s*(?:Arc\s+seg|Line\s+seg|Seg|Segment)\s*:/gim) || []).length;
+      if (!declared || declared !== rec.segs.length || rec.segs.some(s => !Number.isFinite(s.width) || s.width <= 0)) { out.pending++; return; }
+    }
     const seq = TraceEngine.extractWidthSeq(rec);
+    if (seq.some(n=>!Number.isFinite(n) || n <= 0)) { out.pending++; return; }
     if (!seq.length) { out.pending++; return; }
     const original = UnifiedTraceSingleImport.sourceCriterion(rule,'combos',out.scale);
     if (out.scale !== 1 && tolerance() === 0 && original == null) { out.pending++; return; }
@@ -143,7 +146,7 @@ const UnifiedTraceMetrics = (() => {
   function checkLength(block, rec, rule, index, out) {
     const criterion = String(rule.lenRange ?? '').trim(); if (!criterion) return;
     const original = UnifiedTraceSingleImport.sourceCriterion(rule,'lenRange',out.scale);
-    const parsed = lengthRule(original ?? criterion), length = safeLength(block,rec);
+    const parsed = lengthRule(original ?? criterion), length = block == null ? rec.length : safeLength(block,rec);
     if (!parsed || !Number.isFinite(length) || length < 0 || (out.scale !== 1 && tolerance() === 0 && original == null)) { out.pending++; return; }
     rec.length = length;
     const violation = evaluate(rec, parsed, {checkLen:true}, out.scale, original != null,
@@ -154,7 +157,8 @@ const UnifiedTraceMetrics = (() => {
     const criterion = String(rule.specificRule ?? '').trim(); if (!criterion) return;
     const original = UnifiedTraceSingleImport.sourceCriterion(rule,'specificRule',out.scale);
     const rules = widthRules(original ?? criterion);
-    if (!rules || !geometryComplete(block,rec) || (out.scale !== 1 && tolerance() === 0 && original == null)) { out.pending++; return; }
+    const complete = block == null ? Number.isFinite(rec.length) && rec.length >= 0 && rec.widthsArr.length > 0 : geometryComplete(block,rec);
+    if (!rules || !complete || (out.scale !== 1 && tolerance() === 0 && original == null)) { out.pending++; return; }
     const sourceTol = UnifiedTraceSingleImport.sourceTolerance(rule,out.scale,tolerance());
     rules.forEach((r,i) => {
       const sourceWidth = original == null ? r.width/out.scale : r.width;
@@ -172,6 +176,7 @@ const UnifiedTraceMetrics = (() => {
     const original = UnifiedTraceSingleImport.sourceCriterion(rule,'minArc',out.scale);
     const parsed = radiusRule(original ?? raw);
     if (!parsed || (out.scale !== 1 && tolerance() === 0 && original == null)) { out.pending++; return; }
+    if (block == null) { out.pending++; return; }
     const declaredArcs = (block.match(/^\s*Arc\s+seg\s*:/gim) || []).length;
     if (!declaredArcs) return;
     if (declaredArcs !== rec.arcCount || rec.segs.filter(s=>s.type==='arc').some(s=>!Number.isFinite(s.radius)||s.radius<=0)) { out.pending++; return; }
@@ -182,6 +187,29 @@ const UnifiedTraceMetrics = (() => {
       const min = original == null ? parsed.radMin : parsed.radMin * out.scale;
       out.checks.push(result(rec,index,parsed.radMode === 'min' ? '最小圆弧半径' : '圆弧半径',`${fmt(s.radius*out.scale)} mil`,parsed.radMode === 'min' ? `≥ ${fmt(min)} mil` : raw,violation,`arc_${i}`,out.scale));
     });
+  }
+  function checkRecord(block,rec,index,out) {
+    let rule;
+    try { rule = State.rules.traceSingle ? UnifiedTraceSingleImport.activeRule(rec.layer,State.rules.traceSingle) : findUnifiedTraceLayerRule(rec.layer,State.rules.traceLayers); }
+    catch (_) { out.pending++; return; }
+    if (!rule || ['lenMode','radMode','checkWidth','checkLen','checkWidthLen','checkRad','enabled'].some(k => Object.prototype.hasOwnProperty.call(rule,k))) { out.pending++; return; }
+    if (rule.enabledCriteria) {
+      if (!rule.combos && !rule.lenRange && !rule.specificRule && rule.minArc == null) { out.pending++; return; }
+      if (rule.combos) checkWidth(block,rec,rule,index,out);
+    } else checkWidth(block,rec,rule,index,out);
+    checkLength(block,rec,rule,index,out); checkWidthLength(block,rec,rule,index,out); checkRadius(block,rec,rule,index,out);
+  }
+  function runTable(table,scale=1) {
+    const out={checks:[],pending:table.pending,recognized:table.records.length,lengths:new Map(),scale};
+    table.records.forEach((rec,index)=>{
+      const key=JSON.stringify([String(rec.item),rec.net,rec.layer]);
+      if (!out.lengths.has(key)) out.lengths.set(key,[]);
+      out.lengths.get(key).push(rec.length);
+      if (!rec.layer) return;
+      checkRecord(null,rec,index,out);
+    });
+    if (!table.records.length && !out.pending) out.pending++;
+    return out;
   }
   function run(text, parsedTraces, scale = 1) {
     const source = blocks(text), out = {checks:[],pending:0,recognized:source.length,lengths:new Map(),scale};
@@ -195,18 +223,9 @@ const UnifiedTraceMetrics = (() => {
       if (!out.lengths.has(key)) out.lengths.set(key,[]);
       out.lengths.get(key).push(safeLength(block,rec));
       if (!count) out.pending++; else keys.set(key,count-1);
-      let rule;
-      try { rule = State.rules.traceSingle ? UnifiedTraceSingleImport.activeRule(rec.layer,State.rules.traceSingle) : findUnifiedTraceLayerRule(rec.layer,State.rules.traceLayers); }
-      catch (_) { out.pending++; return; }
-      if (!rule) { out.pending++; return; }
-      if (['lenMode','radMode','checkWidth','checkLen','checkWidthLen','checkRad','enabled'].some(k => Object.prototype.hasOwnProperty.call(rule,k))) { out.pending++; return; }
-      if (rule.enabledCriteria) {
-        if (!rule.combos && !rule.lenRange && !rule.specificRule && rule.minArc == null) { out.pending++; return; }
-        if (rule.combos) checkWidth(block,rec,rule,index,out);
-      } else checkWidth(block,rec,rule,index,out);
-      checkLength(block,rec,rule,index,out); checkWidthLength(block,rec,rule,index,out); checkRadius(block,rec,rule,index,out);
+      checkRecord(block,rec,index,out);
     });
     return out;
   }
-  return {run,lengthRule,radiusRule,widthRules,geometryComplete};
+  return {run,runTable,lengthRule,radiusRule,widthRules,geometryComplete};
 })();
