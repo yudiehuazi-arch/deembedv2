@@ -13,13 +13,23 @@
   }
 function countChar(s,ch){let n=0;for(let i=0;i<s.length;i++)if(s[i]===ch)n++;return n;}
 
+// 探测分隔符时忽略带引号字段中的分隔符和换行。
 function detectDelimiter(text){
-  const lines=text.split(/\r?\n/).map(l=>l.replace(/\s+$/,'')).filter(l=>l.length).slice(0,20);
+  const lines=[]; let line='', quoted=false;
+  for(let i=0;i<text.length && lines.length<20;i++){
+    const ch=text[i];
+    if(ch==='"'){
+      if(quoted && text[i+1]==='"'){i++;continue;}
+      quoted=!quoted;continue;
+    }
+    if(!quoted && ch==='\n'){if(line.trim())lines.push(line);line='';}
+    else if(!quoted && ch!=='\r')line+=ch;
+  }
+  if(line.trim() && lines.length<20)lines.push(line);
   if(!lines.length)return '\t';
   for(const d of ['\t',';',',','|']){
-    const cs=lines.map(l=>countChar(l,d));
-    const mn=Math.min.apply(null,cs);
-    if(mn>0){ if(cs.every(c=>c===cs[0]))return d; if(mn>=1)return d; }
+    const counts=lines.map(l=>countChar(l,d)), min=Math.min.apply(null,counts);
+    if(min>0)return d;
   }
   const ws=lines.map(l=>l.trim().split(/\s+/).length);
   if(ws.length&&Math.min.apply(null,ws)>=2&&ws.every(c=>c===ws[0]))return ' ';
@@ -29,21 +39,45 @@ function splitLine(line,delim){
   if(delim===' ')return line.trim().split(/\s+/);
   return line.split(delim).map(s=>s.trim());
 }
-function parseDelimited(text,delim,hasHeader){
-  const lines=text.split(/\r?\n/).filter(l=>l.trim().length);
-  let headers=null,start=0;
-  if(hasHeader&&lines.length){headers=splitLine(lines[0],delim);start=1;}
-  const rows=[];
-  for(let i=start;i<lines.length;i++){
-    const f=splitLine(lines[i],delim);
-    if(f.some(x=>x!==''))rows.push({line:i+1,fields:f});
+// CSV 双引号、双引号转义和引号内换行；无效行必须显式标记，不能错列后参与判定。
+function quotedRows(text,delim){
+  const rows=[];let fields=[],field='',quoted=false,closed=false,invalid=false,line=1,start=1;
+  function cell(){fields.push(field.trim());field='';closed=false;}
+  function row(){cell();if(fields.some(x=>x!==''))rows.push({line:start,fields,invalid});fields=[];invalid=false;start=line;}
+  for(let i=0;i<text.length;i++){
+    const c=text[i];
+    if(quoted){
+      if(c==='"') { if(text[i+1]==='"'){field+='"';i++;} else {quoted=false;closed=true;} }
+      else {if(c==='\n')line++;field+=c;}
+    } else if(c==='"') {
+      if(field.trim() || closed) {invalid=true;field+=c;} else {field='';quoted=true;}
+    } else if(c===delim) cell();
+    else if(c==='\n' || c==='\r'){
+      if(c==='\r' && text[i+1]==='\n')i++;
+      line++;row();start=line;
+    } else {
+      if(closed && !/\s/.test(c))invalid=true;
+      field+=c;
+    }
   }
-  if(!headers)headers=rows.length?rows[0].fields.map((_,j)=>'列'+(j+1)):[];
+  if(quoted)invalid=true;
+  if(field || fields.length || invalid)row();
+  return rows;
+}
+function parseDelimited(text,delim,hasHeader){
+  let rows;
+  if(delim===' ') rows=text.split(/\r?\n/).map((line,i)=>({line:i+1,fields:splitLine(line,delim)})).filter(r=>r.fields.some(x=>x!==''));
+  else rows=quotedRows(text,delim);
+  const first=hasHeader ? rows.shift() : null;
+  const invalidHeader=!!(first && first.invalid);
+  const headers=first ? first.fields : rows.length ? rows[0].fields.map((_,j)=>'列'+(j+1)) : [];
   rows.forEach(r=>{while(r.fields.length<headers.length)r.fields.push('');});
-  return {headers:headers,rows:rows};
+  return {headers:headers,rows:rows,invalidHeader};
 }
 function parseFloatNum(s){
   if(s==null)return NaN;
+  const text=String(s).trim();
+  if(/^[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?$/.test(text))return Number(text);
   const m=String(s).replace(/,/g,'').match(/-?\d+(\.\d+)?([eE][-+]?\d+)?/);
   return m?parseFloat(m[0]):NaN;
 }
@@ -220,6 +254,7 @@ function parseBlockMeta(text){
 function recordsFromGrid(grid,map){
   const recs=[];
   grid.rows.forEach((r,i)=>{
+    if(grid.invalidHeader || r.invalid || r.fields.length !== grid.headers.length)return;
     const net=map.net>=0?(r.fields[map.net]||'').trim():'';
     if(!net)return;
     const w=map.width>=0?parseFloatNum(r.fields[map.width]):NaN;

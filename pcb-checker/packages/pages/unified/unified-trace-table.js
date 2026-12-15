@@ -19,7 +19,7 @@ const UnifiedTraceTable = (() => {
       grid.headers.forEach((name,i)=>{const opt=document.createElement('option');opt.value=String(i);opt.textContent=name || `列${i+1}`;sel.appendChild(opt);});
       sel.value=auto[key] >= 0 ? String(auto[key]) : '';
     });
-    $('traceTableSummary').textContent=`${grid.rows.length} 行；请核对映射。表格无坐标和圆弧；不支持 CSV 引号转义。`;
+    $('traceTableSummary').textContent=`${grid.rows.length} 行；请核对映射。表格无坐标和圆弧；请核对映射和无效行。`;
   }
   function render(text) {
     const box=$('traceTableEditor'); if (!box) return;
@@ -41,12 +41,11 @@ const UnifiedTraceTable = (() => {
     text=String(text || '').trim();
     if (previousText !== text || !grid) render(text);
     const map=Object.fromEntries(columns.map(([key])=>{const value=$('traceMap_'+key).value;return [key,value === '' ? -1 : Number(value)];}));
-    if (map.net < 0 || map.layer < 0 || new Set(Object.values(map).filter(i=>i>=0)).size !== Object.values(map).filter(i=>i>=0).length) {
+    if (grid.invalidHeader || map.net < 0 || map.layer < 0 || new Set(Object.values(map).filter(i=>i>=0)).size !== Object.values(map).filter(i=>i>=0).length) {
       $('traceTableSummary').textContent='请选择不同的网络、层字段，并核对线宽和线长映射；当前未检查';
       return {records:[],traces:[],pending:1};
     }
-    // 单项解析器不支持 CSV 引号转义；拒绝含引号行，避免错列后误判。
-    const safeRows=grid.rows.filter(row=>!row.fields.some(field=>/"/.test(field)) && row.fields.length === grid.headers.length);
+    const safeRows=grid.rows.filter(row=>!row.invalid && row.fields.length === grid.headers.length);
     const records=TraceEngine.recordsFromGrid({headers:grid.headers,rows:safeRows},map), byLine=new Map(safeRows.map(row=>[row.line,row]));
     let pending=grid.rows.length-records.length;
     records.forEach(rec=>{
@@ -58,7 +57,7 @@ const UnifiedTraceTable = (() => {
       }
       if (!strictNumber(raw('length'),rec.length) || rec.length < 0) {rec.length=NaN;rec.widthLens=new Map();}
     });
-    $('traceTableSummary').textContent=`${grid.rows.length} 行，识别 ${records.length} 行，跳过 ${grid.rows.length-records.length} 行；缺失或无效值按规则计入未检查。表格无坐标和圆弧；不支持 CSV 引号转义。`;
+    $('traceTableSummary').textContent=`${grid.rows.length} 行，识别 ${records.length} 行，跳过 ${grid.rows.length-records.length} 行；缺失或无效值按规则计入未检查。表格无坐标和圆弧；请核对映射和无效行。`;
     const traces=records.map(rec=>({id:rec.item,net:rec.net,layer:rec.layer}));
     return {records,traces,pending};
   }

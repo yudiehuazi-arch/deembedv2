@@ -19,9 +19,10 @@ $('traceMap_length').value='3';w.runMasterInspection();const id=w.State.results.
 const old=w.State.dataInputs.trace.text;w.applyCategoryTxtData('trace','Item 1 < Trace >\nNet: X',['x.txt'],20,true);assert.strictEqual(w.State.dataInputs.trace.text,old);assert(alerts.some(x=>/不能追加/.test(x)));
 // 自动映射与无表头，以及非法数字不被 parseFloat 宽松接受。
 $('traceTableHeader').checked=false;$('tracePasteText').value='A_P Top 5 10\nA_N Top 6 12oops';w.eval('UnifiedTraceTable.paste()');rows=w.State.results.trace.checks;assert(rows.some(r=>r.target==='A_P'&&r.item==='总线长'));assert(!rows.some(r=>r.target==='A_N'&&r.item==='总线长'));assert(!rows.some(r=>r.item==='差分总线长差'));
-// 无映射、重复映射和 CSV 引号行不可误判。
+// 无映射、重复映射、正确和错误的 CSV 引号。
 $('traceMap_net').value='1';w.runMasterInspection();assert.strictEqual(w.State.results.trace.checks.length,0);
-$('traceTableHeader').checked=true;$('tracePasteText').value='Net,Layer,Width,Length\n"BAD,NAME",Top,5,10';w.eval('UnifiedTraceTable.paste()');assert.strictEqual(w.State.results.trace.checks.length,0);assert(w.State.results.trace.uncheckedCount);
+$('traceTableHeader').checked=true;$('tracePasteText').value='Net,Layer,Width,Length\n"BUS,NAME",Top,5,10\n"O""NE",Top,5,10';w.eval('UnifiedTraceTable.paste()');assert(w.State.results.trace.checks.some(r=>r.target==='BUS,NAME'));assert(w.State.results.trace.checks.some(r=>r.target==='O"NE'));
+$('tracePasteText').value='Net,Layer,Width,Length\n"BROKEN,Top,5,10';w.eval('UnifiedTraceTable.paste()');assert.strictEqual(w.State.results.trace.checks.length,0);assert(w.State.results.trace.uncheckedCount);
 // 单项表格输入的源单位换算与同一 mil 规则对齐。
 $('cfgCheckLayerDiff').checked=false;$('cfgCheckTotalDiff').checked=false;
 for (const [unit,width,length] of [['mil',5,10],['micron',127,254],['mm',0.127,0.254],['inch',0.005,0.01],['cm',0.0127,0.0254]]) {
