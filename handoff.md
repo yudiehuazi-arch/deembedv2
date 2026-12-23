@@ -20,7 +20,7 @@
 - 项目是纯前端（原生 HTML/CSS/JS），无构建步骤。唯一依赖 `jsdom`，`npm install` 即可。
 - `npm test` 约 290 s，沙箱默认命令超时 180 s：**用 `timeout` 参数 ≥ 300000，或分组跑**
   （`npm run test:engine` 约数秒；`node tools/run-tests.js ui <关键字>` 按文件名过滤）。
-- 4 个「真实附件」脚本在无大样本时输出 SKIP 并以 0 退出：
+- 3 个「真实附件」脚本在无大样本时输出 SKIP 并以 0 退出：
   `real-attachment-parity`、`unified-dfm-real-parity`、`unified-trace-real-diff`（共 7 项 SKIP）。
   SKIP 不等于通过，改走线 / DFM / 扇出判定时需要用户提供真实附件再跑。
 - 编辑工具只能改工作目录内的文件：仓库克隆在 `<工作目录>/deembedv2/`，用 `read_file` / `edit_file` 改，不要用 bash 写文件。
