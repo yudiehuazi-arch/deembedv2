@@ -5,6 +5,45 @@
 
 ---
 
+## 0. 会话协议：跨对话记忆与任务追踪
+
+对话之间没有记忆，**记忆只存在于仓库里**。三份文件分工固定，不要互相替代：
+
+| 文件 | 回答什么 | 谁来改 | 更新方式 |
+| --- | --- | --- | --- |
+| `AGENTS.md` | 怎么改这个仓库（规范、坑、命令） | 规则变了才改 | 合并修订，不推翻 |
+| `todo.md` | 要做什么、做到哪（任务编号与状态） | 每完成一项就改 | 改状态列，不删行 |
+| `handoff.md` | 下一个人现在该知道什么（环境事实、进行中、未决问题） | 每次收工 | **整体重写**，只留当前有效信息 |
+
+另有 `docs/bugs-and-improvements.md`（缺陷 / 文档偏差 / 改进清单，编号 `BUG-n` `DOC-n` `IMP-n`）与
+`docs/archive/`（已完成的历史清单，只读）。
+
+**开工**：
+1. 读 `AGENTS.md` → `handoff.md` → `todo.md`，再 `git log --oneline -10` 与 `git status`，核对 handoff 里写的分支与提交是否与实际一致。
+2. 若 handoff 与仓库实际不一致，以仓库为准，并在本次收工时修正 handoff。
+3. 在 `todo.md` 把要做的项标 `[~]`，没有对应项就先新增一行再动手。
+
+**施工**：
+1. 每完成一个可验证单元就提交并推送，不攒大提交；推送失败要在 handoff 里写明未推送的提交。
+2. 修了 `docs/bugs-and-improvements.md` 里的条目，同一提交里把该条标为已修并附提交号。
+3. 发现新问题但不在当前任务范围：只追加到 `docs/bugs-and-improvements.md`，不顺手改。
+
+**收工**：
+1. `todo.md` 状态与实际一致（做完 `[x]`，放弃 `[-]` 并写原因）。
+2. 重写 `handoff.md`：当前分支与最后一次推送、正在做 / 下一步、环境事实、未决问题。不记过程流水账。
+3. 跑与改动相关的测试；改了引擎或页面包就跑 `npm test`（约 5 分钟，需把命令超时设到 ≥ 300 s，或分组跑）。
+4. 推送，并在 handoff 里写分支名；任务分支未合入 `main` 前，新对话需要 `git checkout` 该分支才能看到最新的 todo / handoff。
+
+**凭据与过程产物**：
+- 推送令牌只在对话里给出，**不得写入任何文件、remote URL、提交信息或 handoff**。
+  推送用一次性 header：`git -c http.extraheader="Authorization: Basic $(printf 'x-access-token:<TOKEN>' | base64 -w0)" push`。
+- 在沙箱里编辑文件用 `read_file` / `edit_file`，仓库需克隆在工具可写的工作目录内；不要用 bash 重定向写文件
+  （`echo a>600` 这类写法会在仓库里留下名为 `600` 的垃圾文件）。
+- 统计测试用例数时，各脚本输出格式不同（`PASS` 行、TAP `ok`、`结果: N 通过`），脚本标题行 `===== … =====`
+  不是汇总行；数字以 `npm test` 实际输出为准。
+
+---
+
 ## 1. 这是什么
 
 纯前端 PCB / SI 检查工作台：导入 EDA 导出的 TXT → 按规则做走线、约束、加工能力、扇出、铜皮检查 →
@@ -19,14 +58,24 @@ npm install                 # 只装 jsdom
 npm run serve               # 静态服务，默认打开启动台 portal.html → http://localhost:8000/
 npm run serve:pcb           # 默认打开走线检查 index.html
 npm run serve:si            # 默认打开综合一体化检查 unified.html
-npm test                    # engine + ui 全部测试，由 tools/run-tests.js 分组运行
-npm run test:engine         # 只跑引擎（含 shapely 几何对拍）
+npm test                    # engine + ui 全部测试，由 tools/run-tests.js 分组运行；串行约 290 s
+npm run test:engine         # 只跑引擎（含 shapely 几何对拍），数秒
 npm run test:geometry       # 只跑几何对拍
 npm run test:ui             # 只跑 UI
-npm run bench               # 规模基准：样例平移复制成大盘数据，断言数量线性放大与耗时上限
+npm run bench               # 规模基准（4 个脚本，约 38 s）：样例平移复制成大盘数据，断言数量线性放大与耗时上限
+npm run check               # engine + ui + bench，合并前的完整检查
 npm run smoke               # 真实浏览器冒烟（需 playwright，不入库）：逐页逐工序点击，控制台零报错
-node tools/run-tests.js ui pour   # 只跑文件名含 pour 的 UI 测试
+npm run smoke:click         # 真实浏览器：六个检查页逐个点遍按钮，控制台零报错（tools/browser-clickall.js）
+node tools/run-tests.js ui pour   # 只跑文件名含 pour 的 UI 测试；关键字拼错时 0 个脚本也会退出 0（见 docs/bugs-and-improvements.md BUG-2），先看「共 N 个脚本」
 ```
+
+运行环境：Node 20.19+ / 22.13+ / 24+（jsdom 29 的要求，`package.json` 的 `engines` 写 `>=18` 是不准确的，见 BUG-5）。
+
+**SKIP 不等于通过**：`real-attachment-parity`、`unified-dfm-real-parity`、`unified-trace-real-diff` 三个脚本在没有真实大样本时
+输出 `SKIP` 并以 0 退出（当前共 7 项 SKIP）。改走线 / DFM / 扇出 / 铜皮判定后，这些脚本需要用户提供真实附件才算验证过。
+附件由用户本地提供、不入库：把目录设为环境变量 `PCB_CHECKER_FIXTURES_DIR` 即可启用，用到的文件名为
+`Data_01_trace.txt`、`rule_json_01-trace.json`、`Data_02_via_RKO.txt`、`rule_json_02-RKO.json`、`Data_03_via_segment-2.txt` 等
+（完整清单见 `tests/ui/real-attachment-parity.test.js`；铜皮 7z 需先解压到同一目录）。
 
 **必须用 HTTP 打开页面**：示例数据走 `fetch('sample/...')`，`file://` 会被同源策略拦掉。
 
@@ -38,12 +87,18 @@ node tools/run-tests.js ui pour   # 只跑文件名含 pour 的 UI 测试
 2. **体量上限**：单个 JS 文件 **≤ 600 行**（超过 800 行视为必须拆分），单个函数 **≤ 80 行**。
    新增功能时顺手把碰到的超标文件或函数拆开，不要继续往上堆。
    超标文件拆分后要用行数脚本复核，不要凭印象说“已拆完”。
-   **当前实测**（由 `tests/engine/engineering-guards.test.js` 自动守住）：`packages/` 下 JS 文件均 ≤ 600 行；
-   函数 > 80 行仍有 55 个（棘轮基线，只降不升），最大的是
-   `computeSchemeViewLayout`（511 行）、`runFanoutInspection`（404 行）、`renderSchemeEnlargedCanvas`（351 行）、
-   `runCopperCheck`（258 行）、各页 `renderCanvas`（260~280 行）、`runDfmCheck`（204 行，已抽出选项解析 / 网格索引 / 网络汇总）。
-   HTML 与 CSS 超 600 行的有 `unified.html`（1337）、`fanout.html`（664）、`dfm.html`（628）、`unified.css`（892）、`eda-shell.css`（755）。
-   以上是下一轮拆分清单；动到这些函数时按阶段函数拆，并用「重构前后输出逐项一致」的对拍验证。
+    **当前实测**（核对于 `main` @ 8409ea9；`tests/engine/engineering-guards.test.js` 自动守住其中的 JS 与 HTML 部分）：
+    - `packages/` 下 JS 文件均 ≤ 600 行，其中 9 个正好 599~600 行（`copper-engine.js`、`fanout-scheme.js`、`copper-results-ui.js`、
+      `dfm-config.js`、`trace-canvas-viewer.js` 等），再加一行就会让守卫失败，动它们之前先拆。
+    - 函数 > 80 行实测 53 个；守卫棘轮基线仍写 55，应收紧到 53（IMP-1）。最大的是
+      `computeSchemeViewLayout`（512 行）、`runFanoutInspection`（421 行）、`renderSchemeEnlargedCanvas`（354 行）、
+      `runCopperCheck`（330 行）、`renderCanvas`（unified 277 行、pour 251 行）、`generateUnifiedReportData`（247 行）。
+      守卫只数 `function 名(` 声明，箭头函数与对象方法不计（IMP-2）。
+    - HTML 超 600 行：`unified.html`（1339）、`fanout.html`（655）、`dfm.html`（635），守卫封顶 1339 / 664 / 636。
+    - CSS 超 600 行：`check-guide.css`（766）、`pages/pour.css`（699）、`pages/fanout.css`（646）、`pages/copper.css`（620），
+      **没有任何守卫封顶**（IMP-3）。`eda-shell.css` 已降到 473 行，`unified.css` 已拆为 `unified.css` + `unified-config.css`。
+    以上是下一轮拆分清单；动到这些函数时按阶段函数拆，并用「重构前后输出逐项一致」的对拍验证。
+    数字会过期：改动后以 `npm test` 里守卫的输出为准，并同步本段。
 3. **页面 = 薄 HTML + 一份 CSS + 若干页面包**。HTML 里不写内联 `<style>` / 大段 `<script>`；
    内联 `style=""` 只用于一次性的动态尺寸，布局与配色一律进样式表。
 4. **逻辑分三层，依赖只能向下**：
@@ -61,20 +116,32 @@ node tools/run-tests.js ui pour   # 只跑文件名含 pour 的 UI 测试
 
 ```
 serve.js                          零依赖静态服务器（站点根 = pcb-checker/）
+AGENTS.md README.md               规范（改代码的人）/ 使用说明（用户）
+todo.md handoff.md                任务追踪 / 交接记忆，见第 0 节
+docs/
+  bugs-and-improvements.md        缺陷、文档偏差、改进清单（BUG / DOC / IMP 编号）
+  archive/                        已完成的历史清单：refactor-audit-todo.md、feattodo.md，只读
+vercel.json                       静态部署：站点根 pcb-checker/，`/` 重定向到 portal.html
 tools/
-  run-tests.js                    分组运行 tests/{engine,ui,bench}
+  run-tests.js                    分组运行 tests/{engine,ui,bench}；all = engine + ui，full = 加 bench
+  browser-smoke.js                真实浏览器冒烟（playwright，不入库）
+  browser-clickall.js             真实浏览器点遍按钮（npm run smoke:click）
+  browser-unified-import.js       真实浏览器综合页真实附件导入、定位、CSV 下载（playwright + 环境变量 PCB_CHECKER_FIXTURES_DIR；未挂 npm 命令，手动 node 运行）
   oracle/gen-fixtures.py          用 shapely 重新生成几何基准（仅开发期需要 Python）
 pcb-checker/
   portal.html                     启动台
   index.html copper.html dfm.html fanout.html pour.html unified.html     六个检查页（薄壳）
   assets/styles/
     tokens.css                    设计令牌：色板、字号、导轨与工具栏尺寸
-    eda-shell.css                 三栏壳层：左导轨 / 阶段条 / 右工具栏 / 悬浮提示
+    eda-shell.css                 三栏壳层：左导轨 / 阶段条
+    eda-dock.css                  壳层右列：功能与工具栏、实时遥测、显示控制、悬浮气泡
+    check-guide.css               检查说明弹层样式（766 行，超 600 行未封顶）
     components.css                通用组件：卡片、按钮、表格、徽标、表单
     pages/<页面>.css              页面专属样式
   packages/
     geometry/                     精确几何内核（pad-primitives、pad-region）
-    shared/                       dom-utils、xlsx-export、ui-prefs、eda-tooltip、eda-shell
+    shared/                       dom-utils、xlsx-export、ui-prefs、eda-tooltip、eda-shell、check-guide（检查说明）、
+                                  pour-shape-text、pour-thresholds、shape-preview-canvas
     engines/<trace|copper|dfm|fanout|pour>/   五个检查引擎，UMD，Node 与浏览器通用
     pages/<页面>/                 页面包，经典脚本，按功能拆分
   sample/                         示例数据 + shapely 基准夹具
@@ -207,8 +274,10 @@ w.loadUnifiedSampleData(); w.runMasterInspection();
 - 页面默认阈值是 0，要造缺陷必须同时设阈值与焊盘直径。
 - 断言失败先确认**口径**（阈值、焊盘、是否过滤 GND），再怀疑实现；不要为变绿去改期望数字。
 - 重构要保证行为不变：用固定样例（`loadUnifiedSampleData()` + `runMasterInspection()`）
-  记录检查项 id 与判定，重构前后逐项比对。当前基线：88 项、69 项不符合
-  （走线 16 / 约束 45 / DFM 11 / 扇出 1 / 铜皮 15）。
+  记录检查项 id 与判定，重构前后逐项比对。当前基线（核对于 `main` @ 8409ea9，`tests/ui/unified-ui.test.js` 守着）：
+  223 项、201 项不符合——走线 31（9 不符合）/ 约束 38（全不符合）/ 扇出 1（不符合）/ 铜皮 153（全不符合）；
+  DFM 因示例走线圆弧半径与端点不一致整体标为未检查（0 项，`uncheckedReason` 含「圆弧」）。
+  旧口径「88 项 / 69 项不符合」已过期。
 
 已知夹具事实（`sample/via_trace_airgap_sample.txt`：97 Item / 71 Trace / 26 Via）：
 
@@ -221,7 +290,13 @@ w.loadUnifiedSampleData(); w.runMasterInspection();
 ## 9. 已知坑
 
 - 模板循环渲染的行内控件 id 会重复（例如逐对偶的复核勾选框），任何「按 id」的逻辑都要防重。
-- `rule.widths` 必须是数组；`recViol` 是 `Map`；`CopperCheck.parseBoardItems` 返回 `{}` 不是数组。
+- `rule.widths` 必须是数组；`recViol` 是 `Map`；`CopperCheck.parseBoardItems(text, requestedUnit)` 返回**数组**
+  （旧文档写「返回 `{}`」是错的，已用 `parseBoardItems('')` 与样例实测）。`requestedUnit` 缺省时引擎静默按 mil 解析，
+  必须由页面层先确认源单位再调用（IMP-8）。
+- 单位换算口径不统一：`PourChecker.pourUnitToMil` 对非法单位抛错；`normalizeFanoutDataUnit` 回退 mil；
+  `coordinateScaleToMil` 对 inch / cm / 未知单位返回 1。新增调用先确认单位已校验，不要依赖引擎兜底（IMP-16）。
+- `generateXLSX` 不过滤 XML 1.0 禁用控制字符，外部 TXT 字段含 `\u0001` 等会生成损坏的 xlsx（BUG-6）；
+  新增 xlsx 导出前先处理。
 - DFM 的 Trace 对象字段是 `len`（不是 `length`），也没有 `segments` 数组。
 - 大样本数据集（数个 MB）不入库；引用前先 `fs.existsSync`，缺失就跳过。
 - 页面之间不要“统一”成一套引擎：`index.html` 与 `unified.html` 的实现差异是刻意保留的。
@@ -244,10 +319,14 @@ w.loadUnifiedSampleData(); w.runMasterInspection();
 - 提交信息用**中文约定式**：`feat(dfm): …`、`fix(geometry): …`、`refactor(unified): …`、`test(ui): …`、`docs: …`，
   正文写「原来怎样 / 现在怎样 / 为什么」，并附关键验证数字。
 - 每个任务一个分支，PR 到 `main`；PR 描述含：背景、改动清单、样例数据实测数字、测试结果。
-- **合并前 `npm test` 必须全绿**，当前基线（用例数只增不减）：几何 7 / 走线 41 / DFM 40 + 6 / 扇出 12 / 铜皮 11 / 约束导入 17 /
+- **合并前 `npm test` 必须全绿**，用例数只增不减。当前基线（`main` @ 8409ea9 实测：107 个脚本，0 失败，7 项 SKIP）：
+  引擎约 246 条：几何对拍 7 / 走线 46 + 1 / DFM 46 + 1 / 扇出 27 / 约束 30 + 25 / 铜皮 30 + 4 + 1 + 5 + 2 + 1 + 5 /
   工程守卫 5 / UMD 双端 5 / 引擎确定性双跑 5；
-  UI：copper 115 + 8 / dfm 回归 35 + 界面 10 + 规律模式 12 + 明细合并 15 + 规则读写 8 / fanout 18 + 6 / pour 16 + 7 / trace 23 / 参数记忆 21 / unified 9 / 壳层 7 / 风格 8 / 入口与控件 7 /
-  脚本清单 5。
+  UI 约 517 条：copper 125 + 17 + 12 + 1 / dfm 回归 35 + 界面 14 + 规律模式 14 + 明细合并 17 + 规则读写 9 + 单位 9 + 阈值 1 /
+  fanout 20 + 12 + 8 + 4 + 4 + 1 + 1 / pour 17 + 23 + 9 + 3 + 其余单用例 / trace 28 + 1 / 参数记忆 21 / 壳层 7 / 风格 9 + 7 /
+  入口与控件 7 / 脚本清单 5 / 综合页 `unified-*` 51 个脚本约 65 条（多数是单用例的专项安全回归）。
+  统计口径是「`PASS` 行 + TAP `ok` 行」，`check-guide` 等脚本用 TAP 且含子测试，数字是下限；**以 `npm test` 实际输出为准**，
+  这里的数字用于发现用例数下降，不用于验收（IMP-6）。
 - 不提交 `node_modules/`、临时脚本、开发机绝对路径、`dev/`、`uploads/`、截图等过程产物。
 
 ## 11. 交付标准
@@ -261,6 +340,13 @@ w.loadUnifiedSampleData(); w.runMasterInspection();
 5. 符合第 5 节界面与文案规范：左导航、右工具、`data-tip`、无括号解释、无废话；
 6. 改了样式或脚本包 → 全站 `?v=` 已 +1；
 7. README 与本文件里相关描述同步更新。
+
+---
+
+## 12. 综合页判定口径
+
+以下是综合一体化页（`unified.html`）已定型的判定与交互口径，改动前后行为须与此一致，对应回归在 `tests/ui/unified-*.test.js`。
+原先没有标题与编号，按出现顺序保留，引用时写「第 12 节第 N 段」。
 
 综合走线逐 Item 复用单项线宽引擎（含其序列压缩及可设置的匹配容差，默认 0.001 mil）；差分逐层及总长复用单项数值引擎（含 1e-9 边界余量）。走线源数据支持 mil / µm / mm / inch / cm；约束、DFM/扇出、铜皮须选择源单位后再换算到 mil，未选择时不得判定。扇出容差也影响候选孔范围，增大容差不保证通过数增加。
 
