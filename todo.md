@@ -10,11 +10,11 @@
 
 | # | 内容 | 状态 |
 | --- | --- | --- |
-| T1 | 克隆仓库，通读 AGENTS.md / README / 旧 todo，跑 `npm test` 取实测基线（107 脚本、742 用例通过、7 项 SKIP、0 失败，耗时约 290 s） | [x] |
-| T2 | 旧 `todo.md`、`feattodo.md` 归档到 `docs/archive/`，新建本文件与 `handoff.md` | [~] |
-| T3 | 核对 AGENTS.md 与实际工程是否一致（目录、命令、基线数字、行数），列出差异 | [ ] |
-| T4 | AGENTS.md 补「会话协议」与跨对话追踪约定，并修正过期数字 | [ ] |
-| T5 | 工程代码审计，结果写入 `docs/bugs-and-improvements.md`（只记录，不在本任务内修复） | [ ] |
+| T1 | 克隆仓库，通读 AGENTS.md / README / 旧 todo，跑 `npm test` 取实测基线（107 脚本、约 763 用例通过、7 项 SKIP、0 失败，耗时约 290 s；bench 4 脚本通过约 38 s） | [x] |
+| T2 | 旧 `todo.md`、`feattodo.md` 归档到 `docs/archive/`，新建本文件与 `handoff.md` | [x] |
+| T3 | 核对 AGENTS.md 与实际工程是否一致（目录、命令、基线数字、行数），差异记入清单 DOC-1~12 | [x] |
+| T4 | AGENTS.md 补第 0 节「会话协议」，修正第 2 / 3 / 4 / 8 / 9 / 10 节过期内容，第 11 节后的无标题段落加标题为第 12 节 | [x] |
+| T5 | 工程代码审计，结果写入 `docs/bugs-and-improvements.md`（只记录，不在本任务内修复）：6 个缺陷、12 项文档偏差、18 项改进 | [x] |
 | T6 | 复核 `npm test` 仍全绿，推送分支，视情况开 PR 到 main | [ ] |
 
 ## 待办队列（来自旧清单仍未关闭的项）
@@ -23,6 +23,13 @@
 | --- | --- | --- | --- |
 | Q1 | 超标文件与超长函数拆分（`unified.html`、`fanout.html`、`dfm.html`；函数 > 80 行 55 个） | 旧 todo B1 | [ ] |
 | Q2 | 恢复被删的操作提示：dfm `patHint`、fanout `pnlAdvice`、`viewSchemeBottomHint`，改为 `data-tip` | 旧 todo B3 | [ ] |
+| Q3 | 修 BUG-1（serve.js `%00` 崩溃，加 try/catch 或拒绝含 `\0` 的路径，补测试） | bugs 清单 | [ ] |
+| Q4 | 修 BUG-2（run-tests.js 0 个脚本时非 0 退出）与 IMP-5 / IMP-6（并行、打印用例总数与 SKIP 数） | bugs 清单 | [ ] |
+| Q5 | 修 BUG-6（xlsx 过滤 XML 1.0 禁用控制字符，补引擎测试）与 IMP-14 | bugs 清单 | [ ] |
+| Q6 | 修 BUG-3（仪表盘孤立右括号）、BUG-4 / IMP-18（trace 入口对 null）、BUG-5（engines.node） | bugs 清单 | [ ] |
+| Q7 | 修 DOC-11 / DOC-12（README 命令表与 bench 描述） | bugs 清单 | [ ] |
+| Q8 | IMP-1 / IMP-3：守卫棘轮收紧到 53，并给 4 个超 600 行 CSS 加封顶 | bugs 清单 | [ ] |
+| Q9 | IMP-16 / IMP-17：统一单位换算与非法单位处理（涉及判定口径，需用户确认后再做，改前跑几何与走线对拍） | bugs 清单 | [ ] |
 
 ## 已完成
 

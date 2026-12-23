@@ -1,6 +1,7 @@
 # 缺陷与改进清单
 
-审计基线：`main` @ 8409ea9，Node v20.20.2，jsdom 29.1.1。`npm test` 全绿（107 脚本 / 742 用例 / 7 SKIP）。
+审计基线：`main` @ 8409ea9，Node v20.20.2，jsdom 29.1.1。`npm test` 全绿（107 脚本 / 约 763 用例 / 7 SKIP），`npm run bench` 4 个脚本通过。
+用例数按 PASS 行与 TAP `ok` 行统计，各脚本输出格式不一，数字是下限估计（见 IMP-6）。
 本文件**只记录**，不在审计任务内修复。修复时在 `todo.md` 建任务，并把本文件对应条目标为已修复（附提交号）。
 
 编号：`BUG-n` 缺陷（行为错误）　`DOC-n` 文档与实际不符　`IMP-n` 改进
@@ -22,16 +23,16 @@
 
 | # | 问题 | 实际 | 状态 |
 | --- | --- | --- | --- |
-| DOC-1 | 第 8 节样例基线「88 项、69 项不符合（走线 16 / 约束 45 / DFM 11 / 扇出 1 / 铜皮 15）」 | 223 项、201 项不符合：走线 31（9 不符合）/ 约束 38 / 扇出 1 / 铜皮 153；DFM 因示例圆弧半径与端点不一致整体未检查（0 项）。依据 `tests/ui/unified-ui.test.js` 与实测 | [ ] |
-| DOC-2 | 第 10 节用例基线（几何 7 / 走线 41 / DFM 40 + 6 / 扇出 12 / 铜皮 11 …） | 引擎侧实测：几何 7、走线 46 + 1、DFM 46 + 1、扇出 27、约束 30 + 25、铜皮引擎 30 + 4 + 1 + 5 + 2 + 1 + 5；用例数已远超基线，且部分脚本用 `node:test` TAP 输出，不能用统一口径统计 | [ ] |
-| DOC-3 | 第 3 节写 `unified.css` 892 行、`eda-shell.css` 755 行超标 | 这两个文件已拆分：`eda-shell.css` 473 行，`unified.css` 与 `unified-config.css` 均 < 600 行。真正超 600 行的 CSS 是 `check-guide.css` 766、`pour.css` 699、`fanout.css` 646、`copper.css` 620，文档与守卫都没有列 | [ ] |
-| DOC-4 | 第 3 节行数：`unified.html` 1337、`fanout.html` 664、`dfm.html` 628 | 实测 1339、655、635（守卫封顶 1339 / 664 / 636） | [ ] |
-| DOC-5 | 第 3 节函数 > 80 行 55 个，`runFanoutInspection` 404 行、`renderSchemeEnlargedCanvas` 351 行、`runCopperCheck` 258 行 | 守卫实测 53 个；上述三个分别是 421、354、330 行 | [ ] |
-| DOC-6 | 第 9 节「`CopperCheck.parseBoardItems` 返回 `{}` 不是数组」 | 返回数组，且签名为 `parseBoardItems(text, requestedUnit)` | [ ] |
-| DOC-7 | 第 2 节命令表缺 `npm run check`（engine + ui + bench）与 `npm run smoke:click`；目录表缺 `tools/browser-clickall.js`、`tools/browser-unified-import.js`、`assets/styles/check-guide.css`、`eda-dock.css`、`shared/check-guide.js` 等 | 见 `package.json` 与目录 | [ ] |
-| DOC-8 | 第 11 节之后有 17 行无标题的段落，混着判据口径、规则快照、导入竞态等规则，没有编号，难以引用与检索 | 应加标题「12. 综合页判定口径」并分条编号 | [ ] |
-| DOC-9 | 没有任何关于 `todo.md` / `handoff.md` 的约定：新对话不知道先读什么、收工要更新什么 | 已在本任务内补「会话协议」 | [ ] |
-| DOC-10 | 第 8 节 / 第 10 节没有说明 3 个「真实附件」脚本在缺数据时 SKIP 且退出码为 0（共 7 项 SKIP） | 需写明：SKIP 不等于通过 | [ ] |
+| DOC-1 | 第 8 节样例基线「88 项、69 项不符合（走线 16 / 约束 45 / DFM 11 / 扇出 1 / 铜皮 15）」 | 223 项、201 项不符合：走线 31（9 不符合）/ 约束 38 / 扇出 1 / 铜皮 153；DFM 因示例圆弧半径与端点不一致整体未检查（0 项）。依据 `tests/ui/unified-ui.test.js` 与实测 | [x] 已在 AGENTS.md 修正 |
+| DOC-2 | 第 10 节用例基线（几何 7 / 走线 41 / DFM 40 + 6 / 扇出 12 / 铜皮 11 …） | 引擎侧实测：几何 7、走线 46 + 1、DFM 46 + 1、扇出 27、约束 30 + 25、铜皮引擎 30 + 4 + 1 + 5 + 2 + 1 + 5；用例数已远超基线，且部分脚本用 `node:test` TAP 输出，不能用统一口径统计 | [x] 已在 AGENTS.md 修正 |
+| DOC-3 | 第 3 节写 `unified.css` 892 行、`eda-shell.css` 755 行超标 | 这两个文件已拆分：`eda-shell.css` 473 行，`unified.css` 与 `unified-config.css` 均 < 600 行。真正超 600 行的 CSS 是 `check-guide.css` 766、`pour.css` 699、`fanout.css` 646、`copper.css` 620，文档与守卫都没有列 | [x] 已在 AGENTS.md 修正 |
+| DOC-4 | 第 3 节行数：`unified.html` 1337、`fanout.html` 664、`dfm.html` 628 | 实测 1339、655、635（守卫封顶 1339 / 664 / 636） | [x] 已在 AGENTS.md 修正 |
+| DOC-5 | 第 3 节函数 > 80 行 55 个，`runFanoutInspection` 404 行、`renderSchemeEnlargedCanvas` 351 行、`runCopperCheck` 258 行 | 守卫实测 53 个；上述三个分别是 421、354、330 行 | [x] 已在 AGENTS.md 修正 |
+| DOC-6 | 第 9 节「`CopperCheck.parseBoardItems` 返回 `{}` 不是数组」 | 返回数组，且签名为 `parseBoardItems(text, requestedUnit)` | [x] 已在 AGENTS.md 修正 |
+| DOC-7 | 第 2 节命令表缺 `npm run check`（engine + ui + bench）与 `npm run smoke:click`；目录表缺 `tools/browser-clickall.js`、`tools/browser-unified-import.js`、`assets/styles/check-guide.css`、`eda-dock.css`、`shared/check-guide.js` 等 | 见 `package.json` 与目录 | [x] 已在 AGENTS.md 修正 |
+| DOC-8 | 第 11 节之后有 17 行无标题的段落，混着判据口径、规则快照、导入竞态等规则，没有编号，难以引用与检索 | 应加标题「12. 综合页判定口径」并分条编号 | [x] 已在 AGENTS.md 修正 |
+| DOC-9 | 没有任何关于 `todo.md` / `handoff.md` 的约定：新对话不知道先读什么、收工要更新什么 | 已在本任务内补「会话协议」 | [x] 已在 AGENTS.md 修正 |
+| DOC-10 | 第 8 节 / 第 10 节没有说明 3 个「真实附件」脚本在缺数据时 SKIP 且退出码为 0（共 7 项 SKIP） | 需写明：SKIP 不等于通过 | [x] 已在 AGENTS.md 修正 |
 | DOC-11 | README 命令表缺 `npm run check`、`npm run smoke`、`npm run smoke:click` | 见 `package.json` | [ ] |
 | DOC-12 | README 把 `npm run bench` 描述成「约束检查网格索引性能对照（合成 15000 项数据）」 | `tests/bench/` 有 4 个基准：copper-grid、engines-scale、pour-spatial、pour-ui-large | [ ] |
 
@@ -80,4 +81,4 @@
 
 - 真实浏览器行为：沙箱没有 playwright / chromium，`npm run smoke`、`smoke:click` 未跑，canvas 绘制与交互未验证。
 - 真实大样本：3 个「真实附件」脚本 SKIP，走线 / DFM / 扇出 / 铜皮的大数据一致性未验证。
-- 性能基准：`npm run bench` 未单独运行（`npm test` 不含 bench）。
+- 性能基准已跑通（4 脚本，约 38 s），但 `npm test` 不含 bench，只有 `npm run check` 含。

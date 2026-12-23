@@ -8,7 +8,7 @@
 - 最后更新：本文件创建时（审计进行中，未收工）
 - 工作分支：`docs/agents-audit-handoff`（从 `main` 的 8409ea9 切出）
 - 已推送：见 `git log origin/docs/agents-audit-handoff`
-- `main` 基线：`npm test` 全绿，107 个脚本、742 个用例通过、7 项 SKIP、0 失败
+- `main` 基线：`npm test` 全绿，107 个脚本、约 763 个用例通过（引擎 246 + UI 517，按 PASS 行与 TAP `ok` 行统计）、7 项 SKIP、0 失败；`npm run bench` 4 个脚本通过，约 38 s
 
 ## 正在做 / 下一步
 
