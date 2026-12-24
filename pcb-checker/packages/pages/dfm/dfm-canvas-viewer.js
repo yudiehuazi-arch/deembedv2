@@ -315,7 +315,7 @@
       (p ? ('<div style="font-size:11px;color:#cbd5e1;line-height:1.5;margin-bottom:8px">' +
         '<div>走线: <strong>' + escHtml(p.trace.net) + '</strong> · ' + escHtml(p.trace.subset) + ' | 过孔: <strong>Via ' + p.via.id + '</strong> · ' + escHtml(p.via.net) + '</div>' +
         '<div>实测: <strong style="color:' + (p.status === '不满足' ? '#f87171' : '#4ade80') + ';font-family:var(--mono)">' + Units.text(p.evalDist, 2) + '</strong> · 阈值 ≥ ' + Units.text(p.threshold, 2) + '</div></div>') : '') +
-      '<div style="display:flex;justify-content:flex-end"><button type="button" class="btn sec small" onclick="returnToDfmResults()">返回检查结果明细</button></div>';
+      '<div style="display:flex;justify-content:flex-end"><button type="button" class="btn sec small" onclick="returnToDfmResults()">' + escHtml(root.getDfmReturnLabel()) + '</button></div>';
     card.style.display = 'block';
   }
 
@@ -330,6 +330,8 @@
   /** 从孔到孔明细定位：居中两孔中点，缩放到两孔间距的 2.5 倍视野，并高亮该孔对。 */
   function locateViaPairInCanvas(gndViaId, sigViaId) {
     State.activeLocatedViaPair = { gndViaId: gndViaId, sigViaId: sigViaId };
+    State.activeLocatedPair = null;
+    if ($('dfmSpatialReviewCard')) $('dfmSpatialReviewCard').style.display = 'none';
     var gnd = State.vias.find(function (v) { return v.id === gndViaId; });
     var sig = State.vias.find(function (v) { return v.id === sigViaId; });
     if (!gnd || !sig) return;

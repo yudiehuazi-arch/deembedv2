@@ -184,6 +184,12 @@
   gap: 4px;
 }
 
+.dfm-pattern-locate-group { margin-top: 6px; }
+.dfm-pattern-locate-dialog { width: min(1050px, 100%); }
+.dfm-pattern-locate-tools { margin: 10px 0; justify-content: space-between; gap: 8px; }
+.dfm-pattern-locate-tools input { width: min(320px, 100%); }
+.dfm-pattern-locate-pager { justify-content: flex-end; gap: 8px; margin-top: 10px; }
+
 .dfm-pattern-board-open {
   display: block;
   width: 100%;

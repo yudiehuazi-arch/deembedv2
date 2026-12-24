@@ -129,7 +129,8 @@
     var label = pairLabel(group) || '孔到孔问题位置';
     return '<td class="dfm-pattern-board-cell"><button type="button" class="dfm-pattern-board-open" data-pattern-index="' + index + '" ' +
       'aria-label="' + escHtml('放大查看板上位置：' + label) + '">' +
-      '<canvas class="dfm-pattern-board" width="240" height="135"></canvas><span>放大查看</span></button></td>';
+      '<canvas class="dfm-pattern-board" width="240" height="135"></canvas><span>放大查看</span></button>' +
+      '<button type="button" class="btn pri small dfm-pattern-locate-group" data-pat-table="pad" data-pattern-index="' + index + '">查看并定位</button></td>';
   }
 
   function ensureZoom() {

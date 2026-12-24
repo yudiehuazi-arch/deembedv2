@@ -46,8 +46,10 @@
     var desc = g.viaKind + ' · ' + g.padstack + ' · 焊盘 ' + fmt(g.padDiameter) + ' / 一钻 ' + fmt(g.firstDrill) +
       ' ' + Units.label() + ' · ' + g.layer + ' · 线宽 ' + Units.text(g.width, 2) + ' · ' + modeText;
     var state = reviewState(g, 'line');
-    return '<tr class="' + (state.all ? 'reviewed' : '') + '"><td>' + escHtml(desc) + '</td><td>≥ ' + Units.text(g.threshold, 2) + '</td><td>' + Units.text(g.measured, 2) + '</td><td>' +
-      Units.text(g.maxDeficit, 2) + '</td><td><b>' + g.count.toLocaleString() + '</b></td><td>Via ' + ids(g.vias) + ' / Trace ' + ids(g.traces) + '</td>' +
+    var representatives = 'Via ' + ids(g.vias) + ' / Trace ' + ids(g.traces);
+    return '<tr id="dfmPattern_line_' + index + '" class="' + (state.all ? 'reviewed' : '') + '"><td>' + escHtml(desc) + '</td><td>≥ ' + Units.text(g.threshold, 2) + '</td><td>' + Units.text(g.measured, 2) + '</td><td>' +
+      Units.text(g.maxDeficit, 2) + '</td><td><b>' + g.count.toLocaleString() + '</b></td><td><span class="dfm-pattern-filter-value">' + representatives + '</span>' +
+      '<div><button type="button" class="btn pri small dfm-pattern-locate-group" data-pat-table="line" data-pattern-index="' + index + '">查看并定位</button></div></td>' +
       reviewCell(g, 'line', index, state) + '</tr>';
   }
 
@@ -55,8 +57,14 @@
     var desc = (g.relation ? g.relation + ' · ' : '') + g.gndStack + ' ' + Units.text(g.gndDia, 2) + ' × ' + g.sigStack + ' ' + Units.text(g.sigDia, 2);
     var boardCell = PatternBoard ? PatternBoard.cellHtml(g, index) : '<td>' + ids(g.pairs) + '</td>';
     var state = reviewState(g, 'pad');
-    return '<tr class="' + (state.all ? 'reviewed' : '') + '"><td>' + escHtml(desc) + '</td><td>≥ ' + Units.text(g.threshold, 2) + '</td><td>' + Units.text(g.measured, 2) + '</td><td>' +
+    return '<tr id="dfmPattern_pad_' + index + '" class="' + (state.all ? 'reviewed' : '') + '"><td>' + escHtml(desc) + '</td><td>≥ ' + Units.text(g.threshold, 2) + '</td><td>' + Units.text(g.measured, 2) + '</td><td>' +
       Units.text(g.maxDeficit, 2) + '</td><td><b>' + g.count.toLocaleString() + '</b></td>' + boardCell + reviewCell(g, 'pad', index, state) + '</tr>';
+  }
+
+  function cellValue(cell) {
+    if (!cell) return '';
+    var value = cell.querySelector('.dfm-pattern-filter-value');
+    return (value || cell).textContent.trim();
   }
 
   /** 隐藏不在已选值内的行，并按是否有筛选点亮表头按钮。 */
@@ -69,7 +77,7 @@
         var values = filters[col];
         if (!(values instanceof Set)) return true;
         var cell = row.cells[Number(col)];
-        return !!cell && values.has(cell.textContent.trim());
+        return !!cell && values.has(cellValue(cell));
       });
       row.style.display = show ? '' : 'none';
     });
@@ -83,7 +91,7 @@
     var set = new Set();
     Array.prototype.forEach.call(rows, function (r) {
       var c = r.cells[col];
-      var t = c ? c.textContent.trim() : '';
+      var t = cellValue(c);
       if (t && !c.classList.contains('empty-cell')) set.add(t);
     });
     return Array.from(set).sort(function (a, b) { return a.localeCompare(b); });
@@ -129,6 +137,17 @@
     });
   }
 
+  function bindLocateButtons(key, rows) {
+    var body = $(key === 'line' ? 'patViaTraceModes' : 'patViaViaModes');
+    if (!body || !App.PatternLocate) return;
+    body.querySelectorAll('.dfm-pattern-locate-group').forEach(function (button) {
+      button.addEventListener('click', function () {
+        var group = rows[Number(button.dataset.patternIndex)];
+        if (group) App.PatternLocate.open(group, key, button);
+      });
+    });
+  }
+
   /** 按 PatternState.defectMode 切换两张表的显示。 */
   function syncSections() {
     var mode = PS().defectMode;
@@ -146,6 +165,7 @@
     if ($('patViaTraceModes')) $('patViaTraceModes').innerHTML = a.lineRows.length ? a.lineRows.map(lineRowHtml).join('') : EMPTY_LINE;
     if ($('patViaViaModes')) $('patViaViaModes').innerHTML = a.padRows.length ? a.padRows.map(padRowHtml).join('') : EMPTY_PAD;
     bindReviewBoxes('line', a.lineRows); bindReviewBoxes('pad', a.padRows);
+    bindLocateButtons('line', a.lineRows); bindLocateButtons('pad', a.padRows);
     if (PatternBoard) PatternBoard.mount($('patViaViaModes'), a.padRows);
     applyFilters('line');
     applyFilters('pad');

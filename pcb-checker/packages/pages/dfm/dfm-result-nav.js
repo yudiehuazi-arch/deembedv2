@@ -38,24 +38,36 @@
     var row = resultCardFor(button);
     if (!row) return;
     if (!row.id) row.id = 'dfmReturnRow_' + Date.now();
-    var sc = scrollXY(), main = mainScroller();
+    var sc = scrollXY(), main = mainScroller(), table = row.closest('.tbl-wrap');
     State.resultReturnPosition = {
-      rowId: row.id,
+      sourceTab: row.closest('#tab-analysis') ? 'analysis' : 'result',
+      result: State.checkResult, rowId: row.id,
       rowTop: row.getBoundingClientRect().top,
       mainScrollTop: main ? main.scrollTop : 0,
+      tableScrollLeft: table ? table.scrollLeft : 0,
       scrollX: sc.x,
       scrollY: sc.y
     };
     var returnButton = $('btnReturnDfmResults');
-    if (returnButton) returnButton.style.display = '';
+    if (returnButton) {
+      returnButton.textContent = getDfmReturnLabel();
+      returnButton.setAttribute('data-tip', returnButton.textContent + '并恢复定位前的行');
+      returnButton.style.display = '';
+    }
+  }
+
+  function getDfmReturnLabel() {
+    return State.resultReturnPosition && State.resultReturnPosition.sourceTab === 'analysis' ? '返回规律分析' : '返回检查结果明细';
   }
 
   function restoreOnce(saved) {
     var main = mainScroller();
     if (root.scrollTo) root.scrollTo(saved.scrollX, saved.scrollY);
     if (main && typeof saved.mainScrollTop === 'number') main.scrollTop = saved.mainScrollTop;
-    var row = saved.rowId && document.getElementById(saved.rowId);
+    var row = saved.result === State.checkResult && saved.rowId && document.getElementById(saved.rowId);
     if (!row) return null;
+    var table = row.closest('.tbl-wrap');
+    if (table && typeof saved.tableScrollLeft === 'number') table.scrollLeft = saved.tableScrollLeft;
     var delta = row.getBoundingClientRect().top - saved.rowTop;
     if (main && Math.abs(delta) > 0.5) main.scrollTop += delta;
     else if (!main && root.scrollTo) root.scrollTo(saved.scrollX, saved.scrollY + delta);
@@ -77,7 +89,8 @@
   /** 切回结果页，恢复完整对象卡片与中栏滚动，并短暂标记返回目标。 */
   function returnToDfmResults() {
     var saved = State.resultReturnPosition;
-    var tabBtn = document.querySelector('nav#tabs button[data-tab="result"]');
+    var tab = saved && saved.sourceTab === 'analysis' ? 'analysis' : 'result';
+    var tabBtn = document.querySelector('nav#tabs button[data-tab="' + tab + '"]');
     if (tabBtn) tabBtn.click();
     if (!saved) return;
     var attempts = 0, row = null;
@@ -91,6 +104,7 @@
   }
 
   root.rememberDfmResultPosition = rememberDfmResultPosition;
+  root.getDfmReturnLabel = getDfmReturnLabel;
   root.returnToDfmResults = returnToDfmResults;
   App.ResultNav = { remember: rememberDfmResultPosition, back: returnToDfmResults, cardFor: resultCardFor };
 })(typeof window !== 'undefined' ? window : globalThis);
