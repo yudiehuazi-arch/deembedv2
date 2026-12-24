@@ -413,7 +413,7 @@
     FC.scaleFanoutGeometry(parsed, [], root.fanoutUnitToMil(1));
     if (parsed.length > 0) {
       State.modalVias = parsed.map(function (p, idx) {
-        return { id: idx + 1, x: p.x, y: p.y, padstack: p.padstack, net: p.net, role: p.net === 'GND' ? '伴随地孔' : '信号孔' };
+        return { id: idx + 1, x: p.x, y: p.y, drill: p.drill, padstack: p.padstack, net: p.net, role: p.net === 'GND' ? '伴随地孔' : '信号孔' };
       });
       updateModalPreview();
     }

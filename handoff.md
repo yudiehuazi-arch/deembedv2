@@ -1,47 +1,15 @@
 # HANDOFF —— 交接记忆
 
-给**下一场对话**的人或 AI 读。每次收工**整体重写**本文件（不是追加），只保留当前有效的信息。
-任务清单在 `todo.md`，规范在 `AGENTS.md`（第 0 节是会话协议），缺陷与改进清单在 `docs/bugs-and-improvements.md`。
-
 ## 当前状态
 
-- 工作分支：`docs/agents-audit-handoff`，从 `main` @ 8409ea9 切出，已全部推送，工作区干净。
-- **未合入 `main`，也未开 PR**：新对话克隆 `main` 看不到本文件。先 `git fetch && git checkout docs/agents-audit-handoff`，
-  或由用户确认后合并。
-- 本分支只改文档（`AGENTS.md`、`todo.md`、`handoff.md`、`docs/`），没有改任何代码，代码行为与 `main` 一致。
-- `main` 基线：`npm test` 全绿，107 个脚本、约 763 个用例通过（引擎 246 + UI 517，按 PASS 行与 TAP `ok` 行统计）、
-  7 项 SKIP、0 失败；`npm run bench` 4 个脚本通过，约 38 s。
+- 当前活动分支 `arena/c112e9cd-deembedv2`；提交和推送状态以 `git status -sb` 为准。
+- 单项扇出方案编辑时粘贴 Via 后保存钻径丢失的问题已修复；未修改用户上传的 JSON 或原始数据。
+- 当前页面数据单位仍是粘贴源单位，未改变单位逻辑、归组或匹配规则。此前 25.4 倍单位异常的真实操作路径尚未复现，不能归因于用户操作。
+- 旧方案已保存为 0 的钻径不会自动恢复；需要用户重新从原始 Via 片段粘贴并保存。源片段没有 Circle Drill 时当前解析器回退为 0，不能当作真实钻径。
 
-## 本轮做了什么
+## 验证与下一步
 
-1. 旧 `todo.md`、`feattodo.md` 移入 `docs/archive/`（`git mv`，历史保留）。
-2. 新建 `todo.md`（任务追踪）、`handoff.md`（本文件）、`docs/bugs-and-improvements.md`。
-3. 核对 `AGENTS.md` 与工程：**原来不能正确追踪进度**——没有任何 todo / handoff 约定，且第 2/3/4/8/9/10 节的命令、
-   行数、基线数字已过期（例如综合页样例基线写 88 项，实测 223 项）。已加第 0 节并按实测修正，第 11 节后的无标题段落成为第 12 节。
-4. 审计出 6 个缺陷、12 项文档偏差（DOC-1~10 已在 AGENTS.md 修正，DOC-11/12 是 README）、18 项改进，另列了「已检查且未发现问题」与「未覆盖」。
-
-## 下一步
-
-按 `todo.md` 的队列 Q3~Q9 逐项修复；每项改代码前先在 `docs/bugs-and-improvements.md` 对应条目看复现方式。建议顺序：
-
-1. BUG-2（`run-tests.js` 0 脚本退出 0，会让后续所有回归验证失真）→ 再做其余。
-2. BUG-1（`serve.js` 的 `/%00` 崩溃）、BUG-6（xlsx 控制字符）：都要补测试。
-3. Q9（单位口径统一）涉及判定口径，先问用户。
-
-## 环境事实（会话开始先确认）
-
-- 纯前端（原生 HTML / CSS / JS），无构建步骤。唯一依赖 `jsdom`，`npm install` 即可。Node 要 20.19+ / 22.13+ / 24+（沙箱是 v20.20.2）。
-- `npm test` 串行约 290 s，**命令超时要设到 ≥ 300000 ms**；引擎测试数秒；`node tools/run-tests.js ui <关键字>` 按文件名过滤。
-- 3 个「真实附件」脚本（`real-attachment-parity`、`unified-dfm-real-parity`、`unified-trace-real-diff`）无数据时 SKIP 并退出 0，
-  环境变量 `PCB_CHECKER_FIXTURES_DIR` 指向用户本地附件目录才会真正运行。SKIP 不等于通过。
-- 浏览器冒烟（`npm run smoke`、`smoke:click`）需要 playwright + chromium，沙箱没有，本轮未跑；canvas 与真实交互未验证。
-- 编辑工具只能改工作目录内的文件：仓库克隆在 `<工作目录>/deembedv2/`，用 `read_file` / `edit_file` 改，不要用 bash 重定向写文件。
-- 推送令牌由用户在对话里提供，**不要写进任何文件、remote URL 或提交**（本仓库当前没有）。
-  用一次性 header 推送，写法见 AGENTS.md 第 0 节。
-- 统计用例数时脚本标题行 `===== … =====` 不是汇总行，TAP 脚本用 `ok N` 计数；详见 AGENTS.md 第 0 节。
-
-## 未决问题（需要用户回答）
-
-1. 本分支是否直接合入 `main`，还是先开 PR？（`AGENTS.md` 第 10 节规定一任务一分支、PR 到 `main`。）
-2. Q9 单位换算统一会改引擎对非法单位的行为（抛错），是否同意？
-3. 能否提供真实附件目录或脱敏小样本，让 3 个 SKIP 脚本能在这类环境里真正运行？
+- 真实 Chromium 按页面选 µm、导入旧方案 JSON、编辑方案、粘贴真实板数据中 66 个 Via、保存、导出、再导入：坐标、Padstack、网络和钻径逐孔一致；真实钻径 30 µm 54 个、100 µm 12 个，再导入坐标最大误差约 1.46e-11 µm；浏览器页面错误 0。
+- `npm test`：108 脚本，失败 0；部分真实附件测试在缺少指定夹具目录时 SKIP，不能当作真实附件通过。新增页面回归覆盖 micron、mil、mm、0 与缺字段、模式切换和 JSON 往返。
+- 静态资源版本升级为 137；用户操作前刷新页面，确认顶部版本。下一步等待用户用原始方案和 EDA 片段再次操作，必要时根据用户实际使用的文件排查坐标单位问题。
+- 须区分目前只修复粘贴方案钻径丢失；归组及未匹配方案提示问题尚未修改，且其他方案库数据的单位和 Padstack 仍需逐项核对。
