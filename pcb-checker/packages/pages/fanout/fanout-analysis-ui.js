@@ -264,17 +264,17 @@
     tbody.innerHTML = pageItems.map(function (d, pIdx) {
       var statusBadge = d.isPass ? '<span class="badge-tag ok">匹配通过</span>' :
         '<span class="badge-tag bad">' + escapeHtml(d.statusText) + '</span>';
-      return '<tr class="' + (d.isReviewed ? 'reviewed' : '') + '">' +
+      return '<tr class="' + (d.isReviewed ? 'reviewed' : '') + '" data-fanout-cluster-id="' + escapeHtml(d.clusterId) + '">' +
         '<td><strong>' + (startIdx + pIdx + 1) + '</strong></td>' +
         '<td style="text-align:center"><input type="checkbox" data-no-persist ' + (d.isReviewed ? 'checked' : '') + ' onchange="toggleReviewCluster(\'' + d.clusterId + '\', this.checked)"></td>' +
-        '<td><b style="color:var(--pri);cursor:pointer" onclick="locateClusterInCanvas(\'' + d.clusterId + '\')">' + escapeHtml(d.net) + '</b></td>' +
+        '<td><b style="color:var(--pri);cursor:pointer" onclick="locateClusterInCanvas(\'' + d.clusterId + '\', this)">' + escapeHtml(d.net) + '</b></td>' +
         '<td style="font-family:var(--mono);font-size:12px">' + escapeHtml(d.sigIds) + '</td>' +
         '<td><b>' + escapeHtml(d.schemeName) + '</b></td>' +
         '<td>' + statusBadge + '</td>' +
         '<td style="color:' + (d.hasPadError ? 'var(--bad)' : 'var(--ok)') + ';font-weight:600">' + escapeHtml(d.padErrorText) + '</td>' +
         '<td style="color:' + (d.hasPosError ? 'var(--warn)' : 'var(--ok)') + ';font-weight:600">' + escapeHtml(d.posErrorText) + '</td>' +
         '<td style="font-size:12px;color:var(--sub)">' + escapeHtml(d.advice) + '</td>' +
-        '<td><button type="button" class="btn small sec" onclick="locateClusterInCanvas(\'' + d.clusterId + '\')">定位</button></td>' +
+        '<td><button type="button" class="btn small sec" onclick="locateClusterInCanvas(\'' + d.clusterId + '\', this)">定位</button></td>' +
         boardCell(d) + '</tr>';
     }).join('');
     mountBoardCells(tbody, pageItems);

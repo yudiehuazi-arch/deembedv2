@@ -109,47 +109,75 @@
     return markers;
   }
 
+  function getFanoutReturnLabel() {
+    var saved = State.canvas.returnPosition;
+    return saved && saved.sourceTab === 'tabAnalysis' ? '返回规律分析' : '返回检查结果明细';
+  }
+
   function rememberFanoutResultPosition(sourceElement, clusterId) {
     var row = sourceElement && sourceElement.closest ? sourceElement.closest('tr') : null;
-    if (!row || State.activeTab !== 'tabResults') return;
+    var sourceTab = State.activeTab;
+    if (!row || (sourceTab !== 'tabResults' && sourceTab !== 'tabAnalysis')) return;
     var main = document.querySelector('.eda-center-col > main');
+    var table = row.closest('.table-wrap');
+    var search = document.getElementById('inpAnaSearch');
     State.canvas.returnPosition = {
-      clusterId: clusterId, rowId: row.id,
+      sourceTab: sourceTab, clusterId: clusterId, rowId: row.id,
       rowTop: row.getBoundingClientRect().top,
       mainScrollTop: main ? main.scrollTop : 0,
+      tableScrollTop: table ? table.scrollTop : 0, tableScrollLeft: table ? table.scrollLeft : 0,
       scrollX: root.scrollX || 0, scrollY: root.scrollY || 0,
-      page: State.page
+      page: sourceTab === 'tabAnalysis' ? State.analysisPage : State.page,
+      analysisFilter: State.analysisFilter, analysisSearch: State.analysisSearch,
+      analysisSearchText: search ? search.value : ''
     };
     var button = document.getElementById('btnReturnFanoutResults');
-    if (button) button.style.display = '';
+    if (button) {
+      button.textContent = getFanoutReturnLabel();
+      button.setAttribute('data-tip', button.textContent + '，恢复定位前的条目位置');
+      button.style.display = '';
+    }
   }
 
   function returnToFanoutResults() {
     var saved = State.canvas.returnPosition;
-    if (saved && saved.page) State.page = saved.page;
-    if (typeof root.renderResultsTable === 'function') root.renderResultsTable();
-    root.switchTab('tabResults');
+    var sourceTab = saved && saved.sourceTab === 'tabAnalysis' ? 'tabAnalysis' : 'tabResults';
+    if (sourceTab === 'tabAnalysis') {
+      var search = document.getElementById('inpAnaSearch');
+      if (search) search.value = saved.analysisSearchText;
+      State.analysisSearch = saved.analysisSearch;
+      if (root.setAnalysisFilter) root.setAnalysisFilter(saved.analysisFilter);
+      State.analysisPage = saved.page || 1;
+    } else {
+      if (saved && saved.page) State.page = saved.page;
+      if (typeof root.renderResultsTable === 'function') root.renderResultsTable();
+    }
+    root.switchTab(sourceTab);
     if (!saved) return;
-    var restore = function () {
-      var row = saved.rowId && document.getElementById(saved.rowId);
-      var main = document.querySelector('.eda-center-col > main');
-      if (main && typeof saved.mainScrollTop === 'number') main.scrollTop = saved.mainScrollTop;
-      if (!row) {
-        if (typeof root.scrollTo === 'function') root.scrollTo(saved.scrollX, saved.scrollY);
-        return;
-      }
-      var delta = row.getBoundingClientRect().top - saved.rowTop;
-      if (main && Math.abs(delta) > 4) main.scrollTop += delta;
-      if (typeof root.scrollTo === 'function') root.scrollTo(saved.scrollX, saved.scrollY + delta);
-      row.classList.add('fanout-located-flash');
-      setTimeout(function () { row.classList.remove('fanout-located-flash'); }, 1800);
-    };
-    restore();
+    var row = sourceTab === 'tabAnalysis'
+      ? Array.prototype.find.call(document.querySelectorAll('#tblDiffAnalysisBody tr[data-fanout-cluster-id]'), function (item) {
+        return item.getAttribute('data-fanout-cluster-id') === String(saved.clusterId);
+      })
+      : saved.rowId && document.getElementById(saved.rowId);
+    var main = document.querySelector('.eda-center-col > main');
+    var table = row && row.closest('.table-wrap');
+    if (main && typeof saved.mainScrollTop === 'number') main.scrollTop = saved.mainScrollTop;
+    if (table) { table.scrollTop = saved.tableScrollTop || 0; table.scrollLeft = saved.tableScrollLeft || 0; }
+    if (typeof root.scrollTo === 'function') root.scrollTo(saved.scrollX, saved.scrollY);
+    if (!row) return;
+    var delta = row.getBoundingClientRect().top - saved.rowTop;
+    if (Math.abs(delta) > 4) {
+      if (table && table.scrollHeight > table.clientHeight) table.scrollTop += delta;
+      else if (main) main.scrollTop += delta;
+    }
+    row.classList.add('fanout-located-flash');
+    setTimeout(function () { row.classList.remove('fanout-located-flash'); }, 1800);
   }
 
   root.getFanoutSignalMismatchRecords = getFanoutSignalMismatchRecords;
   root.getFanoutClusterIssueMarkers = getFanoutClusterIssueMarkers;
   root.drawFanoutClusterIssueMarkers = drawFanoutClusterIssueMarkers;
   root.rememberFanoutResultPosition = rememberFanoutResultPosition;
+  root.getFanoutReturnLabel = getFanoutReturnLabel;
   root.returnToFanoutResults = returnToFanoutResults;
 })(typeof window !== 'undefined' ? window : globalThis);

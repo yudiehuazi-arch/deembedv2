@@ -1,0 +1,96 @@
+'use strict';
+
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const { openPage, tick, CHECKER_DIR } = require('../helpers/open-page');
+
+(async () => {
+  const ctx = openPage('fanout.html', { syncCheck: true });
+  const { w, d } = ctx;
+  const $ = id => d.getElementById(id);
+  try {
+    await tick(100);
+    w.scrollTo = () => {};
+    const raw = fs.readFileSync(path.join(CHECKER_DIR, 'sample/via_trace_airgap_sample.txt'), 'utf8');
+    const result = w.FanoutChecker.runFanoutInspection(raw, w.State.library, { distanceTolerance: 2 });
+    assert.ok(result.clusters.length);
+    w.State.clusters = Array.from({ length: 6 }, (_, i) => {
+      const c = JSON.parse(JSON.stringify(result.clusters[0]));
+      c.id = `test_${i}`;
+      c.signalNet = `TEST_NET_${i}`;
+      c.matchResult = { status: 'MATCH_PASS', statusText: '匹配通过', pass: true, schemeName: '测试方案', padMismatchList: [], missingVias: [] };
+      return c;
+    });
+    w.State.vias = result.vias;
+    w.State.summary = Object.assign({}, result.summary, { totalClusters: 6, passCount: 6, failCount: 0, schemeCoverage: {} });
+    w.State.analysisPageSize = 2;
+    w.State.pageSize = 2;
+    w.updateTopKPIs();
+    w.switchTab('tabAnalysis');
+    w.setAnalysisFilter('pass');
+    $('inpAnaSearch').value = 'TEST_NET';
+    w.applyAnalysisFilters();
+    w.changeAnaPage(1);
+    assert.strictEqual(w.State.analysisPage, 2);
+    let source = d.querySelector('#tblDiffAnalysisBody tr[data-fanout-cluster-id="test_2"]');
+    assert.ok(source);
+    const main = d.querySelector('.eda-center-col > main');
+    const table = source.closest('.table-wrap');
+    main.scrollTop = 120;
+    table.scrollTop = 16;
+    table.scrollLeft = 45;
+    source.querySelector('button[onclick^="locateClusterInCanvas"]').click();
+    await tick(50);
+    assert.strictEqual(w.State.activeTab, 'tabCanvas');
+    assert.strictEqual(w.State.canvas.returnPosition.sourceTab, 'tabAnalysis');
+    assert.strictEqual($('btnReturnFanoutResults').textContent, '返回规律分析');
+    assert.match($('infoBoxContent').textContent, /返回规律分析/);
+    assert.strictEqual(w.State.selectedClusterId, 'test_2');
+    w.toggleReviewCluster('test_2', true);
+    assert.ok(w.State.reviewedClusters.has('test_2'));
+    assert.match($('infoBoxContent').textContent, /返回规律分析/);
+    w.State.analysisFilter = 'all';
+    w.State.analysisPage = 1;
+    w.State.analysisSearch = '';
+    $('inpAnaSearch').value = 'changed';
+    const innerButton = Array.from($('infoBoxContent').querySelectorAll('button')).find(el => el.textContent === '返回规律分析');
+    innerButton.click();
+    assert.strictEqual(w.State.activeTab, 'tabAnalysis');
+    assert.strictEqual(w.State.analysisFilter, 'pass');
+    assert.strictEqual(w.State.analysisPage, 2);
+    assert.strictEqual(w.State.analysisSearch, 'test_net');
+    assert.strictEqual($('inpAnaSearch').value, 'TEST_NET');
+    source = d.querySelector('#tblDiffAnalysisBody tr[data-fanout-cluster-id="test_2"]');
+    assert.ok(source && source.classList.contains('fanout-located-flash'));
+    assert.strictEqual(main.scrollTop, 120);
+    assert.strictEqual(source.closest('.table-wrap').scrollTop, 16);
+    assert.strictEqual(source.closest('.table-wrap').scrollLeft, 45);
+
+    const network = source.querySelector('b[onclick^="locateClusterInCanvas"]');
+    network.click();
+    await tick(40);
+    assert.strictEqual(w.State.activeTab, 'tabCanvas');
+    assert.strictEqual($('btnReturnFanoutResults').textContent, '返回规律分析');
+    $('btnReturnFanoutResults').click();
+    assert.strictEqual(w.State.activeTab, 'tabAnalysis');
+    assert.strictEqual(w.State.analysisPage, 2);
+
+    w.switchTab('tabResults');
+    w.setResultFilter('pass');
+    w.State.page = 2;
+    w.renderResultsTable();
+    const resultRow = $('row_test_2');
+    resultRow.querySelector('button[onclick^="locateClusterInCanvas"]').click();
+    await tick(40);
+    assert.strictEqual(w.State.canvas.returnPosition.sourceTab, 'tabResults');
+    assert.strictEqual($('btnReturnFanoutResults').textContent, '返回检查结果明细');
+    assert.match($('infoBoxContent').textContent, /返回检查结果明细/);
+    $('btnReturnFanoutResults').click();
+    assert.strictEqual(w.State.activeTab, 'tabResults');
+    assert.strictEqual(w.State.page, 2);
+    assert.ok($('row_test_2').classList.contains('fanout-located-flash'));
+    assert.deepStrictEqual(ctx.errors, []);
+    console.log('PASS 扇出规律分析与结果定位返回来源、筛选、分页、滚动及高亮');
+  } finally { ctx.close(); }
+})().catch(error => { console.error(error.stack); process.exitCode = 1; });

@@ -263,7 +263,7 @@
         '<table><thead><tr><th>孔号</th><th>网络</th><th>实测 Padstack</th><th>方案要求</th><th>结果</th></tr></thead>' +
         '<tbody>' + (auditRows || '<tr><td colspan="5" style="text-align:center">无比对记录</td></tr>') + '</tbody></table></div>' +
       '<div style="display:flex;gap:6px"><button type="button" class="btn small pri" onclick="saveClusterAsScheme(\'' + cluster.id + '\')" style="flex:1">存为新方案</button>' +
-      '<button type="button" class="btn small sec" onclick="returnToFanoutResults()" style="flex:1">返回检查结果明细</button></div>';
+      '<button type="button" class="btn small sec" onclick="returnToFanoutResults()" style="flex:1">' + escapeHtml(root.getFanoutReturnLabel()) + '</button></div>';
 
     box.classList.add('active');
     renderCanvas();
