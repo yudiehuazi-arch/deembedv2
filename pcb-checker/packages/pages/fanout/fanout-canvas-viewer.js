@@ -257,7 +257,7 @@
         '<button type="button" class="btn small" id="btnCanvasToggleReview" onclick="toggleReviewCluster(\'' + cluster.id + '\', ' + (!isReviewed) + ')" style="padding:3px 9px;font-size:11px;background:' + (isReviewed ? '#334155' : '#10b981') + ';color:#fff">' +
           (isReviewed ? '取消复核' : '确认复核') + '</button></div>' +
       '<div style="margin-bottom:8px;display:flex;gap:4px;flex-wrap:wrap">' + statusBadge + '</div>' +
-      '<div style="font-size:11px;color:#cbd5e1;margin-bottom:10px">' + escapeHtml(root.formatFanoutDescription(res.message || '')) + '</div>' +
+      '<div style="font-size:11px;color:#cbd5e1;margin-bottom:10px">' + escapeHtml(root.formatFanoutResultText(res.message || '', res)) + '</div>' +
       detailIssueHtml +
       '<div style="max-height:150px;overflow-y:auto;border:1px solid rgba(255,255,255,.15);border-radius:4px;margin-bottom:10px">' +
         '<table><thead><tr><th>孔号</th><th>网络</th><th>实测 Padstack</th><th>方案要求</th><th>结果</th></tr></thead>' +

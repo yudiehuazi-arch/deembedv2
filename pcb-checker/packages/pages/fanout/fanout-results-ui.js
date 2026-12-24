@@ -244,7 +244,8 @@
       fail: 'btnFilterFail',
       padstack: 'btnFilterPadstack',
       dist: 'btnFilterDist',
-      isolated: 'btnFilterIsolated'
+      isolated: 'btnFilterIsolated',
+      signal: 'btnFilterSignal'
     };
     Object.keys(filterBtns).forEach(function (k) {
       var btn = document.getElementById(filterBtns[k]);
@@ -258,13 +259,8 @@
     var schemeFilter = document.getElementById('selSchemeFilter').value;
 
     State.filteredClusters = State.clusters.filter(function (c) {
-      var res = c.matchResult;
-      if (!res) return true;
-      if (State.filter === 'pass' && !res.pass) return false;
-      if (State.filter === 'fail' && res.pass) return false;
-      if (State.filter === 'padstack' && res.status !== 'PADSTACK_MISMATCH' && res.status !== 'SUBSET_PADSTACK_MISMATCH') return false;
-      if (State.filter === 'dist' && res.status !== 'DISTANCE_MISMATCH' && res.status !== 'GND_QUANTITY_MISMATCH') return false;
-      if (State.filter === 'isolated' && res.status !== 'ISOLATED_VIA' && res.status !== 'NO_MATCH_TOPOLOGY') return false;
+      var res = c.matchResult || {};
+      if (!root.fanoutMatchesResultFilter(c, State.filter)) return false;
       if (schemeFilter && res.schemeName !== schemeFilter) return false;
 
       if (query) {

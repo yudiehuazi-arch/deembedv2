@@ -118,12 +118,42 @@
 
   function formatFanoutDescription(text) {
     return String(text || '')
-      .replace(/(-?\d+(?:\.\d+)?)\s*mil\s*\(\s*-?\d+(?:\.\d+)?\s*mm\s*\)/gi, function (_, number) {
+      .replace(/(?<![\w.+-])(-?\d+(?:\.\d+)?)\s*mil\s*\(\s*-?\d+(?:\.\d+)?\s*mm\s*\)/gi, function (_, number) {
         return formatFanoutDimension(Number(number));
       })
-      .replace(/(-?\d+(?:\.\d+)?)\s*(mil|mm|inch|in|µm|um|cm)(?![\w-])/gi, function (_, number, sourceUnit) {
+      .replace(/(?<![\w.+-])(-?\d+(?:\.\d+)?)\s*(mil|mm|inch|in|µm|um|cm)(?![\w-])/gi, function (_, number, sourceUnit) {
         return formatFanoutDimension(fanoutUnitToMil(Number(number), sourceUnit));
       });
+  }
+
+  function formatFanoutResultText(text, result) {
+    var values = [], value = String(text || '');
+    ['padMismatchList', 'padstackMismatches', 'missingVias', 'extraVias', 'positionMismatches', 'viaAudit'].forEach(function (key) {
+      ((result && result[key]) || []).forEach(function (item) {
+        ['padstack', 'actualPadstack', 'expectedPadstack'].forEach(function (field) {
+          if (item && typeof item[field] === 'string' && item[field] && value.indexOf(item[field]) >= 0) values.push(item[field]);
+        });
+      });
+    });
+    values = Array.from(new Set(values)).sort(function (a, b) { return b.length - a.length; });
+    if (!values.length) return formatFanoutDescription(value);
+    var pattern = new RegExp('(' + values.map(function (name) { return name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('|') + ')', 'g');
+    return value.split(pattern).map(function (part, index) {
+      return index % 2 ? part : formatFanoutDescription(part);
+    }).join('');
+  }
+
+  function fanoutMatchesResultFilter(cluster, filter) {
+    var result = cluster && cluster.matchResult;
+    if (filter === 'all') return true;
+    if (!result) return false;
+    if (filter === 'pass') return !!result.pass;
+    if (filter === 'fail') return !result.pass;
+    if (filter === 'padstack') return result.status === 'PADSTACK_MISMATCH' || result.status === 'SUBSET_PADSTACK_MISMATCH';
+    if (filter === 'dist') return result.status === 'DISTANCE_MISMATCH' || result.status === 'GND_QUANTITY_MISMATCH';
+    if (filter === 'signal') return result.status === 'SIGNAL_NET_MISMATCH';
+    if (filter === 'isolated' || filter === 'unmatched') return result.status === 'ISOLATED_VIA' || result.status === 'NO_MATCH_TOPOLOGY';
+    return true;
   }
 
   function refreshFanoutUnitLabels() {
@@ -309,7 +339,7 @@
       if (elPassRate) elPassRate.textContent = '0%';
       if (elFailClusters) elFailClusters.textContent = '0';
       if (elBadgeClusterCount) elBadgeClusterCount.textContent = '0';
-      ['cntFilterAll', 'cntFilterPass', 'cntFilterFail', 'cntFilterPadstack', 'cntFilterDist', 'cntFilterIsolated'].forEach(function (id) {
+      ['cntFilterAll', 'cntFilterPass', 'cntFilterFail', 'cntFilterPadstack', 'cntFilterDist', 'cntFilterSignal', 'cntFilterIsolated'].forEach(function (id) {
         var el = document.getElementById(id);
         if (el) el.textContent = '0';
       });
@@ -330,14 +360,12 @@
     if (elFailClusters) elFailClusters.textContent = String(s.failCount);
     if (elBadgeClusterCount) elBadgeClusterCount.textContent = String(s.totalClusters);
 
-    var mapCnt = {
-      cntFilterAll: s.totalClusters,
-      cntFilterPass: s.passCount,
-      cntFilterFail: s.failCount,
-      cntFilterPadstack: s.padstackFailCount,
-      cntFilterDist: s.distFailCount,
-      cntFilterIsolated: s.isolatedCount || s.noMatchCount || 0
-    };
+    var mapCnt = {};
+    var filterIds = { cntFilterAll: 'all', cntFilterPass: 'pass', cntFilterFail: 'fail', cntFilterPadstack: 'padstack',
+      cntFilterDist: 'dist', cntFilterSignal: 'signal', cntFilterIsolated: 'isolated' };
+    Object.keys(filterIds).forEach(function (id) {
+      mapCnt[id] = State.clusters.filter(function (cluster) { return fanoutMatchesResultFilter(cluster, filterIds[id]); }).length;
+    });
     Object.keys(mapCnt).forEach(function (id) {
       var el = document.getElementById(id);
       if (el) el.textContent = String(mapCnt[id]);
@@ -357,6 +385,8 @@
   root.formatFanoutNumber = formatFanoutNumber;
   root.formatFanoutDimension = formatFanoutDimension;
   root.formatFanoutDescription = formatFanoutDescription;
+  root.formatFanoutResultText = formatFanoutResultText;
+  root.fanoutMatchesResultFilter = fanoutMatchesResultFilter;
   root.refreshFanoutUnitLabels = refreshFanoutUnitLabels;
   root.onFanoutDataUnitChange = onFanoutDataUnitChange;
   root.switchTab = switchTab;

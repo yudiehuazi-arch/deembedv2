@@ -148,6 +148,16 @@
   }
 
   /* ---------- Tab 5: 方案覆盖率与差分规律分析 ---------- */
+  function analysisAdvice(cluster) {
+    var res = cluster.matchResult || {};
+    var keys = ['padMismatchList', 'padstackMismatches', 'missingVias', 'extraVias', 'positionMismatches', 'redundantViaIds', 'signalNetRecoveries'];
+    if (root.FanoutResultDetails && keys.some(function (key) { return Array.isArray(res[key]) && res[key].length; })) {
+      var detail = root.FanoutResultDetails.build(cluster, State.inspectionLibrarySnapshot || State.library, State.distToleranceMil);
+      if (detail.issues.length) return detail.issues.map(function (issue) { return issue.text; }).join('；');
+    }
+    return root.formatFanoutResultText(res.advice || res.message || '无需调整', res);
+  }
+
   function getDiffAnalysisData() {
     if (!State.clusters || !State.clusters.length) return [];
     return State.clusters.map(function (c, idx) {
@@ -155,10 +165,10 @@
       var sigVias = c.signalVias || [];
       var sigIds = sigVias.map(function (v) { return '#' + v.id; }).join(', ');
       var isReviewed = State.reviewedClusters.has(c.id);
-      var isPass = isReviewed ? true : !!res.pass;
+      var isPass = !!res.pass;
 
       var padSignalCount = 0, padGndCount = 0;
-      if (!isReviewed && res.padMismatchList && res.padMismatchList.length > 0) {
+      if (res.padMismatchList && res.padMismatchList.length > 0) {
         res.padMismatchList.forEach(function (pm) {
           if (pm.net && pm.net.toUpperCase().indexOf('GND') < 0) padSignalCount++;
           else padGndCount++;
@@ -166,7 +176,7 @@
       }
 
       var posSignalCount = 0, posGndCount = 0;
-      if (!isReviewed && res.missingVias && res.missingVias.length > 0) {
+      if (res.missingVias && res.missingVias.length > 0) {
         res.missingVias.forEach(function (mv) {
           if (mv.net && mv.net.toUpperCase().indexOf('GND') < 0) posSignalCount++;
           else posGndCount++;
@@ -174,12 +184,10 @@
       }
 
       var padErrorText = '无';
-      if (!isReviewed && (padSignalCount > 0 || padGndCount > 0)) padErrorText = '信号孔 ' + padSignalCount + ' / GND孔 ' + padGndCount;
-      else if (isReviewed && res.padMismatchList && res.padMismatchList.length > 0) padErrorText = '无 · 已复核';
+      if (padSignalCount > 0 || padGndCount > 0) padErrorText = '信号孔 ' + padSignalCount + ' / GND孔 ' + padGndCount;
 
       var posErrorText = '无';
-      if (!isReviewed && (posSignalCount > 0 || posGndCount > 0)) posErrorText = '信号孔 ' + posSignalCount + ' / GND孔 ' + posGndCount;
-      else if (isReviewed && res.missingVias && res.missingVias.length > 0) posErrorText = '无 · 已复核';
+      if (posSignalCount > 0 || posGndCount > 0) posErrorText = '信号孔 ' + posSignalCount + ' / GND孔 ' + posGndCount;
 
       var center = c.centroid || { x: 0, y: 0 };
       return {
@@ -191,14 +199,14 @@
         schemeName: res.schemeName || '未匹配方案',
         isPass: isPass,
         isReviewed: isReviewed,
-        status: isReviewed ? 'REVIEWED_PASS' : res.status,
-        statusText: isReviewed ? '已复核通过' : (res.statusText || (isPass ? '匹配通过' : '未匹配')),
+        status: res.status,
+        statusText: res.statusText || (isPass ? '匹配通过' : '未匹配'),
         hasAnyError: !isPass,
-        hasPadError: !isReviewed && (padSignalCount > 0 || padGndCount > 0),
-        hasPosError: !isReviewed && (posSignalCount > 0 || posGndCount > 0),
+        hasPadError: padSignalCount > 0 || padGndCount > 0,
+        hasPosError: posSignalCount > 0 || posGndCount > 0,
         padErrorText: padErrorText,
         posErrorText: posErrorText,
-        advice: root.formatFanoutDescription(isReviewed ? '已复核确认' : (res.advice || res.message || '无需调整')),
+        advice: analysisAdvice(c),
         locationText: '孔群 [' + root.formatFanoutNumber(center.x) + ', ' + root.formatFanoutNumber(center.y) + '] ' + root.getFanoutUnitDefinition().symbol + ' · ' + (sigIds || '无信号孔')
       };
     });
@@ -210,11 +218,11 @@
     var allData = getDiffAnalysisData();
 
     var setTxt = function (id, v) { var el = document.getElementById(id); if (el) el.textContent = String(v); };
-    setTxt('cntAnaFilterAll', allData.length);
-    setTxt('cntAnaFilterPass', allData.filter(function (d) { return d.isPass; }).length);
-    setTxt('cntAnaFilterPadstack', allData.filter(function (d) { return d.hasPadError; }).length);
-    setTxt('cntAnaFilterPos', allData.filter(function (d) { return d.hasPosError; }).length);
-    setTxt('cntAnaFilterFail', allData.filter(function (d) { return d.hasAnyError; }).length);
+    var filterIds = { cntAnaFilterAll: 'all', cntAnaFilterPass: 'pass', cntAnaFilterPadstack: 'padstack',
+      cntAnaFilterPos: 'dist', cntAnaFilterSignal: 'signal', cntAnaFilterIsolated: 'isolated', cntAnaFilterFail: 'fail' };
+    Object.keys(filterIds).forEach(function (id) {
+      setTxt(id, allData.filter(function (d) { return root.fanoutMatchesResultFilter(d.cluster, filterIds[id]); }).length);
+    });
 
     if (!allData.length) {
       setTxt('lblAnaPageStart', 0);
@@ -226,11 +234,7 @@
     }
 
     var filtered = allData.filter(function (d) {
-      if (State.analysisFilter === 'pass') return d.isPass;
-      if (State.analysisFilter === 'padstack') return d.hasPadError;
-      if (State.analysisFilter === 'pos') return d.hasPosError;
-      if (State.analysisFilter === 'fail') return d.hasAnyError;
-      return true;
+      return root.fanoutMatchesResultFilter(d.cluster, State.analysisFilter);
     });
     if (State.analysisSearch) {
       var q = State.analysisSearch;
@@ -258,9 +262,8 @@
     }
 
     tbody.innerHTML = pageItems.map(function (d, pIdx) {
-      var statusBadge = d.isReviewed
-        ? '<span class="badge-tag ok">已复核</span>'
-        : (d.isPass ? '<span class="badge-tag ok">匹配通过</span>' : '<span class="badge-tag bad">' + escapeHtml(d.statusText) + '</span>');
+      var statusBadge = d.isPass ? '<span class="badge-tag ok">匹配通过</span>' :
+        '<span class="badge-tag bad">' + escapeHtml(d.statusText) + '</span>';
       return '<tr class="' + (d.isReviewed ? 'reviewed' : '') + '">' +
         '<td><strong>' + (startIdx + pIdx + 1) + '</strong></td>' +
         '<td style="text-align:center"><input type="checkbox" data-no-persist ' + (d.isReviewed ? 'checked' : '') + ' onchange="toggleReviewCluster(\'' + d.clusterId + '\', this.checked)"></td>' +
@@ -307,9 +310,11 @@
   }
 
   function setAnalysisFilter(filterType) {
+    if (filterType === 'pos') filterType = 'dist';
     State.analysisFilter = filterType;
     State.analysisPage = 1;
-    var btnMap = { all: 'btnAnaFilterAll', pass: 'btnAnaFilterPass', padstack: 'btnAnaFilterPadstack', pos: 'btnAnaFilterPos', fail: 'btnAnaFilterFail' };
+    var btnMap = { all: 'btnAnaFilterAll', pass: 'btnAnaFilterPass', padstack: 'btnAnaFilterPadstack', dist: 'btnAnaFilterPos',
+      signal: 'btnAnaFilterSignal', isolated: 'btnAnaFilterIsolated', fail: 'btnAnaFilterFail' };
     Object.keys(btnMap).forEach(function (k) {
       var el = document.getElementById(btnMap[k]);
       if (el) el.className = (k === filterType) ? 'btn small pri' : 'btn small sec';
@@ -329,9 +334,9 @@
   function exportDiffAnalysisCSV() {
     var data = getDiffAnalysisData();
     if (!data.length) { alert('暂无差分分析数据'); return; }
-    var csv = '\uFEFF序号,差分网络,信号孔编号,目标扇出方案,判定状态,Padstack错误,位置错误,调整建议,板上位置\n';
+    var csv = '\uFEFF序号,差分网络,信号孔编号,目标扇出方案,判定状态,Padstack错误,缺失孔明细,调整建议,复核状态,板上位置\n';
     data.forEach(function (d, idx) {
-      csv += [idx + 1, '"' + d.net + '"', '"' + d.sigIds + '"', '"' + d.schemeName + '"', '"' + d.statusText + '"', '"' + d.padErrorText + '"', '"' + d.posErrorText + '"', '"' + String(d.advice).replace(/"/g, '""') + '"', '"' + d.locationText + '"'].join(',') + '\n';
+      csv += [idx + 1, '"' + d.net + '"', '"' + d.sigIds + '"', '"' + d.schemeName + '"', '"' + d.statusText + '"', '"' + d.padErrorText + '"', '"' + d.posErrorText + '"', '"' + String(d.advice).replace(/"/g, '""') + '"', d.isReviewed ? '已复核' : '待复核', '"' + d.locationText + '"'].join(',') + '\n';
     });
     root.showExportBox('diff_fanout_analysis_' + Date.now() + '.csv', csv, '共 ' + data.length + ' 组记录。', 'text/csv');
   }

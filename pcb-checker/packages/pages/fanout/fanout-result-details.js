@@ -255,8 +255,8 @@
     var summary = result.message || result.statusText || '-';
     var advice = result.advice || (result.pass ? '无需调整。' : '按列出的问题逐项修改后重新检查。');
     if (root.formatFanoutDescription) {
-      summary = root.formatFanoutDescription(summary);
-      advice = root.formatFanoutDescription(advice);
+      summary = root.formatFanoutResultText ? root.formatFanoutResultText(summary, result) : root.formatFanoutDescription(summary);
+      advice = root.formatFanoutResultText ? root.formatFanoutResultText(advice, result) : root.formatFanoutDescription(advice);
     }
     if (result.status === 'NO_MATCH_TOPOLOGY' || result.status === 'VIA_COUNT_MISMATCH' || (result.status === 'DISTANCE_MISMATCH' && !issues.length)) {
       var unmatched = addUnmatchedSignalIssues(cluster, library, tolerance, issues, seen);
